@@ -6,8 +6,13 @@ local DM
 
 ---@type MuAiGuide
 local MG
+local getFrameEntity, getFramePlayer
 local frameDrawers = {}
 local lineSpreadDrawer
+-- 每次读取都按当前队伍顺序覆盖，传毒阶段需要保留名单时才复制。
+local frameKickBuffJobs = {}
+local kickDrawSeconds = 4
+local firstKickWaitMs = 30000
 
 local Cfg = function()
     return MG.Config.DmuCfg.P1
@@ -86,7 +91,7 @@ local dis13 = {
 }
 
 -- 在击退线仍完整时保存分组，线消失后不能把击退组重新判成闲人。
-local cacheFire1KnockbackGroup = function(dataTable)
+local cacheFire1KnockbackGroup = function(dataTable, linePlayerID, hasPlayerLine)
     if dataTable.knockbackTh ~= nil or dataTable.linkGuideFinish then
         return
     end
@@ -98,7 +103,9 @@ local cacheFire1KnockbackGroup = function(dataTable)
                 return
             end
             seen[member.id] = true
-            if MG.HasLine(member.id, 45) then
+            local hasLine = hasPlayerLine
+            if member.id ~= linePlayerID then hasLine = MG.HasLine(member.id, 45) end
+            if hasLine then
                 counts[index] = counts[index] + 1
             end
         end
@@ -125,37 +132,154 @@ local setFire1IdleNorth = function(dataTable)
     end
 end
 
+local function kickPosition(entity)
+    local pos = entity and entity.pos
+    if pos and type(pos.x) == 'number' and math.abs(pos.x) < math.huge
+            and type(pos.z) == 'number' and math.abs(pos.z) < math.huge then
+        return pos
+    end
+end
+
+local function tetherPositionX(tether)
+    local entity = getFrameEntity(tether.partnerid)
+    local pos = entity and entity.pos
+    local x = pos and pos.x
+    if type(x) == 'number' and math.abs(x) < math.huge then return x end
+end
+
+-- 踩塔到期才会在本帧进入第一次传毒。
+local function needsKickBuffThisFrame()
+    return DM.InState('P1BuffTurn1') or DM.InState('P1Line3_2') or DM.InState('P1ArrowPut')
+            or (DM.InState('P1BeamEnd') and TimeSince(Data().Beam.Time) >= 4000)
+end
+
+local function pollKnownKickBuff(holder)
+    local member = MG.Party[holder.job]
+    if member and member.id == holder.id then
+        return TensorCore.getBuff(holder.id, 5078), true
+    end
+end
+
 --- 绘制击退
-local drawBuffKick = function()
-    if not Cfg().draw then
-        return
+local drawBuffKick = function(timing, force)
+    if not Cfg().draw then return end
+    local data = Data()
+    if data.kickTrapFinished then return end
+    local checkedAt = Now()
+    -- 见到自然开场时先等连环环陷阱。真假火结束或开场超过 30 秒就开始查，覆盖中途恢复。
+    if data.firstKickWaitFrom and checkedAt - data.firstKickWaitFrom < firstKickWaitMs
+            and DM.BeLowState('P1TrueFalse1End') then return end
+    if data.kickRecheckAt and checkedAt < data.kickRecheckAt and not (force or needsKickBuffThisFrame()) then return end
+    data.kickRecheckAt = nil
+    local beforeRead = timing and PerfClock()
+    local known = data.kickHolders
+    local job1, id1, buff1, job2, id2, buff2
+    local knownBuff1, knownBuff2
+    if known then
+        local checked1, checked2
+        knownBuff1, checked1 = pollKnownKickBuff(known[1])
+        knownBuff2, checked2 = pollKnownKickBuff(known[2])
+        if timing and (checked1 or checked2) then timing.kickCarrierScan = true end
     end
-    local buffPlayer = {}
-    local buffPlayerId = {}
-    local needDo = false
-    for _, member in pairs(MG.Party) do
-        local buff = TensorCore.getBuff(member.id, 5078)
-        if buff and buff.duration < 4 then
-            local curMember = TensorCore.mGetEntity(member.id)
-            table.insert(buffPlayer, curMember)
-            table.insert(buffPlayerId, curMember.id)
-            needDo = true
-        end
-    end
-    if needDo then
-        local player = TensorCore.mGetPlayer()
-        for _, curMember in pairs(buffPlayer) do
-            DM.cyanDrawer:addCircle(curMember.pos.x, MG.drawerY, curMember.pos.z, 6)
-            if not table.contains(buffPlayerId, player.id) then
-                local distance = TensorCore.getDistance2d(curMember.pos, player.pos)
-                if distance < 6 then
-                    local kickDis = 15
-                    local heading = TensorCore.getHeadingToTarget(curMember.pos, player.pos)
-                    DM.greenDrawer:addArrow(player.pos.x, MG.drawerY, player.pos.z, heading, kickDis - 0.4, 0.2, 0.4, 0.2, true)
+    if knownBuff1 and knownBuff2 then
+        job1, id1, buff1 = known[1].job, known[1].id, knownBuff1
+        job2, id2, buff2 = known[2].job, known[2].id, knownBuff2
+    else
+        if timing then timing.kickTeamScan = true end
+        for job, member in pairs(MG.Party) do
+            local buff
+            if known and job == known[1].job and member.id == known[1].id then
+                buff = knownBuff1
+            elseif known and job == known[2].job and member.id == known[2].id then
+                buff = knownBuff2
+            else
+                buff = TensorCore.getBuff(member.id, 5078)
+            end
+            if buff then
+                if not buff1 then
+                    job1, id1, buff1 = job, member.id, buff
+                else
+                    job2, id2, buff2 = job, member.id, buff
+                    break
                 end
             end
         end
     end
+
+    local count = buff2 and 2 or (buff1 and 1 or 0)
+    local longestDuration, shortestDuration = 0, math.huge
+    local previousCount = #frameKickBuffJobs
+    local sources, sourceIds
+    for i = 1, count do
+        local job, id, buff = job1, id1, buff1
+        if i == 2 then job, id, buff = job2, id2, buff2 end
+        frameKickBuffJobs[i] = job
+        local duration = buff.duration
+        if duration > longestDuration then longestDuration = duration end
+        if duration < shortestDuration then shortestDuration = duration end
+        if duration < kickDrawSeconds then
+            if not sourceIds then sources, sourceIds = {}, {} end
+            sourceIds[id] = true
+            local pos = kickPosition(getFrameEntity(id))
+            if pos then sources[#sources + 1] = pos end
+        end
+    end
+    for i = count + 1, previousCount do frameKickBuffJobs[i] = nil end
+    -- 只保留已确认的角色和 ID。接近绘图窗时恢复逐帧读取，结算事件也会清掉等待。
+    local kickRecheckMs = shortestDuration > 16 and 1000 or (shortestDuration > 8 and 500 or 200)
+    if count == 2 and shortestDuration > kickDrawSeconds + kickRecheckMs / 1000 then
+        if not (knownBuff1 and knownBuff2) then
+            data.kickHolders = { { job = job1, id = id1 }, { job = job2, id = id2 } }
+        end
+        data.kickRecheckAt = checkedAt + kickRecheckMs
+    else
+        data.kickHolders = nil
+    end
+    local beforeDraw = timing and PerfClock()
+    if sources and #sources > 0 then
+        local player = getFramePlayer()
+        local playerPos = kickPosition(player)
+        for _, pos in ipairs(sources) do
+            DM.cyanDrawer:addCircle(pos.x, MG.drawerY, pos.z, 6)
+            if playerPos and player.id and not sourceIds[player.id] then
+                local distance = TensorCore.getDistance2d(pos, playerPos)
+                if distance < 6 then
+                    local kickDis = 15
+                    local heading = TensorCore.getHeadingToTarget(pos, playerPos)
+                    DM.greenDrawer:addArrow(playerPos.x, MG.drawerY, playerPos.z, heading, kickDis - 0.4, 0.2, 0.4, 0.2, true)
+                end
+            end
+        end
+    end
+    if timing then
+        timing.kickDrawMs = PerfClock() - beforeDraw
+        timing.kickReadMs = beforeDraw - beforeRead
+    end
+    return longestDuration, frameKickBuffJobs
+end
+
+-- 开启绘图时复用本帧的 5078 查询。关闭绘图时查到首个匹配者即返回。
+local hasKickBuffAtLeast = function(longestDuration, seconds)
+    if longestDuration == nil then return MG.IsAnyMemberHasBuff(5078, seconds) end
+    return longestDuration >= seconds
+end
+
+-- 真假火和冰雷都用 47764 读条，按当前阶段保存本次读条的查询时间。
+local function fireResolveData()
+    if DM.BeLowState('P1TrueFalse2', true) then return Data().Fire1 end
+    if DM.InState('P1FireThunder') then return Data().FireThunder end
+end
+
+local function pollPhaseBuff(timing, buffId, checkAt)
+    -- 没有收到开场信号时照常读 Buff。时间只用于跳过确定尚未结算的更新。
+    if checkAt and Now() < checkAt then return false end
+    local started = timing and PerfClock()
+    local found = MG.IsAnyMemberHasBuff(buffId)
+    if timing then
+        local elapsed = PerfClock() - started
+        timing.phaseBuffReadMs = (timing.phaseBuffReadMs or 0) + elapsed
+    end
+    return found
 end
 
 --- 检查扇形死刑
@@ -167,9 +291,9 @@ local CheckConeDeath = function()
                     if Data().Death.MT == nil then
                         Data().Death.MT = TensorCore.getEntityByGroup("Main Tank", "Nearest")
                     else
-                        local curMt = TensorCore.mGetEntity(Data().Death.MT.id)
+                        local curMt = getFrameEntity(Data().Death.MT.id)
                         local curBoss = MG.GetCurRaidBoss()
-                        if curMt ~= nil and curMt.pos ~= nil and curBoss ~= nil then
+                        if curMt and curMt.pos and curBoss and curBoss.pos then
                             local dir = TensorCore.getHeadingToTarget(curBoss.pos, curMt.pos)
                             DM.redDrawer:addCone(curBoss.pos.x, MG.drawerY, curBoss.pos.z, 30, math.pi * 2 / 3, dir)
                         end
@@ -188,9 +312,9 @@ local CheckConeDeath = function()
                             end
                         end
                     else
-                        local cur = TensorCore.mGetEntity(Data().Death.ST.id)
+                        local cur = getFrameEntity(Data().Death.ST.id)
                         local curBoss = MG.GetCurRaidBoss()
-                        if cur ~= nil and cur.pos ~= nil and curBoss ~= nil then
+                        if cur and cur.pos and curBoss and curBoss.pos then
                             local dir = TensorCore.getHeadingToTarget(curBoss.pos, cur.pos)
                             DM.redDrawer:addCone(curBoss.pos.x, MG.drawerY, curBoss.pos.z, 30, math.pi * 2 / 3, dir)
                         end
@@ -216,6 +340,7 @@ local autoLookAtCache = function(entityID, a1, a2, a3)
     end
     local obj = TensorCore.mGetEntity(entityID)
     local enabled = (a1 == 64 and a2 == 128) or (a2 == 64 and a3 == 128)
+    if not obj then return end
     local cid = obj.contentid or obj.contentID
     if cid ~= 2015166 and cid ~= 2015167 or not enabled then
         return
@@ -229,7 +354,8 @@ local halfGroupAOE = function(entityID, a1, a2, a3)
     if not ((a1 == 64 and a2 == 128) or (a2 == 64 and a3 == 128)) then
         return
     end
-    local obj = TensorCore.mGetEntity(entityID)
+    local obj = getFrameEntity(entityID)
+    if not obj then return end
     local x, heading
     if obj.contentid == 2015164 then
         x = 90
@@ -261,7 +387,7 @@ local shitBoom = function(entityID, a1, a2, a3)
             if ent.id == entityID then boomObj = ent; break end
         end
     else
-        boomObj = TensorCore.mGetEntity(entityID)
+        boomObj = getFrameEntity(entityID)
         if boomObj ~= nil and boomObj.contentid ~= 2015266 then return end
     end
     if boomObj == nil then return end
@@ -282,8 +408,9 @@ local autoLookAtUpdate = function()
         if TimeSince(Data().AutoLookAt.Timer) > 8000
                 and not Data().AutoLookAt.enable
         then
-            local player = TensorCore.mGetPlayer()
+            local player = getFramePlayer()
             local boss = Data().AutoLookAt.boss
+            if not (player and player.pos and boss and boss.pos) then return end
             local heading = TensorCore.getHeadingToTarget(player.pos, boss.pos)
             if boss.contentid == 2015166 then
                 heading = heading + math.pi;
@@ -314,8 +441,8 @@ local guideAndDrawL2L3 = function(lineData, north)
             lineSpreadDrawer = MG.CreateDrawer(1, 0.5, 0, 0.3, 2)
         end
         for _, id in pairs(lineData.DisPlayers) do
-            local player = TensorCore.mGetEntity(id)
-            lineSpreadDrawer:addCircle(player.pos.x, MG.drawerY, player.pos.z, 5)
+            local pos = kickPosition(getFrameEntity(id))
+            if pos then lineSpreadDrawer:addCircle(pos.x, MG.drawerY, pos.z, 5) end
         end
     end
     if Cfg().guide then
@@ -371,19 +498,30 @@ local guideAndDrawL2L3 = function(lineData, north)
     end
 end
 
+local function collectKickBuffJobs(frameJobs)
+    if frameJobs then
+        if #frameJobs < 2 then return end
+        local jobs = {}
+        for i, job in ipairs(frameJobs) do jobs[i] = job end
+        return jobs
+    end
+    local jobs = {}
+    for job, member in pairs(MG.Party) do
+        if TensorCore.hasBuff(member.id, 5078) then
+            jobs[#jobs + 1] = job
+            if #jobs == 2 then return jobs end
+        end
+    end
+end
+
 --- buff传递
-local turnBuff = function(dataTable, stateChangeFunc, guideOverride)
+local turnBuff = function(dataTable, frameJobs, stateChangeFunc, guideOverride)
     if stateChangeFunc() then
         DM.ChangeState(dataTable.NextState)
     else
         if dataTable.BuffJobs == nil then
-            local buffJob = {}
-            for job, member in pairs(MG.Party) do
-                if TensorCore.hasBuff(member.id, 5078) then
-                    table.insert(buffJob, job)
-                end
-            end
-            if table.size(buffJob) >= 2 then
+            local buffJob = collectKickBuffJobs(frameJobs)
+            if buffJob then
                 dataTable.BuffJobs = buffJob
                 if table.contains(buffJob, MG.SelfPos) then
                     dataTable.SelfGroupTurner = MG.SelfPos
@@ -417,15 +555,17 @@ local turnBuff = function(dataTable, stateChangeFunc, guideOverride)
                     end
                 end
 
-                local dpsObj = TensorCore.mGetEntity(MG.Party[dpsJob].id)
-                local thObj = TensorCore.mGetEntity(MG.Party[thJob].id)
-                local disDps = TensorCore.getDistance2d(dpsObj.pos, guideData[dpsJob])
-                local disTh = TensorCore.getDistance2d(thObj.pos, guideData[thJob])
+                local dps, th = MG.Party[dpsJob], MG.Party[thJob]
+                local dpsPos = dps and kickPosition(getFrameEntity(dps.id))
+                local thPos = th and kickPosition(getFrameEntity(th.id))
+                if not dpsPos or not thPos then return end
+                local disDps = TensorCore.getDistance2d(dpsPos, guideData[dpsJob])
+                local disTh = TensorCore.getDistance2d(thPos, guideData[thJob])
                 for job, _ in pairs(MG.Party) do
                     if table.contains(thGroup, job) then
                         if job ~= thJob then
                             if disTh < 2 then
-                                guideData[job] = MG.VectorXZAdd(thObj.pos, dataTable.offSetTh)
+                                guideData[job] = MG.VectorXZAdd(thPos, dataTable.offSetTh)
                             else
                                 guideData[job] = MG.VectorXZAdd(guideData[thJob], dataTable.offSetTh)
                             end
@@ -433,7 +573,7 @@ local turnBuff = function(dataTable, stateChangeFunc, guideOverride)
                     else
                         if job ~= dpsJob then
                             if disDps < 2 then
-                                guideData[job] = MG.VectorXZAdd(dpsObj.pos, dataTable.offSetDps)
+                                guideData[job] = MG.VectorXZAdd(dpsPos, dataTable.offSetDps)
                             else
                                 guideData[job] = MG.VectorXZAdd(guideData[dpsJob], dataTable.offSetDps)
                             end
@@ -492,7 +632,7 @@ local captureCaTrapGroups = function(dataTable)
     if dataTable.BuffJobs == nil or #dataTable.BuffJobs ~= 2 then return nil end
     local groups, entities, seen = {}, {}, {}
     for job, member in pairs(MG.Party) do
-        local ent = TensorCore.mGetEntity(member.id)
+        local ent = getFrameEntity(member.id)
         if ent == nil or ent.pos == nil or type(ent.pos.x) ~= 'number' or type(ent.pos.z) ~= 'number'
                 or ent.pos.x ~= ent.pos.x or ent.pos.z ~= ent.pos.z or seen[member.id] then return nil end
         entities[job], seen[member.id] = ent, true
@@ -528,7 +668,7 @@ local guideCaSoak = function()
             local landed = 0
             for _, job in ipairs(group.members) do
                 if job ~= group.owner then
-                    local live = TensorCore.mGetEntity(MG.Party[job].id)
+                    local live = getFrameEntity(MG.Party[job].id)
                     if live ~= nil and live.pos ~= nil
                             and ((side == 'north' and live.pos.z > 100) or (side == 'south' and live.pos.z < 100)) then
                         landed = landed + 1
@@ -599,7 +739,7 @@ local guideCaTrap = function(dataTable)
             source = { x = target.x - tx / targetDistance * 15, y = 0,
                 z = target.z - tz / targetDistance * 15 }
         end
-        local live = TensorCore.mGetEntity(MG.Party[owner].id)
+        local live = getFrameEntity(MG.Party[owner].id)
         if live == nil or live.pos == nil then
             MG.LogOnce('P1Ca', 'missing_trap_owner_' .. owner, '八人C-A击退源实体不可用，暂不指路')
             return
@@ -697,7 +837,7 @@ local drawFire = function(dataTable)
         if dataTable.BossMark == 673 then
             --火是假的
             if dataTable.PlayerMark == 127 then
-                MG.CreateDrawer(0, 1, 0, 0.3, 2, -1):addTimedCircleOnEnt(drawTime, TensorCore.mGetPlayer().id, radius)
+                MG.CreateDrawer(0, 1, 0, 0.3, 2, -1):addTimedCircleOnEnt(drawTime, getFramePlayer().id, radius)
             else
                 for _, member in pairs(MG.Party) do
                     MG.CreateDrawer(1, 0, 0, 0.3, 2, -1):addTimedCircleOnEnt(drawTime, member.id, radius)
@@ -746,18 +886,28 @@ Dmu_P1.Init = function(dm, m)
     frameDrawers = {}
     DM = dm
     MG = m
+    getFrameEntity = m.GetFrameEntity or function(id) return TensorCore.mGetEntity(id) end
+    getFramePlayer = m.GetFramePlayer or function() return TensorCore.mGetPlayer() end
     lineSpreadDrawer = nil
 end
 
-Dmu_P1.OnEntityChannel = function(entityID, spellID, _)
+Dmu_P1.OnEntityChannel = function(entityID, spellID, _, channelTimeMax)
     if spellID == 50179 then
         -- 恶狠狠毁荡
-        Data().Death.Timer = Now()
-        Data().Death.InState = true
+        local data = Data()
+        data.Death.Timer = Now()
+        data.Death.InState = true
+        if DM.InState('P1Start') then data.firstKickWaitFrom = data.Death.Timer end
         MG.CurRaidBoss = TensorCore.mGetEntity(entityID)
     elseif spellID == 47764 then
         if DM.BeLowState('P1TrueFalse1', true) then
             DM.ChangeState('P1TrueFalse1')
+        end
+        local fire = fireResolveData()
+        if fire and fire.resolveCheckAt == nil and type(channelTimeMax) == 'number'
+                and channelTimeMax > 1 and channelTimeMax <= 6 then
+            -- 读条结束前一秒开始查，结束事件缺失也能正常确认 2941。
+            fire.resolveCheckAt = Now() + (channelTimeMax - 1) * 1000
         end
     elseif spellID == 48370 then
         -- 众神之像
@@ -771,19 +921,52 @@ Dmu_P1.OnEntityChannel = function(entityID, spellID, _)
             Data().Link.gsTime = Now()
         end
     elseif spellID == 50722 then
-        -- 制裁之光，接3连死刑
-
+        -- 制裁之光读条时，第一次传毒已结束。携带者提前倒下时可能收不到 47783。
+        if DM.InState('P1BuffTurn1') then Data().Turn1.settled = true end
     elseif spellID == 47782 then
         -- 连环环陷阱
+        Data().firstKickWaitFrom = nil
+        Data().kickRecheckAt = nil
+        Data().kickHolders = nil
+    elseif spellID == 50516 and DM.InState('P1ArrowPut') then
+        local link = Data().LastLink
+        -- 这次读条比睡眠发放早约 8 秒，留出至少一秒余量。
+        if link.sleepCheckAt == nil then link.sleepCheckAt = Now() + 6500 end
     end
 end
 
 Dmu_P1.OnEntityCast = function(entityID, spellID, castPos)
-    if spellID == 47783 and Cfg().blackMudType == 2
-            and (DM.InState('P1Line3_2') or DM.InState('P1Turn2End')) then
-        if Data().Turn2.caKnockbackAt == nil then
-            Data().Turn2.caGroups = captureCaTrapGroups(Data().Turn2)
-            Data().Turn2.caKnockbackAt = Now()
+    if spellID == 47764 then
+        local fire = fireResolveData()
+        if fire then fire.resolveCheckAt = 0 end
+    elseif spellID == 47798 and (DM.InState('P1ArrowPut') or DM.InState('P1SleepOrConfused')) then
+        Data().LastLink.sleepCheckAt = 0
+    elseif spellID == 47782 then
+        Data().firstKickWaitFrom = nil
+        Data().kickRecheckAt = nil
+        Data().kickHolders = nil
+    elseif spellID == 47783 then
+        -- 结算后可能换持有者，下一帧重新读全队。
+        local data = Data()
+        data.kickRecheckAt = nil
+        data.kickHolders = nil
+        if DM.InState('P1BuffTurn1') or DM.InState('P1BeamEnd') then
+            local turn = data.Turn1
+            local holder = castPos and castPos.mainTargetID
+            local targets = castPos and castPos.targets
+            if type(holder) == 'number' and holder > 0 and type(targets) == 'table' and next(targets) == nil then
+                -- 第一次两名携带者都没有命中时，无需等击退后的新 Buff。
+                if turn.firstMissedHolder == nil then
+                    turn.firstMissedHolder = holder
+                elseif turn.firstMissedHolder ~= holder then
+                    turn.settled = true
+                end
+            end
+        elseif Cfg().blackMudType == 2
+                and (DM.InState('P1Line3_2') or DM.InState('P1Turn2End'))
+                and data.Turn2.caKnockbackAt == nil then
+            data.Turn2.caGroups = captureCaTrapGroups(data.Turn2)
+            data.Turn2.caKnockbackAt = Now()
             DM.ChangeState('P1Turn2End')
         end
     elseif spellID == 50722 then
@@ -879,11 +1062,11 @@ Dmu_P1.OnTetherChange = function(sourceEntityID, oldTetherID, oldTetherFlags, ol
         if DM.BeLowState('P1TrueFalse1End', true) then
             Data().Fire1.linkGuideFinish = true
         end
-        local fromObj = TensorCore.mGetEntity(sourceEntityID)
-        if fromObj.contentid == 7132 then
+        local fromObj = getFrameEntity(sourceEntityID)
+        if fromObj and fromObj.contentid == 7132 then
             -- 线消失
             if DM.InState('P1Line2Start') then
-                local oldTarget = TensorCore.mGetEntity(oldTargetID)
+                local oldTarget = getFrameEntity(oldTargetID)
                 if oldTarget ~= nil and oldTarget.charType == 4 then
                     DM.ChangeState('P1Line2_1')
                     Data().Line2.Timer = Now()
@@ -891,12 +1074,12 @@ Dmu_P1.OnTetherChange = function(sourceEntityID, oldTetherID, oldTetherFlags, ol
             elseif DM.InState('P1Line2_1')
                     and Data().Line2.Timer > 0
                     and TimeSince(Data().Line2.Timer) > 3000 then
-                local oldTarget = TensorCore.mGetEntity(oldTargetID)
+                local oldTarget = getFrameEntity(oldTargetID)
                 if oldTarget ~= nil and oldTarget.charType == 4 then
                     DM.ChangeState('P1Line2_2')
                 end
             elseif DM.InState('P1DeathBfLine3') then
-                local oldTarget = TensorCore.mGetEntity(oldTargetID)
+                local oldTarget = getFrameEntity(oldTargetID)
                 if oldTarget ~= nil and oldTarget.charType == 4 then
                     DM.ChangeState('P1Line3_1')
                     Data().Line3.Timer = Now()
@@ -904,7 +1087,7 @@ Dmu_P1.OnTetherChange = function(sourceEntityID, oldTetherID, oldTetherFlags, ol
             elseif DM.InState('P1Line3_1')
                     and Data().Line3.Timer > 0
                     and TimeSince(Data().Line3.Timer) > 3000 then
-                local oldTarget = TensorCore.mGetEntity(oldTargetID)
+                local oldTarget = getFrameEntity(oldTargetID)
                 if oldTarget ~= nil and oldTarget.charType == 4 then
                     DM.ChangeState('P1Line3_2')
                 end
@@ -913,14 +1096,14 @@ Dmu_P1.OnTetherChange = function(sourceEntityID, oldTetherID, oldTetherFlags, ol
     end
 end
 
-Dmu_P1.Update = function()
+Dmu_P1.Update = function(timing)
     autoLookAtUpdate()
     CheckConeDeath()
-    drawBuffKick()
+    local longestKickBuff, kickBuffJobs = drawBuffKick(timing)
     checkHalf()
     if Cfg().draw
             and (DM.OverState('P1Line3_1', true) and DM.BeLowState('P1ShitBoom'))
-            and Data().Line3.Shits ~= nil and table.size(Data().Line3.Shits) >= 0
+            and Data().Line3.Shits ~= nil and #Data().Line3.Shits > 0
     then
         local out = 5.05
         local inner
@@ -936,17 +1119,22 @@ Dmu_P1.Update = function()
         end
     end
     -- 一神击退范围画图
+    local linePlayerID, hasPlayerLine
     if DM.BeLowState('P1TrueFalse2', true) then
         if Cfg().draw then
             local kickDis = 10
-            local player = TensorCore.mGetPlayer()
-            local hasLine, tether = MG.HasLine(player.id, 45)
-            if hasLine and tether ~= nil then
-                local from = TensorCore.mGetEntity(tether.partnerid)
-                if from ~= nil then
-                    local heading = TensorCore.getHeadingToTarget(from.pos, player.pos)
-                    DM.greenDrawer:addArrow(player.pos.x, MG.drawerY, player.pos.z,
-                            heading, kickDis - 0.4, 0.2, 0.4, 0.2, true)
+            local player = getFramePlayer()
+            local playerPos = kickPosition(player)
+            if playerPos and player.id then
+                local hasLine, tether = MG.HasLine(player.id, 45)
+                linePlayerID, hasPlayerLine = player.id, hasLine
+                if hasLine and tether then
+                    local fromPos = kickPosition(getFrameEntity(tether.partnerid))
+                    if fromPos then
+                        local heading = TensorCore.getHeadingToTarget(fromPos, playerPos)
+                        DM.greenDrawer:addArrow(playerPos.x, MG.drawerY, playerPos.z,
+                                heading, kickDis - 0.4, 0.2, 0.4, 0.2, true)
+                    end
                 end
             end
         end
@@ -954,7 +1142,7 @@ Dmu_P1.Update = function()
     -- 真假火开始
     if Cfg().guide and Cfg().Fire1Type == 2
             and (DM.InState('P1TrueFalse1') or DM.InState('P1TrueFalse2')) then
-        cacheFire1KnockbackGroup(Data().Fire1)
+        cacheFire1KnockbackGroup(Data().Fire1, linePlayerID, hasPlayerLine)
     end
     if DM.InState('P1TrueFalse1') then
         -- 真假火画图
@@ -965,7 +1153,7 @@ Dmu_P1.Update = function()
     end
     -- 真假火判定 转阶段
     if DM.InState('P1TrueFalse2') then
-        if MG.IsAnyMemberHasBuff(2941) then
+        if pollPhaseBuff(timing, 2941, Data().Fire1.resolveCheckAt) then
             DM.ChangeState('P1TrueFalse1End')
             Data().Fire1.Time = Now()
         end
@@ -1059,9 +1247,11 @@ Dmu_P1.Update = function()
                     if Data().Fire1.GuideDataLink == nil then
                         Data().Fire1.GuideDataLink = {}
                         for job, ent in pairs(MG.Party) do
-                            local hasLine = MG.HasLine(ent.id, 45)
+                            local hasLine
                             if Cfg().Fire1Type == 2 then
                                 hasLine = table.contains(thGroup, job) == dataTable.knockbackTh
+                            else
+                                hasLine = MG.HasLine(ent.id, 45)
                             end
                             if hasLine then
                                 local goLeft = table.contains(thGroup, job)
@@ -1091,7 +1281,7 @@ Dmu_P1.Update = function()
             local origin = draw and { x = 100, y = 0, z = 70 }
             local xByRole = guide and {}
             for role, member in pairs(MG.Party) do
-                local entity = TensorCore.mGetEntity(member.id)
+                local entity = getFrameEntity(member.id)
                 local pos = entity and entity.pos
                 if pos and type(pos.x) == 'number' and math.abs(pos.x) < math.huge
                         and type(pos.z) == 'number' and math.abs(pos.z) < math.huge then
@@ -1124,7 +1314,7 @@ Dmu_P1.Update = function()
             end
         end
 
-        if TimeSince(Data().Fire1.Time) > 1500 and MG.IsAnyMemberHasBuff(2941) then
+        if TimeSince(Data().Fire1.Time) > 1500 and pollPhaseBuff(timing, 2941) then
             DM.ChangeState('P1BeamEnd')
             Data().Beam.Time = Now()
         end
@@ -1197,22 +1387,23 @@ Dmu_P1.Update = function()
     end
     -- 第一次传毒
     if DM.InState('P1BuffTurn1') then
-        turnBuff(Data().Turn1, function()
-            return MG.IsAnyMemberHasBuff(5078, 50)
+        local turn = Data().Turn1
+        turnBuff(turn, kickBuffJobs, function()
+            return turn.settled or hasKickBuffAtLeast(longestKickBuff, 50)
         end)
     end
     -- 第一次放圈前
     if DM.InState('P1Line2Start') then
         -- 可能线还没出现，所以要找一帧确认4个人都有的情况
-        if Data().Line2.GatherPlayers == nil or table.size(Data().Line2.GatherPlayers) < 4 then
+        if Data().Line2.GatherPlayers == nil or #Data().Line2.GatherPlayers < 4 then
             Data().Line2.GatherPlayers = {}
             for _, member in pairs(MG.Party) do
                 local tethers = Argus.getTethersOnEnt(member)
-                if tethers ~= nil and table.size(tethers) > 0 then
+                if tethers then
                     for _, tether in pairs(tethers) do
                         if tether.type == 45 then
-                            local linkFrom = TensorCore.mGetEntity(tether.partnerid)
-                            if linkFrom.pos.x < 110 then
+                            local x = tetherPositionX(tether)
+                            if x and x < 110 then
                                 table.insert(Data().Line2.GatherPlayers, member.id)
                                 break
                             end
@@ -1223,8 +1414,10 @@ Dmu_P1.Update = function()
         else
             if Cfg().draw then
                 for _, id in pairs(Data().Line2.GatherPlayers) do
-                    local player = TensorCore.mGetEntity(id)
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P1.Update.3', 0.2, 0, 0.6, 0.3, 2):addCircle(player.pos.x, MG.drawerY, player.pos.z, 5)
+                    local pos = kickPosition(getFrameEntity(id))
+                    if pos then
+                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P1.Update.3', 0.2, 0, 0.6, 0.3, 2):addCircle(pos.x, MG.drawerY, pos.z, 5)
+                    end
                 end
             end
         end
@@ -1299,63 +1492,56 @@ Dmu_P1.Update = function()
     end
     -- 第二次扇形死刑后
     if DM.InState('P1DeathBfLine3') then
-        local groupBy
-        if Cfg().Line2Type == 1 then
-            groupBy = mtGroup
-        else
-            groupBy = trGroup
-        end
-        if Data().Line3.Guide1 == nil
-                or Data().Line3.GatherPlayers == nil
-                or table.size(Data().Line3.GatherPlayers) < 4 then
-            Data().Line3.Guide1 = {}
-            Data().Line3.DisPlayers = {}
-            Data().Line3.GatherPlayers = {}
-            --找到前次黑泥，
-            local upZ = 0
-            local downZ = 1000
-            if Cfg().blackMudType ~= 2 then
-                for _, ent in pairs(TensorCore.entityList("contentid=2015266")) do
-                    if ent.pos.z > 100 then
-                        if ent.pos.z < downZ then
-                            downZ = ent.pos.z
-                        end
-                    else
-                        if ent.pos.z > upZ then
-                            upZ = ent.pos.z
-                        end
-                    end
-                end
-            end
-            for job, member in pairs(MG.Party) do
-                if Cfg().blackMudType == 2 then
-                    -- 第一轮 C、第二轮 A，均离场中 12 米。
-                    Data().Line3.Guide1[job] = { x = 100, y = 0, z = 88 }
-                elseif table.contains(groupBy, job) then
-                    Data().Line3.Guide1[job] = { x = 100, y = 0, z = upZ + 6 }
-                else
-                    Data().Line3.Guide1[job] = { x = 100, y = 0, z = downZ - 6 }
-                end
+        local line = Data().Line3
+        if not line.Guide1 or not line.GatherPlayers or #line.GatherPlayers < 4 then
+            line.DisPlayers, line.GatherPlayers = {}, {}
+            for _, member in pairs(MG.Party) do
                 local tethers = Argus.getTethersOnEnt(member)
-                if tethers ~= nil and table.size(tethers) > 0 then
+                if tethers then
                     for _, tether in pairs(tethers) do
                         if tether.type == 45 then
-                            local linkFrom = TensorCore.mGetEntity(tether.partnerid)
-                            if linkFrom.pos.x > 110 then
-                                table.insert(Data().Line3.DisPlayers, member.id)
-                            else
-                                table.insert(Data().Line3.GatherPlayers, member.id)
+                            local x = tetherPositionX(tether)
+                            if x and x > 110 then
+                                table.insert(line.DisPlayers, member.id)
+                            elseif x then
+                                table.insert(line.GatherPlayers, member.id)
                             end
                         end
                     end
                 end
             end
+            -- 分组确认前不会提交放圈指路，等连线齐全后再查一次前轮黑泥。
+            if #line.GatherPlayers >= 4 then
+                line.Guide1 = {}
+                local groupBy = Cfg().Line2Type == 1 and mtGroup or trGroup
+                local upZ, downZ = 0, 1000
+                if Cfg().blackMudType ~= 2 then
+                    for _, ent in pairs(TensorCore.entityList("contentid=2015266")) do
+                        local pos = kickPosition(ent)
+                        if pos then
+                            if pos.z > 100 then
+                                downZ = math.min(downZ, pos.z)
+                            else
+                                upZ = math.max(upZ, pos.z)
+                            end
+                        end
+                    end
+                end
+                for job in pairs(MG.Party) do
+                    local z = table.contains(groupBy, job) and upZ + 6 or downZ - 6
+                    -- 第一轮 C、第二轮 A，均离场中 12 米。
+                    if Cfg().blackMudType == 2 then z = 88 end
+                    line.Guide1[job] = { x = 100, y = 0, z = z }
+                end
+            end
         else
-            MG.FrameMultiD(Data().Line3.Guide1)
+            MG.FrameMultiD(line.Guide1)
             if Cfg().draw then
-                for _, id in pairs(Data().Line3.GatherPlayers) do
-                    local player = TensorCore.mGetEntity(id)
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P1.Update.4', 0.2, 0, 0.6, 0.3, 2):addCircle(player.pos.x, MG.drawerY, player.pos.z, 5)
+                for _, id in pairs(line.GatherPlayers) do
+                    local pos = kickPosition(getFrameEntity(id))
+                    if pos then
+                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P1.Update.4', 0.2, 0, 0.6, 0.3, 2):addCircle(pos.x, MG.drawerY, pos.z, 5)
+                    end
                 end
             end
         end
@@ -1363,7 +1549,7 @@ Dmu_P1.Update = function()
     -- 第二次放圈后分散
     if DM.InState('P1Line3_1') then
         guideAndDrawL2L3(Data().Line3, true)
-        if Data().Line3.Shits == nil or table.size(Data().Line3.Shits) < 8 then
+        if Data().Line3.Shits == nil or #Data().Line3.Shits < 8 then
             Data().Line3.Shits = {}
             for _, ent in pairs(TensorCore.entityList("contentid=2015266")) do
                 table.insert(Data().Line3.Shits, ent)
@@ -1383,7 +1569,7 @@ Dmu_P1.Update = function()
     -- 第二次传毒
     if DM.InState('P1Line3_2') then
         if Cfg().blackMudType == 2 then
-            turnBuff(Data().Turn2, function()
+            turnBuff(Data().Turn2, kickBuffJobs, function()
                 return Data().Turn2.caKnockbackAt ~= nil
             end, guideCaTrap)
         else
@@ -1410,8 +1596,8 @@ Dmu_P1.Update = function()
                     z = Data().Line3.DownShit.pos.z - 5.5
                 }
             end
-            turnBuff(Data().Turn2, function()
-                return MG.IsAnyMemberHasBuff(5078, 40)
+            turnBuff(Data().Turn2, kickBuffJobs, function()
+                return hasKickBuffAtLeast(longestKickBuff, 40)
             end)
         end
     end
@@ -1460,11 +1646,14 @@ Dmu_P1.Update = function()
     -- 八层黑泥结算后本段指路结束，不在等待传送的状态中持续回中。
     --箭头
     if DM.InState('P1TeleTrouncing') then
-        for buffId, buffType in pairs(ArrowBuffs) do
-            if TensorCore.hasBuff(TensorCore.mGetPlayer().id, buffId) then
-                DM.ChangeState('P1TeleTrouncingGetBuff')
-                Data().TeleTrouncing.Timer = Now()
-                break
+        local player = getFramePlayer()
+        if player and player.id then
+            for buffId in pairs(ArrowBuffs) do
+                if TensorCore.hasBuff(player.id, buffId) then
+                    DM.ChangeState('P1TeleTrouncingGetBuff')
+                    Data().TeleTrouncing.Timer = Now()
+                    break
+                end
             end
         end
     end
@@ -1473,62 +1662,51 @@ Dmu_P1.Update = function()
             and Data().TeleTrouncing.Timer ~= 0
             and TimeSince(Data().TeleTrouncing.Timer) > 500
     then
-        if Data().TeleTrouncing.BuffInfo == nil or table.size(Data().TeleTrouncing.BuffInfo) < 8 then
-            Data().TeleTrouncing.BuffInfo = {}
-            Data().TeleTrouncing.Guide1 = {}
-            Data().TeleTrouncing.Guide2 = {}
-            local buffInfo = Data().TeleTrouncing.BuffInfo
+        local tele = Data().TeleTrouncing
+        if not tele.Reference then
+            local buffInfo, guide1, guide2 = {}, {}, {}
+            local reference, sameDirectionReference
+            local positions = Cfg().transUnOpt and TeleTrouncingPos2 or TeleTrouncingPos
             for job, member in pairs(MG.Party) do
-                buffInfo[job] = {}
-                local key1, key2
-                local curPlayer = TensorCore.mGetEntity(member.id)
-                local buffs = curPlayer.buffs
-                for _, buff in pairs(buffs) do
-                    local buffType = ArrowBuffs[buff.id]
-                    if ArrowBuffs[buff.id] ~= nil then
-                        if buff.duration > 7 then
-                            buffInfo[job].long = buff.id
-                            buffInfo[job].longKey = buffType
-                        else
-                            buffInfo[job].short = buff.id
-                            buffInfo[job].shortKey = buffType
+                local entity = getFrameEntity(member.id)
+                local buffs = entity and entity.buffs
+                if type(buffs) == 'table' then
+                    local info = {}
+                    for _, buff in pairs(buffs) do
+                        local buffType = ArrowBuffs[buff.id]
+                        if buffType and type(buff.duration) == 'number' then
+                            if buff.duration > 7 then
+                                info.long, info.longKey = buff.id, buffType
+                            else
+                                info.short, info.shortKey = buff.id, buffType
+                            end
                         end
                     end
-                end
-                if buffInfo[job].short ~= nil and buffInfo[job].long ~= nil then
-                    key1 = buffInfo[job].shortKey .. '_' .. buffInfo[job].longKey
-                    key2 = buffInfo[job].longKey .. '_' .. buffInfo[job].shortKey
-                    if Cfg().transUnOpt then
-                        if TeleTrouncingPos2[key1] ~= nil then
-                            buffInfo[job].posInfo = TeleTrouncingPos2[key1]
-                        elseif TeleTrouncingPos2[key2] ~= nil then
-                            buffInfo[job].posInfo = TeleTrouncingPos2[key2]
+                    if info.shortKey and info.longKey then
+                        local posInfo = positions[info.shortKey .. '_' .. info.longKey]
+                                or positions[info.longKey .. '_' .. info.shortKey]
+                        if posInfo then
+                            buffInfo[job] = info
+                            info.posInfo = posInfo
+                            if info.shortKey == info.longKey then
+                                guide1[job], guide2[job] = posInfo[1], posInfo[2]
+                                sameDirectionReference = sameDirectionReference
+                                        or { id = member.id, short = info.short, long = info.long }
+                            else
+                                guide1[job], guide2[job] = posInfo[info.shortKey], posInfo[info.longKey]
+                                reference = reference or { id = member.id, short = info.short, long = info.long }
+                            end
                         end
-                    else
-                        if TeleTrouncingPos[key1] ~= nil then
-                            buffInfo[job].posInfo = TeleTrouncingPos[key1]
-                        elseif TeleTrouncingPos[key2] ~= nil then
-                            buffInfo[job].posInfo = TeleTrouncingPos[key2]
-                        end
-                    end
-                    if buffInfo[job].longKey == buffInfo[job].shortKey then
-                        Data().TeleTrouncing.Guide1[job] = buffInfo[job].posInfo[1]
-                        Data().TeleTrouncing.Guide2[job] = buffInfo[job].posInfo[2]
-                    else
-                        if Data().TeleTrouncing.Reference == nil then
-                            Data().TeleTrouncing.Reference = {
-                                id = member.id,
-                                short = buffInfo[job].short,
-                                long = buffInfo[job].long
-                            }
-                        end
-                        Data().TeleTrouncing.Guide1[job] = buffInfo[job].posInfo[buffInfo[job].shortKey]
-                        Data().TeleTrouncing.Guide2[job] = buffInfo[job].posInfo[buffInfo[job].longKey]
                     end
                 end
             end
+            -- 实体晚一帧出现时重查全队，等八人的箭头均可确认后再开始指路。
+            if table.size(buffInfo) == 8 then
+                tele.BuffInfo, tele.Guide1, tele.Guide2 = buffInfo, guide1, guide2
+                tele.Reference = reference or sameDirectionReference
+            end
         else
-            local ref = Data().TeleTrouncing.Reference
+            local ref = tele.Reference
             local curShortBuff = TensorCore.getBuff(ref.id, ref.short)
             local curLongBuff = TensorCore.getBuff(ref.id, ref.long)
             if curLongBuff ~= nil and curLongBuff.duration > 0 then
@@ -1548,30 +1726,40 @@ Dmu_P1.Update = function()
     end
     -- 放完箭头去击退位置
     if DM.InState('P1ArrowPut') then
-        turnBuff(Data().Turn3, function()
-            for _, member in pairs(MG.Party) do
-                if TensorCore.hasBuff(member.id, 5078) then
-                    return false
+        if not kickBuffJobs then
+            -- 箭头在本帧结束时才可能需要传毒数据。
+            local _, jobs = drawBuffKick(timing, true)
+            kickBuffJobs = jobs
+        end
+        local turn = Data().Turn3
+        turnBuff(turn, kickBuffJobs, function()
+            if kickBuffJobs then
+                if #kickBuffJobs > 0 then return false end
+            else
+                for _, member in pairs(MG.Party) do
+                    if TensorCore.hasBuff(member.id, 5078) then return false end
                 end
             end
+            -- 第三次传毒确认结束后，本轮不会再发 5078。
+            Data().kickTrapFinished = turn.BuffJobs ~= nil and table.size(MG.Party) == 8
             return true
         end)
     end
     -- 睡眠点名
     if DM.InState('P1SleepOrConfused') then
-        if MG.IsAnyMemberHasBuff(4894) then
+        if pollPhaseBuff(timing, 4894, Data().LastLink.sleepCheckAt) then
             DM.ChangeState('P1Teleport')
             Data().LastLink.Timer = Now()
         end
-        if Data().LastLink.SleepGroup == nil or table.size(Data().LastLink.SleepGroup) < 4 then
+        if Data().LastLink.SleepGroup == nil or #Data().LastLink.SleepGroup < 4 then
             Data().LastLink.SleepGroup = {}
             for job, member in pairs(MG.Party) do
                 local tethers = Argus.getTethersOnEnt(member)
-                if tethers ~= nil and table.size(tethers) > 0 then
+                if tethers then
                     for _, tether in pairs(tethers) do
                         if tether.type == 45 then
-                            local linkFrom = TensorCore.mGetEntity(tether.partnerid)
-                            if linkFrom.pos.x > 100 then
+                            local x = tetherPositionX(tether)
+                            if x and x > 100 then
                                 table.insert(Data().LastLink.SleepGroup, job)
                                 break
                             end
@@ -1582,15 +1770,18 @@ Dmu_P1.Update = function()
         else
             if Cfg().draw then
                 for _, job in pairs(Data().LastLink.SleepGroup) do
-                    local player = TensorCore.mGetEntity(MG.Party[job].id)
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P1.Update.5', 0.2, 0, 0.6, 0.3, 2)
-                      :addCircle(player.pos.x, MG.drawerY, player.pos.z, 5)
+                    local member = MG.Party[job]
+                    local pos = member and kickPosition(getFrameEntity(member.id))
+                    if pos then
+                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P1.Update.5', 0.2, 0, 0.6, 0.3, 2)
+                          :addCircle(pos.x, MG.drawerY, pos.z, 5)
+                    end
                 end
             end
         end
         if Cfg().guide then
             if Cfg().transUnOpt then
-                if table.size(Data().LastLink.SleepGroup) >= 4 then
+                if #Data().LastLink.SleepGroup >= 4 then
                     if not Data().LastLink.exchanged then
                         Data().LastLink.GuideData2 = {}
                         for _, job in pairs(Data().LastLink.SleepGroup) do
@@ -1628,7 +1819,7 @@ Dmu_P1.Update = function()
         end
     end
     if DM.InState('P1FireThunder') then
-        if MG.IsAnyMemberHasBuff(2941) then
+        if pollPhaseBuff(timing, 2941, Data().FireThunder.resolveCheckAt) then
             DM.ChangeState('P1End')
         end
         if Data().FireThunder.PlayerMark ~= nil
