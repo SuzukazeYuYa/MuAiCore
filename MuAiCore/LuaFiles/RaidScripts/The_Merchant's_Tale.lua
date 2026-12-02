@@ -4,6 +4,10 @@ G.NameCN = '异闻商客奇谭'
 
 local _gridCenters = {}
 local _boss1Center = { x = 375, y = -29.5, z = 530 }
+local gridCount, gridWidth = 5, 40
+local gridStep = gridWidth / gridCount
+local gridMinX, gridMinZ = _boss1Center.x - gridWidth / 2, _boss1Center.z - gridWidth / 2
+local clearHalfStep = gridStep / 2 - 0.001
 local _boss2Center = { x = 170, y = -16, z = -815 }
 local _boss3Center = { x = -760, y = -54, z = -805 }
 local _skillIdCircle = { 46658, 46660, 46687, 46689, 47562, 47564, 47566, 47568 }
@@ -270,11 +274,15 @@ local getCfg = function()
     return MuAiGuide.Config.Main
 end
 
+local function getFrameEntity(id)
+    return (MuAiGuide.GetFrameEntity or TensorCore.mGetEntity)(id)
+end
+
 local getCurBoss = function()
     if MuAiGuide.CurRaidBoss == nil then
         return nil
     end
-    return TensorCore.mGetEntity(MuAiGuide.CurRaidBoss.id)
+    return getFrameEntity(MuAiGuide.CurRaidBoss.id)
 end
 
 local changeState = function(state)
@@ -282,38 +290,43 @@ local changeState = function(state)
     MuAiGuide.Debug("阶段切换：" .. tostring(state))
 end
 
+local function findTurnBlade(entity, buffType, blades)
+    local playerPos = entity and entity.pos
+    if not playerPos then return end
+    for _, ent in pairs(blades) do
+        local pos = ent.pos
+        if pos and Argus.getEntityModel(ent.id) == 19228 then
+            if buffType == 4775 then
+                if (pos.z > _boss2Center.z + 18 or pos.z < _boss2Center.z - 18)
+                        and pos.x - 2 < playerPos.x and playerPos.x < pos.x + 2
+                        and MuAiGuide.HasLine(ent.id, 115) then
+                    return ent
+                end
+            elseif (pos.x > _boss2Center.x + 18 or pos.x < _boss2Center.x - 18)
+                    and pos.z - 2 < playerPos.z and playerPos.z < pos.z + 2
+                    and MuAiGuide.HasLine(ent.id, 115) then
+                return ent
+            end
+        end
+    end
+end
+
 local getTurnLineFrom = function(entity, buffType)
+    if not entity then return end
     local entityID = entity.id
     local tethers = Argus.getTethersOnEnt(entityID)
-    if tethers ~= nil and table.size(tethers) > 0 then
-        for _, tether in pairs(Argus.getTethersOnEnt(entityID)) do
+    if tethers and next(tethers) then
+        for _, tether in pairs(tethers) do
             if tether.type == 115 then
-                for _, pTether in pairs(Argus.getTethersOnEnt(tether.partnerid)) do
+                for _, pTether in pairs(Argus.getTethersOnEnt(tether.partnerid) or {}) do
                     if pTether.partnerid ~= entityID then
-                        return TensorCore.mGetEntity(pTether.partnerid)
+                        return getFrameEntity(pTether.partnerid)
                     end
                 end
             end
         end
     else
-        for _, ent in pairs(TensorCore.entityList("contentid=14326")) do
-            local model = Argus.getEntityModel(ent.id)
-            if model == 19228 then
-                if buffType == 4775 then
-                    if ent.pos.z > _boss2Center.z + 18 or ent.pos.z < _boss2Center.z - 18 then
-                        if ent.pos.x - 2 < entity.pos.x and entity.pos.x < ent.pos.x + 2 and MuAiGuide.HasLine(ent.id, 115) then
-                            return ent
-                        end
-                    end
-                else
-                    if ent.pos.x > _boss2Center.x + 18 or ent.pos.x < _boss2Center.x - 18 then
-                        if ent.pos.z - 2 < entity.pos.z and entity.pos.z < ent.pos.z + 2 and MuAiGuide.HasLine(ent.id, 115) then
-                            return ent
-                        end
-                    end
-                end
-            end
-        end
+        return findTurnBlade(entity, buffType, TensorCore.entityList("contentid=14326"))
     end
     return nil
 end
@@ -386,6 +399,30 @@ local OnUpdateSpell45849 = function()
     end
 end
 
+local function nearestMark20Point(pos)
+    local x, z = pos.x, pos.z
+    if type(x) == 'number' and type(z) == 'number'
+            and x >= gridMinX and x < gridMinX + gridWidth
+            and z >= gridMinZ and z < gridMinZ + gridWidth then
+        local row = _gridCenters[math.floor((z - gridMinZ) / gridStep) + 1]
+        local point = row and row[math.floor((x - gridMinX) / gridStep) + 1]
+        -- 格线附近沿用宿主距离和原遍历顺序，保留等距时画出的格子。
+        if point and math.abs(x - point.x) < clearHalfStep and math.abs(z - point.z) < clearHalfStep then
+            return point
+        end
+    end
+    local bestDistance, bestPoint = 100000000, nil
+    for _, row in pairs(_gridCenters) do
+        for _, point in pairs(row) do
+            local distance = TensorCore.getDistance2d(pos, point)
+            if distance < bestDistance then
+                bestDistance, bestPoint = distance, point
+            end
+        end
+    end
+    return bestPoint
+end
+
 local OnUpdateMark20 = function()
     if not MuAiGuide.Merchant.mark20InState then
         return
@@ -393,21 +430,9 @@ local OnUpdateMark20 = function()
     if TimeSince(MuAiGuide.Merchant.mark20Timer) < 7000 then
         for _, ent in pairs(MuAiGuide.Party) do
             if ent.id ~= Player.id then
-                local curEnt = TensorCore.mGetEntity(ent.id)
-                local dis = 100000000
-                local curPoint
-                if curEnt ~= nil and curEnt.pos ~= nil then
-                    local playerPos = curEnt.pos
-                    for _, row in pairs(_gridCenters) do
-                        for _, point in pairs(row) do
-                            local curDis = TensorCore.getDistance2d(playerPos, point)
-                            if curDis < dis then
-                                dis = curDis
-                                curPoint = point
-                            end
-                        end
-                    end
-                end
+                local curEnt = getFrameEntity(ent.id)
+                local pos = curEnt and curEnt.pos
+                local curPoint = pos and nearestMark20Point(pos)
                 if curPoint ~= nil then
                     _yellowDrawer:addCross(curPoint.x, _boss1Center.y, curPoint.z, 40, 8, math.pi)
                 end
@@ -484,11 +509,11 @@ local OnUpdateSpellRingCircle = function()
             MuAiGuide.FrameDirect(guidePos.x, guidePos.z)
         end
     end
-    local aimEnt = TensorCore.mGetEntity(mmd.spellRingData.spellMarkAim.id)
+    local aimEnt = getFrameEntity(mmd.spellRingData.spellMarkAim.id)
     if TimeSince(MuAiGuide.Merchant.Timer) < 5000 then
         if getCfg().MerchantDraw then
-            local drawPosYellow = TensorCore.mGetEntity(mmd.spellRingData.spellMark2.id)
-            local drawPosRed = TensorCore.mGetEntity(mmd.spellRingData.spellMark1.id)
+            local drawPosYellow = getFrameEntity(mmd.spellRingData.spellMark2.id)
+            local drawPosRed = getFrameEntity(mmd.spellRingData.spellMark1.id)
             if table.contains(_skillIdCircle, mmd.spellRingData.spellId) then
                 _yellowDrawer:addDonut(drawPosYellow.pos.x, drawPosYellow.pos.y, drawPosYellow.pos.z, 8, 60)
                 _redDrawer:addCircle(drawPosRed.pos.x, drawPosRed.pos.y, drawPosRed.pos.z, 8)
@@ -512,7 +537,7 @@ local OnUpdateSpellRingCircle = function()
         end
     elseif TimeSince(MuAiGuide.Merchant.Timer) < 7000 then
         if getCfg().MerchantDraw then
-            local drawPosRed = TensorCore.mGetEntity(mmd.spellRingData.spellMark2.id)
+            local drawPosRed = getFrameEntity(mmd.spellRingData.spellMark2.id)
             if table.contains(_skillIdCircle, mmd.spellRingData.spellId) then
                 _redDrawer:addDonut(drawPosRed.pos.x, drawPosRed.pos.y, drawPosRed.pos.z, 8, 60)
             else
@@ -741,7 +766,7 @@ end
 local function fireDancePositions()
     local positions = {}
     for _, member in pairs(MuAiGuide.Party or {}) do
-        local entity = TensorCore.mGetEntity(member.id)
+        local entity = getFrameEntity(member.id)
         local pos = entity and entity.pos
         if not pos then return end
         local x, y, z = pos.x, pos.y, pos.z
@@ -894,7 +919,7 @@ local guideToTower = function(curTowers, wave)
             local position, dir, pPos
             for _, tether in pairs(tethers) do
                 if tether.type == 17 then
-                    local partner = TensorCore.mGetEntity(tether.partnerid)
+                    local partner = getFrameEntity(tether.partnerid)
                     pPos = partner.pos
                     local aoe = mmd.B3P4BladeAoes[tether.partnerid]
                     local offsetX = partner.pos.x - _boss3Center.x
@@ -1453,7 +1478,7 @@ local Boss_14291_Update = function()
             return
         end
         if mmd.spell45849.P1GuidePos1 == nil then
-            local dangerBall = TensorCore.mGetEntity(mmd.spell45849.FirstBallIds[1])
+            local dangerBall = getFrameEntity(mmd.spell45849.FirstBallIds[1])
             local dir = TensorCore.getHeadingToTarget(_boss1Center, dangerBall.pos) + math.pi
             local NewDir
             local isHigher = getP1Higher()
@@ -1468,7 +1493,7 @@ local Boss_14291_Update = function()
         end
         if mmd.spell45849.P1GuidePos2 == nil then
             if table.size(mmd.spell45866.AoeInfo1) >= 2 then
-                local dangerBall = TensorCore.mGetEntity(mmd.spell45849.FirstBallIds[1])
+                local dangerBall = getFrameEntity(mmd.spell45849.FirstBallIds[1])
                 local dir = TensorCore.getHeadingToTarget(_boss1Center, dangerBall.pos) + math.pi
                 local NewDir, startDir
                 local isSame = false
@@ -1632,6 +1657,29 @@ local Boss_14291_Update = function()
     end
 end
 
+local function getDirectionBuff(playerID)
+    if TensorCore.hasBuff(playerID, 4785) then return 4785 end
+    if TensorCore.hasBuff(playerID, 4786) then return 4786 end
+    if TensorCore.hasBuff(playerID, 4783) then return 4783 end
+    if TensorCore.hasBuff(playerID, 4779) then return 4779 end
+end
+
+local directionTethers = { [4785] = 103, [4786] = 102, [4783] = 104, [4779] = 101 }
+local directionNames = { [4785] = 'left', [4786] = 'right', [4783] = 'down', [4779] = 'up' }
+
+local function getFirstDirection(data, playerID)
+    if data.B2P1DirectionPlayer ~= playerID then
+        data.B2P1DirectionPlayer, data.B2P1DirectionBuff = playerID, nil
+    end
+    if not data.B2P1DirectionBuff then data.B2P1DirectionBuff = getDirectionBuff(playerID) end
+    return data.B2P1DirectionBuff
+end
+
+local function getBladeBuff(entityID)
+    if TensorCore.hasBuff(entityID, 4784) then return 4784 end
+    if TensorCore.hasBuff(entityID, 4775) then return 4775 end
+end
+
 local Boss_14323_Update = function()
     local curBoss = getCurBoss()
     if curBoss ~= nil and not curBoss.alive and MuAiGuide.Merchant.CurrentState < MuAiGuide.Merchant.State.Boss3_Start then
@@ -1643,15 +1691,11 @@ local Boss_14323_Update = function()
     local player = MuAiGuide.GetPlayer()
     local M = MuAiGuide
     local mmd = M.Merchant
-    if mmd == nil or mmd.CurrentState == nil then
+    if mmd == nil or mmd.CurrentState == nil or not (player and player.id) then
         return
     end
     if mmd.CurrentState == mmd.State.Boss2_P1_Start then
-        if TensorCore.hasBuff(player.id, 4785)
-                or TensorCore.hasBuff(player.id, 4786)
-                or TensorCore.hasBuff(player.id, 4783)
-                or TensorCore.hasBuff(player.id, 4779)
-        then
+        if getFirstDirection(mmd, player.id) then
             changeState(mmd.State.Boss2_P1_GetBuff)
         end
     elseif mmd.CurrentState == mmd.State.Boss2_P1_GetBuff then
@@ -1684,8 +1728,8 @@ local Boss_14323_Update = function()
             if mmd.B2P1SmallBlade ~= nil then
                 local linkFrom = mmd.B2P1SmallBlade.pos
                 local guidePos
-                -- 看看身上是什么buff
-                if TensorCore.hasBuff(player.id, 4785) then
+                local direction = getFirstDirection(mmd, player.id)
+                if direction == 4785 then
                     -- 左
                     if linkFrom.z < _boss2Center.z - 19 then
                         -- 上
@@ -1704,7 +1748,7 @@ local Boss_14323_Update = function()
                         -- 左 
                         guidePos = { x = player.pos.x, z = linkFrom.z }
                     end
-                elseif TensorCore.hasBuff(player.id, 4786) then
+                elseif direction == 4786 then
                     -- 右
                     if linkFrom.z < _boss2Center.z - 10 then
                         -- 上
@@ -1723,7 +1767,7 @@ local Boss_14323_Update = function()
                         -- 左 
                         -- 无解
                     end
-                elseif TensorCore.hasBuff(player.id, 4783) then
+                elseif direction == 4783 then
                     -- 下
                     if linkFrom.z < _boss2Center.z - 10 then
                         -- 上
@@ -1742,7 +1786,7 @@ local Boss_14323_Update = function()
                             guidePos = { x = player.pos.x, z = linkFrom.z - 3 }
                         end
                     end
-                elseif TensorCore.hasBuff(player.id, 4779) then
+                elseif direction == 4779 then
                     -- 上
                     if linkFrom.z < _boss2Center.z - 10 then
                         -- 上
@@ -1766,26 +1810,15 @@ local Boss_14323_Update = function()
                 end
             end
         else
-            local targetLinkType
-            if TensorCore.hasBuff(player.id, 4785) then
-                -- 左
-                targetLinkType = 103
-            elseif TensorCore.hasBuff(player.id, 4786) then
-                -- 右
-                targetLinkType = 102
-            elseif TensorCore.hasBuff(player.id, 4783) then
-                -- 下
-                targetLinkType = 104
-            elseif TensorCore.hasBuff(player.id, 4779) then
-                -- 上
-                targetLinkType = 101
-            end
+            local targetLinkType = directionTethers[getFirstDirection(mmd, player.id)]
             if targetLinkType ~= nil then
                 if not M.HasLine(player.id, targetLinkType) then
                     for _, ent in pairs(M.Party) do
                         if M.HasLine(ent.id, targetLinkType) then
-                            local curEnt = TensorCore.mGetEntity(ent.id)
-                            M.FrameTakeLine(_boss2Center, curEnt.pos, player.pos)
+                            local curEnt = getFrameEntity(ent.id)
+                            if curEnt and curEnt.pos and player.pos then
+                                M.FrameTakeLine(_boss2Center, curEnt.pos, player.pos)
+                            end
                             break
                         end
                     end
@@ -1840,27 +1873,36 @@ local Boss_14323_Update = function()
             changeState(mmd.State.Boss2_P3_GetBlade)
         end
     elseif mmd.CurrentState == mmd.State.Boss2_P3_GetBlade then
+        local withoutTethers = {}
         for _, ent in pairs(M.Party) do
-            if M.HasLine(ent.id, 115) then
-                changeState(mmd.State.Boss2_P3_GetLine)
-                return
+            local tethers = Argus.getTethersOnEnt(ent.id)
+            if tethers and next(tethers) then
+                for _, tether in pairs(tethers) do
+                    if tether.type == 115 then
+                        changeState(mmd.State.Boss2_P3_GetLine)
+                        return
+                    end
+                end
+            else
+                withoutTethers[#withoutTethers + 1] = ent
             end
         end
-        for _, ent in pairs(M.Party) do
-            local buffType
-            if TensorCore.hasBuff(ent.id, 4784) then
-                buffType = 4784
-            elseif TensorCore.hasBuff(ent.id, 4775) then
-                buffType = 4775
-            end
-            local linkFrom = getTurnLineFrom(ent, buffType)
-            if linkFrom ~= nil then
-                changeState(mmd.State.Boss2_P3_GetLine)
-                return
+        local playerBuff, checkedPlayerBuff
+        local blades = #withoutTethers > 0 and TensorCore.entityList("contentid=14326")
+        if blades and next(blades) then
+            for _, ent in ipairs(withoutTethers) do
+                local buffType = getBladeBuff(ent.id)
+                if ent.id == player.id then playerBuff, checkedPlayerBuff = buffType, true end
+                local member = ent.id == player.id and player or getFrameEntity(ent.id)
+                if findTurnBlade(member, buffType, blades) then
+                    changeState(mmd.State.Boss2_P3_GetLine)
+                    return
+                end
             end
         end
-        if getCfg().MerchantGuide then
-            if TensorCore.hasBuff(player.id, 4784) then
+        if getCfg().MerchantGuide and player.pos then
+            if not checkedPlayerBuff then playerBuff = getBladeBuff(player.id) end
+            if playerBuff == 4784 then
                 local guidePos1 = { x = _boss2Center.x, z = _boss2Center.z - 5 }
                 local guidePos2 = { x = _boss2Center.x, z = _boss2Center.z + 5 }
                 local dis1 = TensorCore.getDistance2d(player.pos, guidePos1)
@@ -1870,7 +1912,7 @@ local Boss_14323_Update = function()
                 else
                     mmd.P3GetLineGuidePos0 = guidePos2
                 end
-            elseif TensorCore.hasBuff(player.id, 4775) then
+            elseif playerBuff == 4775 then
                 local guidePos1 = { x = _boss2Center.x - 5, z = _boss2Center.z }
                 local guidePos2 = { x = _boss2Center.x + 5, z = _boss2Center.z }
                 local dis1 = TensorCore.getDistance2d(player.pos, guidePos1)
@@ -1888,15 +1930,10 @@ local Boss_14323_Update = function()
         end
     elseif mmd.CurrentState == mmd.State.Boss2_P3_GetLine then
         if mmd.P3GetLineGuidePos == nil or MuAiGuide.Develop.ScRefresh then
-            local buffType
-            if TensorCore.hasBuff(player.id, 4784) then
-                buffType = 4784
-            elseif TensorCore.hasBuff(player.id, 4775) then
-                buffType = 4775
-            end
+            local buffType = getBladeBuff(player.id)
             local linkFrom = getTurnLineFrom(player, buffType)
             if linkFrom ~= nil then
-                if TensorCore.hasBuff(player.id, 4784) then
+                if buffType == 4784 then
                     --可以打左右
                     if linkFrom.pos.x > _boss2Center.x + 18 then
                         --如果连线来源在右边
@@ -1908,7 +1945,7 @@ local Boss_14323_Update = function()
                         local partnerFrom, partner
                         for _, ent in pairs(M.Party) do
                             if ent.id ~= player.id and TensorCore.hasBuff(ent.id, 4784) then
-                                partner = TensorCore.mGetEntity(ent.id)
+                                partner = getFrameEntity(ent.id)
                                 partnerFrom = getTurnLineFrom(partner, 4784)
                             end
                         end
@@ -1927,7 +1964,7 @@ local Boss_14323_Update = function()
                             end
                         end
                     end
-                elseif TensorCore.hasBuff(player.id, 4775) then
+                elseif buffType == 4775 then
                     --可以打上下
                     --_redDrawer:addCircle(linkFrom.pos.x , linkFrom.pos.y, linkFrom.pos.z, 3, true)
                     if linkFrom.pos.z < _boss2Center.z - 18 then
@@ -1940,7 +1977,7 @@ local Boss_14323_Update = function()
                         local partnerFrom, partner
                         for _, ent in pairs(M.Party) do
                             if ent.id ~= player.id and TensorCore.hasBuff(ent.id, 4775) then
-                                partner = TensorCore.mGetEntity(ent.id)
+                                partner = getFrameEntity(ent.id)
                                 partnerFrom = getTurnLineFrom(partner, 4775)
                             end
                         end
@@ -2104,7 +2141,7 @@ local Boss_14323_Update = function()
                 local partner
                 for _, tether in pairs(tethers) do
                     if tether.type == 163 then
-                        partner = TensorCore.mGetEntity(tether.partnerid)
+                        partner = getFrameEntity(tether.partnerid)
                         break
                     end
                 end
@@ -2142,19 +2179,7 @@ local Boss_14323_Update = function()
             mmd.P4BladeIds = {}
         end
         if mmd.P4SelfSafeDir == nil then
-            if TensorCore.hasBuff(player.id, 4785) then
-                -- 左
-                mmd.P4SelfSafeDir = "left"
-            elseif TensorCore.hasBuff(player.id, 4786) then
-                -- 右
-                mmd.P4SelfSafeDir = "right"
-            elseif TensorCore.hasBuff(player.id, 4783) then
-                -- 下
-                mmd.P4SelfSafeDir = "down"
-            elseif TensorCore.hasBuff(player.id, 4779) then
-                -- 上
-                mmd.P4SelfSafeDir = "up"
-            end
+            mmd.P4SelfSafeDir = directionNames[getDirectionBuff(player.id)]
         else
             changeState(mmd.State.Boss2_P4_GetBuff)
         end
@@ -2203,8 +2228,8 @@ local Boss_14274_Update = function()
                     local cIndex = 1
                     for id, tethers in pairs(mmdd.tethers) do
                         for _, tether in pairs(tethers) do
-                            local from = TensorCore.mGetEntity(id)
-                            local target = TensorCore.mGetEntity(tether.targetid)
+                            local from = getFrameEntity(id)
+                            local target = getFrameEntity(tether.targetid)
                             local mid = {
                                 x = (from.pos.x + target.pos.x) / 2,
                                 y = (from.pos.y + target.pos.y) / 2,
@@ -2293,14 +2318,14 @@ local Boss_14274_Update = function()
             if (MuAiGuide.Merchant.Timer == 0 or TimeSince(MuAiGuide.Merchant.Timer) < 3500) then
                 if mmdd.spellId == 45434 or mmdd.spellId == 45435 or mmdd.spellId == 45444 then
                     for _, ent in pairs(MuAiGuide.Party) do
-                        local curMember = TensorCore.mGetEntity(ent.id)
+                        local curMember = getFrameEntity(ent.id)
                         _purpleDrawer:addCircle(curMember.pos.x, curMember.pos.y, curMember.pos.z, 4)
                     end
                 else
                     local allInRange = true
                     local player = MuAiGuide.GetPlayer()
                     for _, ent in pairs(MuAiGuide.Party) do
-                        local curEnt = TensorCore.mGetEntity(ent.id)
+                        local curEnt = getFrameEntity(ent.id)
                         if ent.id ~= player.id and TensorCore.getDistance2d(curEnt.pos, player.pos) > 4 then
                             allInRange = false
                             break
@@ -2360,14 +2385,14 @@ local Boss_14274_Update = function()
                     if MuAiGuide.IsDps(player.job) and not MuAiGuide.IsDps(ent.job)
                             or not MuAiGuide.IsDps(player.job) and MuAiGuide.IsDps(ent.job)
                     then
-                        local curMember = TensorCore.mGetEntity(ent.id)
+                        local curMember = getFrameEntity(ent.id)
                         _greenDrawer:addCircle(curMember.pos.x, curMember.pos.y, curMember.pos.z, 6)
                     end
                 end
             elseif (mmd.B3P1Sub.spellId == 45536 or mmd.B3P1Sub.spellId == 45537) then
                 --散火花 
                 for _, ent in pairs(MuAiGuide.Party) do
-                    local curMember = TensorCore.mGetEntity(ent.id)
+                    local curMember = getFrameEntity(ent.id)
                     _purpleDrawer:addCircle(curMember.pos.x, curMember.pos.y, curMember.pos.z, 6)
                 end
             end
@@ -2469,14 +2494,14 @@ local Boss_14274_Update = function()
             end
         elseif mmd.CurrentState == mmd.State.Boss3_P2_CarryEnd then
             if mmd.B3P2Phantom.blueOrbNewPos == nil then
-                local curEnt = TensorCore.mGetEntity(mmd.B3P2Phantom.blanketWithBlueOrb.id)
+                local curEnt = getFrameEntity(mmd.B3P2Phantom.blanketWithBlueOrb.id)
                 mmd.B3P2Phantom.blueOrbNewPos = curEnt.pos
             end
             if mmd.B3P2Phantom.blueOrbNewPos ~= nil and getCfg().MerchantGuide then
                 if mmd.B3P2Phantom.GuidePos == nil then
                     local _curBlankets = {}
                     for _, ent in pairs(mmd.B3P2Phantom.blankets) do
-                        table.insert(_curBlankets, TensorCore.mGetEntity(ent.id))
+                        table.insert(_curBlankets, getFrameEntity(ent.id))
                     end
                     local dis12 = TensorCore.getDistance2d(_curBlankets[1].pos, _curBlankets[2].pos)
                     local dis23 = TensorCore.getDistance2d(_curBlankets[2].pos, _curBlankets[3].pos)
@@ -2579,7 +2604,7 @@ local Boss_14274_Update = function()
         for _, ent in pairs(MuAiGuide.Party) do
             local disBuff = TensorCore.getBuff(ent.id, 4615)
             if disBuff ~= nil and disBuff.duration < 6 then
-                local curEnt = TensorCore.mGetEntity(ent.id)
+                local curEnt = getFrameEntity(ent.id)
                 _blueDrawer:addCircle(curEnt.pos.x, curEnt.pos.y, curEnt.pos.z, 13)
             end
         end
@@ -2772,11 +2797,11 @@ end
 
 local initGroud = function()
     _gridCenters = {}
-    for row = 1, 5 do
+    for row = 1, gridCount do
         _gridCenters[row] = {}
-        for col = 1, 5 do
-            local x = 375 - 40 / 2 + (40 / 5) / 2 + (col - 1) * (40 / 5)
-            local z = 530 - 40 / 2 + (40 / 5) / 2 + (row - 1) * (40 / 5)
+        for col = 1, gridCount do
+            local x = gridMinX + (col - 0.5) * gridStep
+            local z = gridMinZ + (row - 0.5) * gridStep
             _gridCenters[row][col] = { x = x, y = _boss1Center.y, z = z }
         end
     end
@@ -3211,6 +3236,26 @@ G.OnAddEntityVFX = function(vfxID)
     elseif vfxID == 2726 then
         --剑术大师 分散
         mmd.spellRingData.spellType = 2
+    end
+end
+
+local performancePhases = { [14291] = 'Boss1', [14323] = 'Boss2', [14274] = 'Boss3' }
+local performanceStateNames
+
+G.GetPerformanceStage = function()
+    local data, boss = MuAiGuide.Merchant, MuAiGuide.CurRaidBoss
+    if not (getCfg().Merchant and data and boss) then return end
+    local phase = performancePhases[boss.contentid]
+    if phase then
+        -- 热换脚本时副本数据可能来自旧版，从现有 State 建立阶段名。
+        if not performanceStateNames then
+            performanceStateNames = {}
+            for name, state in pairs(data.State) do
+                performanceStateNames[state] = name
+            end
+        end
+        -- 首领开场时重建数据表，用它识别跨首领和同首领重开。
+        return phase, performanceStateNames[data.CurrentState], data
     end
 end
 
