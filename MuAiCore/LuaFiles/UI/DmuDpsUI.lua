@@ -112,22 +112,22 @@ end
 local singleLine = false
 local newFileName = ""
 local fileListIndex = 1
-local getFilePath = function()
-    return MuAiGuide.Config.DmuMitig .. '\\' .. Player.job
-end
 
 DmuDpsUI.draw = function()
     local M = MuAiGuide
     if not M.DmuDpsUI.open then
         return
     end
-    if not M.IsDps(Player.job) then
+    local player = TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player
+    local job = player and player.job
+    if not M.IsDps(job) then
         M.DmuDpsUI.open = false
         return
     end
     M.Config.DmuDpsCfg = ensureTeamMitigationConfig(M, M.Config.DmuDpsCfg)
-    local jobValue = jobMap[Player.job]
+    local jobValue = jobMap[job]
     local fileList = M.Config.DmuMitigJobConfigs
+    local filePath = M.Config.DmuMitig .. '\\' .. job
     GUI:SetNextWindowPos(M.MainUI.uiPos.x, M.MainUI.uiPos.y)
     GUI:SetNextWindowSize(wide, 0, GUI.SetCond_Appearing)
     if jobValue[1] == nil or jobValue[2] == nil then
@@ -148,11 +148,10 @@ DmuDpsUI.draw = function()
         GUI:SameLine(0, 60)
         GUI:Button('打开存档位置', 150, 22)
         if GUI:IsItemClicked(0) then
-            if (not FolderExists(getFilePath())) then
-                FolderCreate(getFilePath())
+            if (not FolderExists(filePath)) then
+                FolderCreate(filePath)
             end
-            local cmd = string.format('explorer "%s"', getFilePath())
-            d(cmd)
+            local cmd = string.format('explorer "%s"', filePath)
             local handle = io.popen(cmd)
             if handle then
                 handle:close()
@@ -183,7 +182,7 @@ DmuDpsUI.draw = function()
             GUI:Button("确认", 100, 20)
             if GUI:IsItemClicked(0) then
                 if not havaSame and M.IsValidConfigName(newFileName) then
-                    if M.SaveFileConfig(getFilePath(), newFileName, M.Config.DmuDpsCfg) then
+                    if M.SaveFileConfig(filePath, newFileName, M.Config.DmuDpsCfg) then
                         M.Config.DmuMitigNewMode = false
                         if newFileName ~= fileList[fileListIndex] then
                             table.insert(fileList, newFileName)
@@ -224,7 +223,7 @@ DmuDpsUI.draw = function()
                 if GUI:IsItemClicked(0) then
                     local fileName = fileList[fileListIndex]
                     local defCfg = M.CreateDmuMigCfg()
-                    M.Config.DmuDpsCfg = M.LoadFileConfig(getFilePath(), fileName, defCfg)
+                    M.Config.DmuDpsCfg = M.LoadFileConfig(filePath, fileName, defCfg)
                     M.Config.DmuDpsCfg = ensureTeamMitigationConfig(M, M.Config.DmuDpsCfg)
                 end
                 GUI:SameLine()
@@ -236,7 +235,7 @@ DmuDpsUI.draw = function()
                 GUI:SameLine()
                 GUI:Button("保存到此配置", 100, 20)
                 if GUI:IsItemClicked(0) then
-                    M.SaveFileConfig(getFilePath(), newFileName, M.Config.DmuDpsCfg)
+                    M.SaveFileConfig(filePath, newFileName, M.Config.DmuDpsCfg)
                 end
             end
         end
@@ -295,7 +294,7 @@ DmuDpsUI.draw = function()
         end
     end
     GUI:SetWindowSize(wide, 0)
-    if M.SaveConfigJob(getFilePath(), 'Config.lua', M.Config.DmuDpsCfg, M.Config.DmuDpsCfgPrevious) then
+    if M.SaveConfigJob(filePath, 'Config.lua', M.Config.DmuDpsCfg, M.Config.DmuDpsCfgPrevious) then
         M.Config.DmuDpsCfgPrevious = table.deepcopy(M.Config.DmuDpsCfg)
     end
     GUI:End()

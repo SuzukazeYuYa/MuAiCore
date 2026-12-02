@@ -16,9 +16,8 @@ local newMode = false
 -- 是否发送到小队频道
 local sendParty = false
 local newFileName = ""
-local function AddCheckBox(index, M)
+local function AddCheckBox(index, M, skillName)
     local key = M.FruMitigation.AoeNames[index].key
-    local skillName = M.FruMitigation.JobMap[Player.job]
     if (M.Config.FruMitigation[key].Target == nil or skillName[1] == nil) and
             (M.Config.FruMitigation[key].Field == nil or skillName[2] == nil)
     then
@@ -52,7 +51,9 @@ end
 FruMitigationUI.draw = function()
     local M = MuAiGuide
     if M.FruMitigationUI.open then
-        if not M.MainUI.open or M.IsHealer(Player.job) then
+        local player = M.MainUI.open and (TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player)
+        local job = player and player.job
+        if not job or M.IsHealer(job) then
             M.FruMitigationUI.open = false
             newMode = false
             return
@@ -64,30 +65,32 @@ FruMitigationUI.draw = function()
             GUI:TextColored(1, 0, 0, 1, "※请勿盲目勾选，需要根据技能CD情况合理设置。")
             GUI:TextColored(1, 0, 0, 1, "※如果你使用A轴且需要本工具，那么不要继承A轴的减伤!")
             GUI:TextColored(1, 0, 0, 1, "※需要对应的时间轴，请确认好继承自己职业的时间轴。")
-            local jobName = M.GetJobNameById(Player.job)
+            local jobName = M.GetJobNameById(job)
             GUI:TextColored(1, 1, 0, 1, " 当前职业：" .. jobName)
-            if M.IsTank(Player.job) then
+            if M.IsTank(job) then
                 --     19, 21, 32, 37,
                 --     "骑士", "战士", "黑骑", "绝枪",
-                if Player.job == 32 then
+                if job == 32 then
                     GUI:TextColored(1, 1, 0, 1, " 请继承时间轴：\n   1.Jackpot\\fru-Tank-Self-Drk\n   2.Jackpot\\fru-Tank-Team")
-                elseif Player.job == 19 then
+                elseif job == 19 then
                     GUI:TextColored(1, 1, 0, 1, " 请继承时间轴：\n   1.Jackpot\\fru-Tank-Self-Pld\n   2.Jackpot\\fru-Tank-Team")
                 else
                     GUI:TextColored(1, 1, 0, 1, " 请继承时间轴：\n   暂不支持，有能力请自行开发")
                 end
             end
-            if M.IsMelee(Player.job) then
+            if M.IsMelee(job) then
                 GUI:TextColored(1, 1, 0, 1, " 请继承时间轴：MuAi\\MuAiMitigationMeleeFru")
             end
-            if M.IsRange(Player.job) then
+            if M.IsRange(job) then
                 GUI:TextColored(1, 1, 0, 1, " 请继承时间轴：MuAi\\MuAiMitigationRangeFru")
             end
-            if M.IsMagic(Player.job) then
+            if M.IsMagic(job) then
                 GUI:TextColored(1, 1, 0, 1, " 请继承时间轴：MuAi\\MuAiMitigationMagicFru")
             end
-            GUI:SetNextTreeNodeOpened(true, GUI.SetCond_Appearing | GUI.SetCond_Once)
+            -- 两个条件标志各占一位，相加即可组合。
+            GUI:SetNextTreeNodeOpened(true, GUI.SetCond_Appearing + GUI.SetCond_Once)
             if GUI:CollapsingHeader("团队减伤") then
+                local skillName = M.FruMitigation.JobMap[job]
                 local lastP = 0
                 for i = 1, #M.FruMitigation.AoeNames do
                     local curP = M.FruMitigation.AoeNames[i].p
@@ -97,9 +100,9 @@ FruMitigationUI.draw = function()
                         GUI:Separator()
                         lastP = curP
                     end
-                    AddCheckBox(i, M)
+                    AddCheckBox(i, M, skillName)
                 end
-                if M.IsMelee(Player.job) then
+                if M.IsMelee(job) then
                     GUI:Separator()
                     GUI:BulletText("自动极限技")
                     GUI:Dummy(20, 10)
@@ -124,7 +127,6 @@ FruMitigationUI.draw = function()
                 GUI:Button("发送团队减伤", 270, 20)
 
                 if GUI:IsItemClicked(0) then
-                    local skillName = M.FruMitigation.JobMap[Player.job]
                     local lastPSend = 1
                     local pMark = "P1: "
                     local targetInfo = ""
@@ -183,7 +185,7 @@ FruMitigationUI.draw = function()
                 GUI:SameLine()
                 sendParty = GUI:Checkbox("默语", sendParty)
             end
-            if M.IsTank(Player.job) then
+            if M.IsTank(job) then
                 if GUI:CollapsingHeader("坦克死刑") then
                     local table2 = { "自己减伤", "自己无敌" }
                     local table3 = { "自己无敌", "搭档无敌" }
@@ -200,6 +202,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P1_Death1, P1_Death1Change = GUI:Combo("##P1_Death1", M.Config.FruMitigation.Tank.P1_Death1, table4, 4)
+                    GUI:PopItemWidth()
                     if P1_Death1Change then
                         M.Config.FruMitigation.Tank.P1_Death1 = P1_Death1
                     end
@@ -212,6 +215,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P1_Death2, P1_Death2Change = GUI:Combo("##P1_Death2", M.Config.FruMitigation.Tank.P1_Death2, table4, 4)
+                    GUI:PopItemWidth()
                     if P1_Death2Change then
                         M.Config.FruMitigation.Tank.P1_Death2 = P1_Death2
                     end
@@ -227,6 +231,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P2_Open, P2_OpenChange = GUI:Combo("##P2_Open", M.Config.FruMitigation.Tank.P2_Open, table3, 4)
+                    GUI:PopItemWidth()
                     if P2_OpenChange then
                         M.Config.FruMitigation.Tank.P2_Open = P2_Open
                     end
@@ -242,6 +247,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P3_BlackRing, P3_BlackRingChange = GUI:Combo("##P3_BlackRing", M.Config.FruMitigation.Tank.P3_BlackRing, table4, 4)
+                    GUI:PopItemWidth()
                     if P3_BlackRingChange then
                         M.Config.FruMitigation.Tank.P3_BlackRing = P3_BlackRing
                     end
@@ -254,6 +260,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P3_DarkestDance, P3_DarkestDanceChange = GUI:Combo("##P3_DarkestDance", M.Config.FruMitigation.Tank.P3_DarkestDance, table4, 4)
+                    GUI:PopItemWidth()
                     if P3_DarkestDanceChange then
                         M.Config.FruMitigation.Tank.P3_DarkestDance = P3_DarkestDance
                     end
@@ -269,6 +276,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P4_DarkestDance, P4_DarkestDanceChange = GUI:Combo("##P4_DarkestDance", M.Config.FruMitigation.Tank.P4_DarkestDance, table5, 4)
+                    GUI:PopItemWidth()
                     if P4_DarkestDanceChange then
                         M.Config.FruMitigation.Tank.P4_DarkestDance = P4_DarkestDance
                     end
@@ -281,6 +289,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P4_AkhMorn1, P4_AkhMorn1DanceChange = GUI:Combo("##P4_AkhMorn1", M.Config.FruMitigation.Tank.P4_AkhMorn1, table6, 4)
+                    GUI:PopItemWidth()
                     if P4_AkhMorn1DanceChange then
                         M.Config.FruMitigation.Tank.P4_AkhMorn1 = P4_AkhMorn1
                     end
@@ -293,6 +302,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P4_AkhMorn2, P4_AkhMorn2DanceChange = GUI:Combo("##P4_AkhMorn2", M.Config.FruMitigation.Tank.P4_AkhMorn2, table6, 4)
+                    GUI:PopItemWidth()
                     if P4_AkhMorn2DanceChange then
                         M.Config.FruMitigation.Tank.P4_AkhMorn2 = P4_AkhMorn2
                     end
@@ -308,6 +318,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P5_Death1, P5_Death1RingChange = GUI:Combo("##P5_Death1", M.Config.FruMitigation.Tank.P5_Death1, table2, 2)
+                    GUI:PopItemWidth()
                     if P5_Death1RingChange then
                         M.Config.FruMitigation.Tank.P5_Death1 = P5_Death1
                     end
@@ -320,6 +331,7 @@ FruMitigationUI.draw = function()
                     GUI:NextColumn()
                     GUI:PushItemWidth(100)
                     local P5_Death2, P5_Death2Change = GUI:Combo("##P5_Death2", M.Config.FruMitigation.Tank.P5_Death2, table2, 2)
+                    GUI:PopItemWidth()
                     if P5_Death2Change then
                         M.Config.FruMitigation.Tank.P5_Death2 = P5_Death2
                     end
@@ -348,7 +360,7 @@ FruMitigationUI.draw = function()
             if GUI:IsItemClicked(0) then
                 M.Config.FruMitigation = M.FruMitigation.LoadDefault()
             end
-            if M.IsTank(Player.job) then
+            if M.IsTank(job) then
                 GUI:SameLine(0, 10)
                 GUI:Button("读取MT默认", 90, 20)
                 if GUI:IsItemClicked(0) then
@@ -359,14 +371,14 @@ FruMitigationUI.draw = function()
                 if GUI:IsItemClicked(0) then
                     M.FruMitigation.LoadDefaultByName("tank_st_default.lua")
                 end
-            elseif M.IsMelee(Player.job) then
+            elseif M.IsMelee(job) then
                 GUI:SameLine(0, 10)
                 GUI:Button("读取D1默认", 90, 20)
                 if GUI:IsItemClicked(0) then
                     M.FruMitigation.LoadDefaultByName("melee_d1_default.lua")
-                    if Player.job == 20 then
+                    if job == 20 then
                         M.FruMitigation.LoadDefaultByNameEx("melee_monkEx.lua", false)
-                    elseif Player.job == 39 then
+                    elseif job == 39 then
                         M.FruMitigation.LoadDefaultByNameEx("melee_reaperEx.lua", false)
                     end
                 end
@@ -374,32 +386,32 @@ FruMitigationUI.draw = function()
                 GUI:Button("读取D2默认", 90, 20)
                 if GUI:IsItemClicked(0) then
                     M.FruMitigation.LoadDefaultByName("melee_d2_default.lua")
-                    if Player.job == 20 then
+                    if job == 20 then
                         M.FruMitigation.LoadDefaultByNameEx("melee_monkEx.lua", false)
-                    elseif Player.job == 39 then
+                    elseif job == 39 then
                         M.FruMitigation.LoadDefaultByNameEx("melee_reaperEx.lua", false)
                     end
                 end
-            elseif M.IsRange(Player.job) then
+            elseif M.IsRange(job) then
                 GUI:SameLine(0, 10)
                 GUI:Button("读取默认", 90, 20)
                 if GUI:IsItemClicked(0) then
-                    if Player.job == 31 then
+                    if job == 31 then
                         M.FruMitigation.LoadDefaultByName("rdps_default_mch.lua")
-                    elseif Player.job == 23 then
+                    elseif job == 23 then
                         M.FruMitigation.LoadDefaultByName("rdps_default_brd.lua")
                     else
                         M.FruMitigation.LoadDefaultByName("rdps_default_dnc.lua")
                     end
                 end
-            elseif M.IsMagic(Player.job) then
+            elseif M.IsMagic(job) then
                 GUI:SameLine(0, 10)
                 GUI:Button("读取D2默认", 90, 20)
                 if GUI:IsItemClicked(0) then
                     M.FruMitigation.LoadDefaultByName("magic_d2_default.lua")
-                    if Player.job == 35 then
+                    if job == 35 then
                         M.FruMitigation.LoadDefaultByNameEx("magic_redmEx.lua", false)
-                    elseif Player.job == 42 then
+                    elseif job == 42 then
                         M.FruMitigation.LoadDefaultByNameEx("magic_pcmEx.lua", false)
                     end
                 end
@@ -435,7 +447,7 @@ FruMitigationUI.draw = function()
                 GUI:Button("确认", 100, 20)
                 if GUI:IsItemClicked(0) then
                     if not havaSame and M.IsValidConfigName(newFileName) then
-                        local path = M.Config.FruMitigationPath .. "\\" .. M.GetJobNameById(Player.job)
+                        local path = M.Config.FruMitigationPath .. "\\" .. jobName
                         if M.SaveFileConfig(path, newFileName, M.Config.FruMitigation) then
                             newMode = false
                             if newFileName ~= M.Config.FruMitigationCustomList[M.Config.FruMitigationCustomListIndex] then
@@ -473,7 +485,7 @@ FruMitigationUI.draw = function()
                 else
                     GUI:Button("加载此配置", 90, 20)
                     if GUI:IsItemClicked(0) then
-                        local path = M.Config.FruMitigationPath .. "\\" .. M.GetJobNameById(Player.job)
+                        local path = M.Config.FruMitigationPath .. "\\" .. jobName
                         local fileName = M.Config.FruMitigationCustomList[M.Config.FruMitigationCustomListIndex]
                         local curConfig = M.FruMitigation.LoadDefault()
                         M.Config.FruMitigation = M.LoadFileConfig(path, fileName, curConfig)
@@ -487,13 +499,13 @@ FruMitigationUI.draw = function()
                     GUI:SameLine()
                     GUI:Button("保存到此配置", 100, 20)
                     if GUI:IsItemClicked(0) then
-                        local path = M.Config.FruMitigationPath .. "\\" .. M.GetJobNameById(Player.job)
+                        local path = M.Config.FruMitigationPath .. "\\" .. jobName
                         M.SaveFileConfig(path, newFileName, M.Config.FruMitigation)
                     end
                 end
             end
 
-            M.SaveConfig(M.Config.FruMitigationPath .. "\\" .. M.GetJobNameById(Player.job), M.Config.FruMitigationFile, "FruMitigation")
+            M.SaveConfig(M.Config.FruMitigationPath .. "\\" .. jobName, M.Config.FruMitigationFile, "FruMitigation")
         end
         GUI:SetWindowSize(410, 0)
         GUI:End()

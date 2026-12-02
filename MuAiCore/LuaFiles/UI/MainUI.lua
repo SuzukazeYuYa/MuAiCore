@@ -1223,6 +1223,15 @@ local drawSupportTab = function(M)
         M.SponsorUI.open = not M.SponsorUI.open
     end
 end
+local function closeLinkHandle(M, linkName, handle, err)
+    if handle then
+        local closed
+        closed, err = handle:close()
+        if closed then return end
+    end
+    M.LogError('UI', '打开网页失败', { link = linkName, error = err })
+end
+
 ---@param M MuAiGuide
 local drawCommon = function(M)
     GUI:Separator()
@@ -1232,7 +1241,7 @@ local drawCommon = function(M)
     GUI:SameLine(200)
     GUI:Button('点此加入', 145, 20)
     if GUI:IsItemClicked(0) then
-        io.popen('start https://qm.qq.com/q/BGzv02jsiI')
+        closeLinkHandle(M, 'QQ群', io.popen('start https://qm.qq.com/q/BGzv02jsiI'))
         M.InfoNoLog('加群答案为：MuAiCore(注意大小写)<se.1>')
     end
 
@@ -1243,15 +1252,14 @@ local drawCommon = function(M)
     GUI:SameLine(200)
     GUI:Button('点击打开', 145, 20)
     if GUI:IsItemClicked(0) then
-        io.popen('start https://github.com/SuzukazeYuYa/MuAiCore')
+        closeLinkHandle(M, 'GitHub 主页', io.popen('start https://github.com/SuzukazeYuYa/MuAiCore'))
     end
     GUI:AlignFirstTextHeightToWidgets()
     GUI:BulletText('更新日志：')
     GUI:SameLine(200)
     GUI:Button('点击查看', 145, 20)
     if GUI:IsItemClicked(0) then
-        --io.popen('start https://github.com/SuzukazeYuYa/MuAiCore/commits/main/')
-        io.popen('start ' .. M.GetUpdateLogUrl())
+        closeLinkHandle(M, '更新日志', io.popen('start ' .. M.GetUpdateLogUrl()))
     end
     GUI:Dummy(10, 2)
     GUI:Separator()

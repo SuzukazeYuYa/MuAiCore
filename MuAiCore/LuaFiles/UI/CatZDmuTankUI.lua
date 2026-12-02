@@ -94,7 +94,7 @@ local teamMitigationDefaults = {
     },
 }
 
-local ensureTeamMitigationConfig = function(M, config)
+local ensureTeamMitigationConfig = function(M, config, isPaladin)
     if config == nil then
         config = M.CreateDmuMigCfg()
     end
@@ -126,7 +126,7 @@ local ensureTeamMitigationConfig = function(M, config)
             currentConfig.time = defaultConfig.time
         end
     end
-    if Player.job == 19 then
+    if isPaladin then
         for _, key in ipairs(key2) do
             local row = config[key]
             assert(type(row) == 'table', 'Dmu mitigation entry must be a table: ' .. key)
@@ -143,8 +143,8 @@ local normalizePaladinRole = function(role)
     if role == 'ot' or role == 'st' then return 'ot' end
 end
 
-local capturePaladinAssignment = function(M)
-    if Player.job ~= 19 then return end
+local capturePaladinAssignment = function(M, isPaladin)
+    if not isPaladin then return end
     if type(gACRSelectedProfiles) ~= 'table' or gACRSelectedProfiles[19] ~= 'RikuPLD3' then return end
     local role = normalizePaladinRole(ACR_RikuPLD3_TankStance)
     local boss = M.Config.DmuCfg.P3.ExDeathTank
@@ -153,8 +153,8 @@ local capturePaladinAssignment = function(M)
     end
 end
 
-local loadPaladinAssignment = function(M)
-    if Player.job ~= 19 then return end
+local loadPaladinAssignment = function(M, isPaladin)
+    if not isPaladin then return end
     local assignment = M.Config.DmuCatZCfg.PaladinAssignment
     if type(assignment) ~= 'table' then return end
     local role = normalizePaladinRole(assignment.role)
@@ -169,24 +169,25 @@ end
 
 local newFileName = ""
 local fileListIndex = 1
-local getFilePath = function()
-    return MuAiGuide.Config.DmuMitig .. '\\' .. Player.job
-end
 
 CatZDmuTankUI.draw = function()
     local M = MuAiGuide
     if not M.CatZDmuTankUI.open then
         return
     end
-    if not M.IsTank(Player.job) then
+    local player = TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player
+    local job = player and player.job
+    if not M.IsTank(job) then
         M.CatZDmuTankUI.open = false
         return
     end
-    M.Config.DmuCatZCfg = ensureTeamMitigationConfig(M, M.Config.DmuCatZCfg)
-    local isPaladin = Player.job == 19
+    local isPaladin = job == 19
+    local jobValue = jobMap[job]
+    M.Config.DmuCatZCfg = ensureTeamMitigationConfig(M, M.Config.DmuCatZCfg, isPaladin)
     local windowWidth = isPaladin and 480 or wide
     local revealTeam = isPaladin and M.CatZDmuTankUI.revealTeam == true
     local fileList = M.Config.DmuMitigJobConfigs
+    local filePath = M.Config.DmuMitig .. '\\' .. job
     GUI:SetNextWindowPos(M.MainUI.uiPos.x, M.MainUI.uiPos.y)
     GUI:SetNextWindowSize(windowWidth, 0, GUI.SetCond_Appearing)
     M.CatZDmuTankUI.visible, M.CatZDmuTankUI.open = GUI:Begin("CatZ Dmu Mitigation Setting", M.CatZDmuTankUI.open)
@@ -200,10 +201,10 @@ CatZDmuTankUI.draw = function()
         GUI:SameLine(0, 60)
         GUI:Button('打开存档位置', 150, 22)
         if GUI:IsItemClicked(0) then
-            if (not FolderExists(getFilePath())) then
-                FolderCreate(getFilePath())
+            if (not FolderExists(filePath)) then
+                FolderCreate(filePath)
             end
-            local cmd = string.format('explorer "%s"', getFilePath())
+            local cmd = string.format('explorer "%s"', filePath)
             local handle = io.popen(cmd)
             if handle then
                 handle:close()
@@ -234,8 +235,8 @@ CatZDmuTankUI.draw = function()
             GUI:Button("确认", 100, 20)
             if GUI:IsItemClicked(0) then
                 if not havaSame and M.IsValidConfigName(newFileName) then
-                    capturePaladinAssignment(M)
-                    if M.SaveFileConfig(getFilePath(), newFileName, M.Config.DmuCatZCfg) then
+                    capturePaladinAssignment(M, isPaladin)
+                    if M.SaveFileConfig(filePath, newFileName, M.Config.DmuCatZCfg) then
                         M.Config.DmuMitigNewMode = false
                         if newFileName ~= fileList[fileListIndex] then
                             table.insert(fileList, newFileName)
@@ -277,9 +278,9 @@ CatZDmuTankUI.draw = function()
                     local fileName = fileList[fileListIndex]
                     local defCfg = M.CreateDmuMigCfg()
                     d(fileName)
-                    M.Config.DmuCatZCfg = M.LoadFileConfig(getFilePath(), fileName, defCfg)
-                    M.Config.DmuCatZCfg = ensureTeamMitigationConfig(M, M.Config.DmuCatZCfg)
-                    loadPaladinAssignment(M)
+                    M.Config.DmuCatZCfg = M.LoadFileConfig(filePath, fileName, defCfg)
+                    M.Config.DmuCatZCfg = ensureTeamMitigationConfig(M, M.Config.DmuCatZCfg, isPaladin)
+                    loadPaladinAssignment(M, isPaladin)
                 end
                 GUI:SameLine()
                 GUI:Button("新建配置", 90, 20)
@@ -290,8 +291,8 @@ CatZDmuTankUI.draw = function()
                 GUI:SameLine()
                 GUI:Button("保存到此配置", 100, 20)
                 if GUI:IsItemClicked(0) then
-                    capturePaladinAssignment(M)
-                    M.SaveFileConfig(getFilePath(), newFileName, M.Config.DmuCatZCfg)
+                    capturePaladinAssignment(M, isPaladin)
+                    M.SaveFileConfig(filePath, newFileName, M.Config.DmuCatZCfg)
                 end
             end
         end
@@ -374,7 +375,6 @@ CatZDmuTankUI.draw = function()
                 GUI:AlignFirstTextHeightToWidgets()
                 GUI:Text(curConfig.nameCn)
                 GUI:NextColumn()
-                local jobValue = jobMap[Player.job]
                 if jobValue[1] ~= nil then
                     curConfig.Target = GUI:Checkbox(jobValue[1] .. "##" .. key2[i], curConfig.Target)
                 else
@@ -394,8 +394,8 @@ CatZDmuTankUI.draw = function()
             end
         end
     end
-    capturePaladinAssignment(M)
-    if M.SaveConfigJob(getFilePath(), 'Config.lua', M.Config.DmuCatZCfg, M.Config.DmuCatZCfgPrevious) then
+    capturePaladinAssignment(M, isPaladin)
+    if M.SaveConfigJob(filePath, 'Config.lua', M.Config.DmuCatZCfg, M.Config.DmuCatZCfgPrevious) then
         M.Config.DmuCatZCfgPrevious = table.deepcopy(M.Config.DmuCatZCfg)
     end
     -- Preset loading and the P3 selector edit the shared guide config, which is

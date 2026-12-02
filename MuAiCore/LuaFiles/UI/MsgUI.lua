@@ -57,7 +57,14 @@ MsgUI.draw = function()
         elseif M.MsgUI.Type == 2 then
             GUI:Button('详细日志', 100, 25)
             if GUI:IsItemClicked(0) then
-                io.popen('start ' .. M.GetUpdateLogUrl())
+                local handle, err = io.popen('start ' .. M.GetUpdateLogUrl())
+                local closed
+                if handle then
+                    closed, err = handle:close()
+                end
+                if not closed then
+                    M.LogError('UI', '打开网页失败', { link = '更新日志', error = err })
+                end
             end
             GUI:SameLine(0, 15)
             GUI:Button('更新', 100, 25)
