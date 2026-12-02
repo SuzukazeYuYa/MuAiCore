@@ -27,10 +27,17 @@ Drawers.init = function(M)
     local defaultTakeLineColor = { r = 1, g = 0, b = 0 }
     local targetPosDrawer, targetPosR, targetPosG, targetPosB, targetPosA
     -- 圆点只需要可攻击标志和位置，可直接按当前目标 ID 读取。旧宿主沿用 TensorCore。
-    local directTarget = EntityList and type(EntityList.Get) == 'function'
+    local directTarget
+    if EntityList and type(EntityList.Get) == 'function' then
+        directTarget = function(id, snapshot)
+            local pos = snapshot and snapshot.attackable and snapshot.pos
+            if pos and pos.x and pos.y and pos.z then return snapshot end
+            return EntityList:Get(id)
+        end
+    end
     local function getDotTarget(id)
-        if directTarget then return EntityList:Get(id) end
-        return TensorCore.mGetEntity(id)
+        if M.GetFrameEntity then return M.GetFrameEntity(id, directTarget) end
+        return (directTarget or TensorCore.mGetEntity)(id)
     end
 
     local optionalNumber = function(value, defaultValue, caller, name)
@@ -368,7 +375,7 @@ Drawers.init = function(M)
             return nil
         end
         if positions and positions[entityId] then return positions[entityId] end
-        local entity = TensorCore.mGetEntity(entityId)
+        local entity = (M.GetFrameEntity or TensorCore.mGetEntity)(entityId)
         local position = entity and entity.pos
         if position == nil then
             M.LogOnce('Drawers', caller .. '_missing_entity_' .. tostring(entityId),
@@ -598,7 +605,7 @@ Drawers.init = function(M)
         if not M.Config.Main.ShowTargetPos then
             return
         end
-        local player = TensorCore.mGetPlayer()
+        local player = (M.GetFramePlayer or TensorCore.mGetPlayer)()
         local targetId = player and player.targetid
         if not targetId or targetId == 0 then return end
         if not M.Config.Main.ShowTargetPosTank and M.IsTank(player.job) then return end

@@ -421,20 +421,22 @@ GameTools.init = function(M)
         end
     end
 
+    local function framePlayer()
+        return (M.GetFramePlayer or TensorCore.mGetPlayer)()
+    end
+
+    local function frameEntity(id)
+        return (M.GetFrameEntity or TensorCore.mGetEntity)(id)
+    end
+
     --- 获取当前玩家表
     --- @return table | nil player
     M.GetPlayer = function()
-        if M.Party == nil then
-            return TensorCore.mGetPlayer()
-        end
-        if M.Develop.JobView then
+        if M.Party and M.Develop.JobView then
             local testPlayer = M.Party[M.Develop.ViewedJob]
-            if testPlayer == nil then
-                return TensorCore.mGetPlayer()
-            end
-            return TensorCore.mGetEntity(testPlayer.id)
+            if testPlayer then return frameEntity(testPlayer.id) end
         end
-        return TensorCore.mGetPlayer()
+        return framePlayer()
     end
 
     --- 通过ID来获取其他玩家
@@ -628,7 +630,7 @@ GameTools.init = function(M)
     --- @param func function(job,curMember) return breakFlg
     M.OnCurrentPartyDo = function(func)
         for job, oldMember in pairs(M.Party) do
-            local curMember = TensorCore.mGetEntity(oldMember.id)
+            local curMember = frameEntity(oldMember.id)
             if curMember ~= nil then
                 local breakFlag = func(job, curMember)
                 if breakFlag then
@@ -640,12 +642,12 @@ GameTools.init = function(M)
     --- 获取刷新所有数据后的小队列表
     --- @param divTable table 可空，非空时表示拆分依据
     M.getCurParty = function(divTable)
-        -- 只复用本次查询已成功解析的实体；不跨调用缓存，也不缓存暂时缺失的结果。
+        -- 帧外仍复用本次查询已解析的实体，返回的队伍表由各调用方独占。
         local entities = {}
         local function current(id)
             local value = entities[id]
             if value == nil then
-                value = TensorCore.mGetEntity(id)
+                value = frameEntity(id)
                 if id ~= nil and value then entities[id] = value end
             end
             return value
@@ -672,7 +674,7 @@ GameTools.init = function(M)
 
     M.GetCurRaidBoss = function()
         if M.CurRaidBoss ~= nil then
-            return TensorCore.mGetEntity(M.CurRaidBoss.id)
+            return frameEntity(M.CurRaidBoss.id)
         end
         return nil
     end

@@ -13,6 +13,7 @@ local DIAGNOSTIC_MAX_LINE_BYTES = 16 * 1024
 local DIAGNOSTIC_THROTTLE_SECONDS = 10
 local COMBAT_LOG_MAX_BYTES = 1024 * 1024
 local COMBAT_LOG_MAX_FILES = 1000
+local COMBAT_LOG_TRIM_BATCH = 32
 
 local onceLogData = {}
 local diagnosticOnceData = {}
@@ -22,6 +23,7 @@ local logCacheTruncated = false
 local curFileName
 local sessionActive = false
 local activeGuide
+local combatLogFiles
 
 local diagnosticState = {
     bytes = 0,
@@ -64,41 +66,106 @@ local ensureFolder = function(path)
     return FolderCreate(path) == true
 end
 
+local function logFileEntry(name)
+    return { name = name, time = name:match('(%d%d%d%d%d%d%d%d_%d%d%d%d%d%d)') or name }
+end
+
+local function olderLogFile(left, right)
+    if left.time == right.time then
+        return left.name < right.name
+    end
+    return left.time < right.time
+end
+
 local listFiles = function(path, matcher)
     if not FolderExists(path) then
-        return {}
+        return {}, true
     end
     local listed = FolderList(path)
     if type(listed) ~= 'table' then
-        return {}
+        return {}, false
     end
     local files = {}
     for _, name in pairs(listed) do
         if type(name) == 'string' and matcher(name) then
-            table.insert(files, name)
+            files[#files + 1] = logFileEntry(name)
         end
     end
-    table.sort(files, function(left, right)
-        local leftTime = left:match('(%d%d%d%d%d%d%d%d_%d%d%d%d%d%d)') or left
-        local rightTime = right:match('(%d%d%d%d%d%d%d%d_%d%d%d%d%d%d)') or right
-        if leftTime == rightTime then
-            return left < right
-        end
-        return leftTime < rightTime
-    end)
-    return files
+    table.sort(files, olderLogFile)
+    return files, true
 end
 
 local trimFilesForNew = function(path, matcher, maxFiles)
     local files = listFiles(path, matcher)
     while #files >= maxFiles do
-        local oldest = table.remove(files, 1)
+        local oldest = table.remove(files, 1).name
         if type(FileDelete) ~= 'function' or FileDelete(path .. '\\' .. oldest) ~= true then
             consoleWrite('[WARN][LogSystem] 删除过期日志失败：' .. tostring(oldest))
             return false
         end
     end
     return true
+end
+
+local function indexCombatLogs(path)
+    local files, listed = listFiles(path, function(name)
+        return name:match('%.log$') ~= nil
+    end)
+    if not listed then
+        consoleWrite('[WARN][LogSystem] 读取战斗日志目录失败：' .. path)
+        return false
+    end
+    combatLogFiles = files
+    return true
+end
+
+local function trimCombatLogsForSave(path)
+    local files = combatLogFiles
+    local count = #files
+    if count < COMBAT_LOG_MAX_FILES then
+        return true
+    end
+
+    -- 批量腾出空间。删除失败时只移除已确认不存在的文件，保留下次重试的位置。
+    local removed = 0
+    for i = 1, count - COMBAT_LOG_MAX_FILES + COMBAT_LOG_TRIM_BATCH do
+        local name = files[i].name
+        local filePath = path .. '\\' .. name
+        local deleted = type(FileDelete) == 'function' and FileDelete(filePath) == true
+        if not deleted and FileExists(filePath) ~= false then
+            consoleWrite('[WARN][LogSystem] 删除过期战斗日志失败：' .. name)
+            break
+        end
+        removed = removed + 1
+    end
+    if removed > 0 then
+        for i = 1, count - removed do
+            files[i] = files[i + removed]
+        end
+        for i = count - removed + 1, count do
+            files[i] = nil
+        end
+    end
+    return #files < COMBAT_LOG_MAX_FILES
+end
+
+local function rememberCombatLog(name)
+    local files = combatLogFiles
+    local entry = logFileEntry(name)
+    -- 正常按时间追加。同秒同名后缀或系统时间回拨时保持旧的排序顺序。
+    local first, last = 1, #files
+    while first <= last do
+        local middle = math.floor((first + last) / 2)
+        local current = files[middle]
+        if current.name == name then
+            return
+        elseif olderLogFile(current, entry) then
+            first = middle + 1
+        else
+            last = middle - 1
+        end
+    end
+    table.insert(files, first, entry)
 end
 
 local getRoleByEntityID = function(entityID)
@@ -454,27 +521,21 @@ local createLogFileName = function()
     if activeGuide == nil then
         return false
     end
+    local baseName
     if activeGuide.CurRaidScript == nil or activeGuide.CurRaidScript.NameCN == nil then
         if Player == nil or Player.localmapid == nil or Player.localmapid == 0 then
             activeGuide.Debug('创建新日志失败: 当前副本未找到且玩家地图为空！')
             return false
         end
-        curFileName = safeFileName('Map_' .. tostring(Player.localmapid) .. '_' .. os.date('%Y%m%d_%H%M%S'))
+        baseName = safeFileName('Map_' .. tostring(Player.localmapid) .. '_' .. os.date('%Y%m%d_%H%M%S'))
     else
-        curFileName = safeFileName(activeGuide.CurRaidScript.NameCN .. '_' .. os.date('%Y%m%d_%H%M%S'))
+        baseName = safeFileName(activeGuide.CurRaidScript.NameCN .. '_' .. os.date('%Y%m%d_%H%M%S'))
     end
     local path = getLogPath()
     if not ensureFolder(path) then
         activeGuide.Debug('创建战斗日志目录失败：' .. path)
         return false
     end
-    if not trimFilesForNew(path, function(name)
-        return name:match('%.log$') ~= nil
-    end, COMBAT_LOG_MAX_FILES) then
-        activeGuide.Debug('战斗日志保留策略执行失败，未创建新日志')
-        return false
-    end
-    local baseName = curFileName
     local suffix = 2
     curFileName = baseName .. '.log'
     while FileExists(path .. '\\' .. curFileName) do
@@ -524,7 +585,15 @@ local saveLog = function()
         return false
     end
     local path = getLogPath()
-    if not ensureFolder(path) then
+    if not FolderExists(path) then
+        combatLogFiles = nil
+        if not ensureFolder(path) then
+            activeGuide.Debug('创建战斗日志目录失败：' .. path)
+            return false
+        end
+    end
+    if (combatLogFiles == nil and not indexCombatLogs(path)) or not trimCombatLogsForSave(path) then
+        activeGuide.Debug('战斗日志保留策略执行失败，未保存新日志')
         return false
     end
 
@@ -539,6 +608,7 @@ local saveLog = function()
     end
     local filePath = path .. '\\' .. curFileName
     if FileSave(filePath, content) then
+        rememberCombatLog(curFileName)
         activeGuide.Debug('保存日志' .. curFileName .. '成功！')
         return true
     end
@@ -617,6 +687,10 @@ LogSystem.init = function(M)
     end
 
     openDiagnosticFile()
+    -- 热重载先构建候选实例，旧实例随后才保存最后一份战斗日志。
+    if MuAiGuide == nil or MuAiGuide == M then
+        indexCombatLogs(getLogPath())
+    end
 
     M.InfoNoLog = function(msg, ttsOn)
         if M.Config ~= nil and M.Config.Main ~= nil and not M.Config.Main.LogToEchoMsg then
@@ -737,6 +811,7 @@ LogSystem.init = function(M)
     end
 
     M.LogSystemLeave = function()
+        if M.FlushPerformanceSummary then M.FlushPerformanceSummary('leave') end
         flushDiagnosticSuppressed()
         if (#logCache > 0 or logCacheTruncated) and not saveLog() then
             return false
@@ -748,6 +823,7 @@ LogSystem.init = function(M)
 
     --- 日志系统-团灭
     M.LogSystemWipe = function()
+        if M.FlushPerformanceSummary then M.FlushPerformanceSummary('wipe') end
         flushDiagnosticSuppressed()
         if (#logCache > 0 or logCacheTruncated) and not saveLog() then
             return false

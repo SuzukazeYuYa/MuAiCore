@@ -158,14 +158,19 @@ RaidMgr.init = function(M)
         end
     end
 
-    M.OnRaidUpdate = function(mapId)
+    M.OnRaidUpdate = function(mapId, p1Timing)
         if mapId == nil then mapId = Player.localmapid end
         local currentScript = raidScript and raidScript[mapId] or nil
         if M.CurRaidScript ~= currentScript then
             M.RaidMapCheck(mapId)
         end
-        if M.CurRaidScript ~= nil and type(M.CurRaidScript.Update) == 'function' then
-            M.CurRaidScript.Update()
+        local update = M.CurRaidScript and M.CurRaidScript.Update
+        if type(update) == 'function' then
+            if p1Timing and mapId == 1363 then
+                update(p1Timing)
+            else
+                update()
+            end
         end
         -- 小工具扩展
         if raidScript[-1] ~= nil then

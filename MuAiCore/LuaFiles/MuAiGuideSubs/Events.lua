@@ -13,6 +13,153 @@ local partyLoadRetryTimeout = 15000
 local MG
 local lastBattleTime = 0
 local curState = FFXIV_Common_BotRunning
+local rangeStyles
+
+-- 每个副本阶段从第一帧开始抽取 1/8，阶段结束才写汇总。
+local stageWindow
+local summaryNumber = 0
+local p1RaidSections = { 'kickRead', 'kickDraw', 'phaseBuffRead', 'subOther', 'commonDraw', 'commonGuide', 'dispatch' }
+
+local function writePerformanceSummary(name, message, summary, key)
+    local ok, err = pcall(MG.Diagnostic, 'INFO', name, message, summary, key)
+    if not ok and type(d) == 'function' then
+        d('[MuAiCore][' .. name .. '] 写入抽样汇总失败：' .. tostring(err))
+    end
+end
+
+local function percentileUpper(window, fraction)
+    local rank = math.ceil(window.summary.samples * fraction)
+    local seen = 0
+    for bucket = 0, 200 do
+        seen = seen + (window.buckets[bucket] or 0)
+        if seen >= rank then return bucket / 10 end
+    end
+    return '>20'
+end
+
+local function finishStageSample(reason)
+    local window = stageWindow
+    if window == nil then return end
+    stageWindow = nil
+    local summary = window.summary
+    if summary.samples > 0 then
+        -- 同一阶段在短时间重开且计时相同，也应写出各自的汇总。
+        summaryNumber = summaryNumber + 1
+        summary.summaryNumber = summaryNumber
+        summary.endReason = reason
+        summary.p95UpperMs = percentileUpper(window, 0.95)
+        summary.p99UpperMs = percentileUpper(window, 0.99)
+        writePerformanceSummary('RaidPerformance', '副本阶段引导更新抽样', summary,
+                'update_summary_' .. summary.mapId .. '_' .. summary.phase)
+    end
+    local details = window.raidSummary
+    if details and details.samples > 0 then
+        details.summaryNumber = summaryNumber
+        details.endReason = reason
+        writePerformanceSummary('P1RaidPerformance', '妖星 P1 副本更新分段抽样', details, 'p1_raid_summary')
+    end
+end
+
+local function beginStageSample()
+    local raid = MG.CurRaidScript
+    local phase, stage, pull
+    if raid and raid.GetPerformanceStage and type(PerfClock) == 'function' then
+        phase, stage, pull = raid.GetPerformanceStage()
+    end
+    local window = stageWindow
+    if window and (raid ~= window.raid or phase ~= window.summary.phase or pull ~= window.pull) then
+        finishStageSample('stage-change')
+        window = nil
+    end
+    if not phase then return end
+    if not window then
+        window = {
+            raid = raid, pull = pull, frames = 0, buckets = {},
+            summary = {
+                mapId = raid.MapId, raid = raid.NameCN, phase = phase,
+                samples = 0, over3ms = 0, over5ms = 0, peakMs = 0,
+                slowPrep = 0, slowRaid = 0, slowTarget = 0, slowOther = 0,
+            },
+        }
+        if raid.MapId == 1363 and phase == 'P1' then
+            window.raidTiming, window.raidSections = {}, {}
+            window.raidSummary = {
+                mapId = raid.MapId, phase = phase,
+                samples = 0, kickScans = 0, kickCarrierScans = 0, phaseBuffSamples = 0,
+                over3ms = 0, peakMs = 0, subOtherPeakMs = 0, slowest = {},
+            }
+            for _, section in ipairs(p1RaidSections) do window.raidSummary.slowest[section] = 0 end
+        end
+        stageWindow = window
+    end
+    window.frames = window.frames + 1
+    if window.frames % 8 == 1 then
+        local timing = window.raidTiming
+        if timing then
+            timing.subMs, timing.kickReadMs, timing.kickDrawMs, timing.phaseBuffReadMs = nil, nil, 0, nil
+            timing.kickTeamScan, timing.kickCarrierScan = nil, nil
+        end
+        return PerfClock(), stage, window, timing
+    end
+end
+
+local function recordP1RaidSample(window, stage, elapsed)
+    local timing = window.raidTiming
+    if timing.subMs == nil then return end
+
+    local sections = window.raidSections
+    sections.kickRead, sections.kickDraw = timing.kickReadMs or 0, timing.kickDrawMs
+    sections.phaseBuffRead = timing.phaseBuffReadMs or 0
+    sections.subOther = math.max(0, timing.subMs - sections.kickRead - sections.kickDraw - sections.phaseBuffRead)
+    sections.commonDraw, sections.commonGuide = timing.commonDrawMs, timing.commonGuideMs
+    sections.dispatch = math.max(0, elapsed - timing.subMs - timing.commonDrawMs - timing.commonGuideMs)
+    local summary = window.raidSummary
+    summary.samples = summary.samples + 1
+    if timing.kickTeamScan then summary.kickScans = summary.kickScans + 1 end
+    if timing.kickCarrierScan then summary.kickCarrierScans = summary.kickCarrierScans + 1 end
+    if timing.phaseBuffReadMs ~= nil then summary.phaseBuffSamples = summary.phaseBuffSamples + 1 end
+    if elapsed >= summary.peakMs then
+        summary.peakMs, summary.stage = elapsed, stage
+        local peak = summary.peakSectionsMs or {}
+        for _, section in ipairs(p1RaidSections) do peak[section] = sections[section] end
+        summary.peakSectionsMs = peak
+    end
+    if sections.subOther > summary.subOtherPeakMs then
+        summary.subOtherPeakMs, summary.subOtherStage = sections.subOther, stage
+    end
+    if elapsed > 3 then
+        summary.over3ms = summary.over3ms + 1
+        local longest, cost = p1RaidSections[1], sections[p1RaidSections[1]]
+        for i = 2, #p1RaidSections do
+            local section = p1RaidSections[i]
+            if sections[section] > cost then longest, cost = section, sections[section] end
+        end
+        summary.slowest[longest] = summary.slowest[longest] + 1
+    end
+end
+
+local function recordStageSample(window, stage, start, beforeRaid, afterRaid, beforeTarget, afterTarget, finish)
+    local total = finish - start
+    local summary = window.summary
+    summary.samples = summary.samples + 1
+    local bucket = math.min(201, math.ceil(total * 10))
+    window.buckets[bucket] = (window.buckets[bucket] or 0) + 1
+    local prep, raid, target = beforeRaid - start, afterRaid - beforeRaid, afterTarget - beforeTarget
+    local other = (beforeTarget - afterRaid) + (finish - afterTarget)
+    if total >= summary.peakMs then
+        summary.peakMs, summary.stage = total, stage
+        summary.prepMs, summary.raidMs, summary.targetMs, summary.otherMs = prep, raid, target, other
+    end
+    if total > 3 then
+        summary.over3ms = summary.over3ms + 1
+        if total > 5 then summary.over5ms = summary.over5ms + 1 end
+        local longest = math.max(prep, raid, target, other)
+        if longest == prep then summary.slowPrep = summary.slowPrep + 1
+        elseif longest == raid then summary.slowRaid = summary.slowRaid + 1
+        elseif longest == target then summary.slowTarget = summary.slowTarget + 1
+        else summary.slowOther = summary.slowOther + 1 end
+    end
+end
 
 local isPartyReady = function()
     local count = MG.GetPartyCnt()
@@ -126,10 +273,32 @@ local MoogleExCheck = function()
     end
 end
 
-local attackRangeReMake = function()
+-- 每个调用点的内外圈独占样式。渐变透明度按原有 U32 颜色复用。
+local function getRangeDrawer(key, color, alpha, width)
+    local r, g, b = color.r, color.g, color.b
+    local shapeDrawer = Argus2.ShapeDrawer
+    local style = rangeStyles[key]
+    if style == nil or style.r ~= r or style.g ~= g or style.b ~= b
+            or style.width ~= width or style.factory ~= shapeDrawer.new then
+        style = {
+            r = r, g = g, b = b, width = width, factory = shapeDrawer.new,
+            fill = GUI:ColorConvertFloat4ToU32(r, g, b, 0), outlines = {},
+        }
+        rangeStyles[key] = style
+    end
+    local outline = GUI:ColorConvertFloat4ToU32(r, g, b, alpha)
+    local drawer = style.outlines[outline]
+    if drawer == nil then
+        drawer = shapeDrawer:new(style.fill, style.fill, style.fill, outline, width)
+        style.outlines[outline] = drawer
+    end
+    return drawer
+end
+
+local attackRangeReMake = function(player)
     if not MG.Config.Main.AttackRangeReplace
             or MoogleTelegraphs == nil or MoogleTelegraphs.Settings == nil
-            or Player == nil
+            or player == nil or player.pos == nil
     then
         return
     end
@@ -138,13 +307,16 @@ local attackRangeReMake = function()
         return
     end
     MoogleTelegraphs.Settings.DrawAttackRange = false
-    local curDistance = TensorCore.getDistance2d(Player.pos, curTarget.pos)
-    local hitRange = curTarget.hitRadius
+    local targetPos = curTarget.pos
+    local hitRange = curTarget.hitRadius or curTarget.hitradius
+    if targetPos == nil or hitRange == nil then return end
+    local curDistance = TensorCore.getDistance2d(player.pos, targetPos)
     local deltaDistance = curDistance - hitRange
     local alpha, color
     local radius
     local maxRange
-    if (not MG.IsTank(Player.job)) and (not MG.IsMelee(Player.job)) then
+    local job = player.job
+    if not MG.IsTank(job) and not MG.IsMelee(job) then
         maxRange = 25.5
     else
         maxRange = 3.5
@@ -177,21 +349,16 @@ local attackRangeReMake = function()
             return
         end
     end
-    local drawer = Argus2.ShapeDrawer:new(
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 0)),
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 0)),
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 0)),
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, alpha)),
-            MoogleTelegraphs.Settings.outlineThickness.range
-    )
-    drawer:addCircle(curTarget.pos.x, curTarget.pos.y, curTarget.pos.z, radius)
+    local key = deltaDistance >= maxRange and 'replaceOutside' or 'replaceInside'
+    local drawer = getRangeDrawer(key, color, alpha, MoogleTelegraphs.Settings.outlineThickness.range)
+    drawer:addCircle(targetPos.x, targetPos.y, targetPos.z, radius)
 end
 
-local attackRangeHackHelper = function()
-    if not MG.Config.Main.AttackRangeHelper or Player == nil then
+local attackRangeHackHelper = function(player)
+    if not MG.Config.Main.AttackRangeHelper or player == nil or player.pos == nil then
         return
     end
-    local hitRadius = Player.hitradius
+    local hitRadius = player.hitradius or player.hitRadius
     if hitRadius == nil then return end
     local addRange = hitRadius - 0.5
     if math.abs(addRange) <= 0.001 then
@@ -201,15 +368,19 @@ local attackRangeHackHelper = function()
     if curTarget == nil or not curTarget.attackable then
         return
     end
-    local curDistance = TensorCore.getDistance2d(Player.pos, curTarget.pos)
-    local deltaDistance = curDistance - curTarget.hitradius + addRange
+    local targetPos = curTarget.pos
+    local targetRadius = curTarget.hitradius or curTarget.hitRadius
+    if targetPos == nil or targetRadius == nil then return end
+    local curDistance = TensorCore.getDistance2d(player.pos, targetPos)
+    local deltaDistance = curDistance - targetRadius + addRange
     local alpha, color, radius, maxRange
-    if (not MG.IsTank(Player.job)) and (not MG.IsMelee(Player.job)) then
+    local job = player.job
+    if not MG.IsTank(job) and not MG.IsMelee(job) then
         maxRange = 25.5
     else
         maxRange = 3.5
     end
-    radius = curTarget.hitradius - addRange + maxRange
+    radius = targetRadius - addRange + maxRange
     local minRange = maxRange - 1.5
     if deltaDistance >= maxRange then
         alpha = MG.Config.Main.OutRangeColor.a
@@ -225,14 +396,9 @@ local attackRangeHackHelper = function()
     else
         return
     end
-    local drawer = Argus2.ShapeDrawer:new(
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 0)),
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 0)),
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 0)),
-            (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, alpha)),
-            MG.Config.Main.LineSize
-    )
-    drawer:addCircle(curTarget.pos.x, curTarget.pos.y, curTarget.pos.z, radius)
+    local key = deltaDistance >= maxRange and 'helperOutside' or 'helperInside'
+    local drawer = getRangeDrawer(key, color, alpha, MG.Config.Main.LineSize)
+    drawer:addCircle(targetPos.x, targetPos.y, targetPos.z, radius)
 end
 
 local checkHotKeyPress = function()
@@ -245,6 +411,7 @@ end
 
 local onMapChange = function()
     if Player.localmapid ~= nil then
+        finishStageSample('map-change')
         partyLoadRetry = nil
         lastBattleTime = 0
         if MG.RememberParty ~= nil then
@@ -275,6 +442,7 @@ local onWipeCheck = function()
     else
         if lastBattleTime ~= nil and lastBattleTime ~= 0 then
             lastBattleTime = 0
+            finishStageSample('wipe')
             MG.Debug('团灭')
             MG.OnWipe()
         end
@@ -286,7 +454,7 @@ local onPlayerChangeJob = function()
     MG.DumCfgJobChange()
 end
 
-local onMapChangeCheck = function(player)
+local onMapChangeCheck = function(player, clearFrame)
     if not Player then return 0 end
     -- 稳定帧复用当前快照，切图边界和只有宿主代理的环境走直接观察。
     if player and player ~= Player and type(IsLoading) == 'function' then
@@ -297,6 +465,7 @@ local onMapChangeCheck = function(player)
     end
     local mapId = Player.localmapid
     if mapId and mapId ~= 0 and lastMap ~= mapId then
+        clearFrame()
         onMapChange()
         lastMap = Player and Player.localmapid
         return lastMap or 0, true
@@ -335,30 +504,101 @@ local onBotSateChange = function()
 end
 ---@param M MuAiGuide
 Events.init = function(M)
-    M.Update = function()
+    rangeStyles = {}
+    M.FlushPerformanceSummary = finishStageSample
+    local frameEntities = {}
+    local frameReady, framePlayer, frameMapId
+
+    local function playerMatchesMap(player)
+        if player == nil then return false end
+        if frameMapId == nil or player == Player then return true end
+        local playerMap = player.localmapid
+        return playerMap == nil or playerMap == frameMapId
+    end
+
+    M.GetFramePlayer = function()
+        if frameReady and framePlayer then return framePlayer end
+        local player = TensorCore.mGetPlayer()
+        if frameReady and playerMatchesMap(player) then framePlayer = player end
+        return player
+    end
+
+    -- 调用方只读快照；圆点专用的轻量查询结果不写入完整实体缓存。
+    M.GetFrameEntity = function(id, resolve)
+        if id == nil or id ~= id then return nil end
+        local entity = frameReady and frameEntities[id] or nil
+        if resolve then return resolve(id, entity) end
+        if entity then return entity end
+        entity = TensorCore.mGetEntity(id)
+        if frameReady and entity then frameEntities[id] = entity end
+        return entity
+    end
+
+    local function clearFrame()
+        frameReady, framePlayer, frameMapId = nil, nil, nil
+        for id in pairs(frameEntities) do frameEntities[id] = nil end
+    end
+
+    local function frameError(err)
+        clearFrame()
+        if type(err) == 'string' and debug and type(debug.traceback) == 'function' then
+            return debug.traceback(err, 2)
+        end
+        return err
+    end
+
+    local function update()
         if MuAiGuide == nil then
             return
         end
         if MG == nil then
             MG = MuAiGuide
         end
+        local started, stage, window, raidTiming
+        if stageWindow or MG.CurRaidScript then
+            started, stage, window, raidTiming = beginStageSample()
+        end
         if MG.NativeCore then MG.NativeCore.update() end
         MG.CheckMenuMember()
         MG.CheckArgusRegister()
         checkHotKeyPress()
-        local player = TensorCore.mGetPlayer()
-        local mapId, changed = onMapChangeCheck(player)
+        local player = M.GetFramePlayer()
+        local mapId, changed = onMapChangeCheck(player, clearFrame)
+        if mapId == 0 then clearFrame() end
         retryPartyLoad(mapId)
         if changed then player = TensorCore.mGetPlayer() end
+        -- 已知仍属于旧地图的快照不进入缓存，下次查询仍能读到新玩家。
+        frameMapId, frameReady = mapId, mapId ~= 0
+        framePlayer = frameReady and playerMatchesMap(player) and player or nil
         onJobChangeCheck(Player and (player or Player))
-        MG.OnRaidUpdate(mapId)
-        attackRangeHackHelper()
-        attackRangeReMake()
+        local beforeRaid = started and PerfClock()
+        MG.OnRaidUpdate(mapId, raidTiming)
+        local afterRaid = started and PerfClock()
+        local rangePlayer = framePlayer or Player
+        attackRangeHackHelper(rangePlayer)
+        attackRangeReMake(rangePlayer)
         onWipeCheck()
+        local beforeTarget = started and PerfClock()
         MG.DrawTargetPos()
+        local afterTarget = started and PerfClock()
         MG.DrawAllLink()
         MG.CheckNeedReload()
         onBotSateChange()
+        if started and stageWindow == window and mapId == window.summary.mapId and MG.CurRaidScript == window.raid then
+            local finish = PerfClock()
+            local phase, _, pull = window.raid.GetPerformanceStage()
+            if phase == window.summary.phase and pull == window.pull then
+                recordStageSample(window, stage, started, beforeRaid, afterRaid, beforeTarget, afterTarget, finish)
+                if raidTiming then recordP1RaidSample(window, stage, afterRaid - beforeRaid) end
+            end
+        end
+    end
+
+    M.Update = function()
+        frameReady = true
+        local ok, err = xpcall(update, frameError)
+        if not ok then error(err, 0) end
+        clearFrame()
     end
 end
 return Events

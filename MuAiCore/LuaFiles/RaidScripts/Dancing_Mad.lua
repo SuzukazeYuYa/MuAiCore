@@ -1172,11 +1172,30 @@ DM.OnEntityAdd = function(entityID, entityName, contentID)
 end
 
 -------------------------- MuAiGuide Events --------------------------
-DM.Update = function()
+DM.GetPerformanceStage = function()
+    local pull = MG.DancingMad
+    local state = pull and DM.StateNames[pull.CurrentState]
+    local phase = state and state:match('^(P[1-5])')
+    if phase then return phase, state, pull end
+end
+
+DM.Update = function(p1Timing)
     applyEffectBinder()
-    doSubEvents('Update')
+    local beforeSub = p1Timing and PerfClock()
+    if p1Timing then
+        doSubEvents('Update', p1Timing)
+    else
+        doSubEvents('Update')
+    end
+    local beforeDraw = p1Timing and PerfClock()
     DM.CommonDraw()
+    local beforeGuide = p1Timing and PerfClock()
     DM.CommonGuide()
+    if p1Timing then
+        p1Timing.commonGuideMs = PerfClock() - beforeGuide
+        p1Timing.commonDrawMs = beforeGuide - beforeDraw
+        p1Timing.subMs = beforeDraw - beforeSub
+    end
 end
 
 DM.OnEnter = function()
