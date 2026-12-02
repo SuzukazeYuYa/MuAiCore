@@ -7,21 +7,11 @@ local DM
 ---@type MuAiGuide
 local MG
 local frameDrawers = {}
--- 仅复用本帧排序的容器，不跨帧复用实体或距离结果。
-local elementPlayers, elementDistances = {}, {}
-local elementOrigin
-local function elementDistance(entity)
-    local distance = elementDistances[entity]
-    if distance == nil then
-        distance = TensorCore.getDistance2d(elementOrigin, entity.pos)
-        elementDistances[entity] = distance
-    end
-    return distance
-end
+
 local function elementCloser(a, b)
     if a.alive and not b.alive then return true end
     if not a.alive and b.alive then return false end
-    return elementDistance(a) < elementDistance(b)
+    return a.distance < b.distance
 end
 
 -- OnEntityChannel 到实际结算存在帧级抖动，按实战日志上界保留余量。
@@ -61,12 +51,20 @@ local Data = function()
     return MG.DancingMad.P3
 end
 
+local function currentEntity(id)
+    return (MG.GetFrameEntity or TensorCore.mGetEntity)(id)
+end
+
+local function currentPlayer()
+    return (MG.GetFramePlayer or TensorCore.mGetPlayer)()
+end
+
 local getLiveEntity = function(entityId, eventName, key)
     if entityId == nil then
         MG.LogOnce(eventName, key .. '_missing_id', '实体解析跳过：ID不存在')
         return nil
     end
-    local entity = TensorCore.mGetEntity(entityId)
+    local entity = currentEntity(entityId)
     if entity == nil or entity.pos == nil then
         MG.LogOnce(eventName, key .. '_' .. tostring(entityId),
                 '实体解析跳过：当前帧实体不可用', { entityID = entityId })
@@ -84,8 +82,44 @@ local takeTowerType = {
     RightNear = 5,
 }
 
+local elementObjectKeys = { [2015290] = 'Fire', [2015291] = 'Water', [2015292] = 'Wind' }
+
+local function readElementObjects(elements)
+    if elements.Fire and elements.Water and elements.Wind then return end
+
+    local missing = { Fire = not elements.Fire, Water = not elements.Water, Wind = not elements.Wind }
+    for _, ent in pairs(TensorCore.entityList('contentid=2015290;2015291;2015292') or {}) do
+        local field, pos = elementObjectKeys[ent.contentid], ent.pos
+        if pos and missing[field] then
+            -- 场地元素端点固定，只记录该轮机制的几何坐标。
+            elements[field] = { pos = { x = pos.x, y = pos.y, z = pos.z } }
+        end
+    end
+end
+
+local function getElementBuff(reads, entityId, buffId)
+    local byEntity = reads[buffId]
+    if byEntity == nil then
+        byEntity = {}
+        reads[buffId] = byEntity
+    end
+    local buff = byEntity[entityId]
+    if buff == nil then
+        buff = TensorCore.getBuff(entityId, buffId) or false
+        byEntity[entityId] = buff
+    end
+    return buff or nil
+end
+
+local function anyHasElementBuff(reads, buffId)
+    for _, member in pairs(MG.Party) do
+        if getElementBuff(reads, member.id, buffId) then return true end
+    end
+    return false
+end
+
 --- 水火画图
-local drawFireWater = function(buffId)
+local drawFireWater = function(buffId, buffReads)
     if not Cfg().draw then
         return
     end
@@ -124,13 +158,14 @@ local drawFireWater = function(buffId)
         return
     end
 
+    buffReads = buffReads or {}
     local anyHasBuff = false
     for _, member in pairs(MG.Party) do
-        local buff = TensorCore.getBuff(member.id, buffId)
+        local buff = getElementBuff(buffReads, member.id, buffId)
         if buff ~= nil then
             anyHasBuff = true
             if buff.duration < 7 then
-                local curMember = TensorCore.mGetEntity(member.id)
+                local curMember = currentEntity(member.id)
                 if curMember == nil or curMember.pos == nil then
                     MG.LogOnce('P3Elements', 'missing_buff_member_' .. tostring(member.id) .. '_' .. tostring(buffId),
                             '元素绘制跳过：Buff持有者实体不可用',
@@ -162,27 +197,30 @@ local drawFireWater = function(buffId)
         end
         if anyHasBuff or Data().Elements.BuffEndTimer[buffId] ~= 0
                 and TimeSince(Data().Elements.BuffEndTimer[buffId]) < 2000 then
-            local curFramePlayer = elementPlayers
-            for i = #curFramePlayer, 1, -1 do curFramePlayer[i] = nil end
-            for entity in pairs(elementDistances) do elementDistances[entity] = nil end
-            elementOrigin = object.pos
+            local curFramePlayer = {}
+            local origin = object.pos
             for job, member in pairs(MG.Party) do
-                local curMember = TensorCore.mGetEntity(member.id)
+                local curMember = currentEntity(member.id)
                 if curMember == nil or curMember.pos == nil then
                     MG.LogOnce('P3Elements', 'missing_sort_member_' .. tostring(job) .. '_' .. tostring(buffId),
                             '元素距离排序跳过：队员实体不可用',
                             { job = job, entityID = member.id, buffID = buffId }, true)
                     return
                 end
-                table.insert(curFramePlayer, curMember)
+                local pos = curMember.pos
+                curFramePlayer[#curFramePlayer + 1] = {
+                    x = pos.x, z = pos.z, alive = curMember.alive,
+                    distance = TensorCore.getDistance2d(origin, pos),
+                }
             end
+            if #curFramePlayer < 2 then return end
             table.sort(curFramePlayer, elementCloser)
             if buffId == 1600 then
-                drawer:addDonut(curFramePlayer[1].pos.x, MG.drawerY, curFramePlayer[1].pos.z, 4, 10)
-                drawer:addDonut(curFramePlayer[2].pos.x, MG.drawerY, curFramePlayer[2].pos.z, 4, 10)
+                drawer:addDonut(curFramePlayer[1].x, MG.drawerY, curFramePlayer[1].z, 4, 10)
+                drawer:addDonut(curFramePlayer[2].x, MG.drawerY, curFramePlayer[2].z, 4, 10)
             elseif buffId == 1601 then
-                drawer:addCircle(curFramePlayer[1].pos.x, MG.drawerY, curFramePlayer[1].pos.z, 5)
-                drawer:addCircle(curFramePlayer[2].pos.x, MG.drawerY, curFramePlayer[2].pos.z, 5)
+                drawer:addCircle(curFramePlayer[1].x, MG.drawerY, curFramePlayer[1].z, 5)
+                drawer:addCircle(curFramePlayer[2].x, MG.drawerY, curFramePlayer[2].z, 5)
             end
         end
     end
@@ -230,7 +268,7 @@ local lockFaceCheck = function()
     if not Cfg().LockFace or not Data().LockFace.onDoing then
         return
     end
-    local player = TensorCore.mGetPlayer()
+    local player = currentPlayer()
     if player == nil or player.pos == nil then
         return
     end
@@ -342,7 +380,7 @@ end
 
 -- 补位仅使用本次完整队伍快照：同 Buff 其余人先上号，本人只取唯一空位。
 local markSelfFill = function()
-    local player = TensorCore.mGetPlayer()
+    local player = currentPlayer()
     if player == nil or player.id == nil then return end
     local markData = Data().Mark
     local pending = markData.FillPending
@@ -414,7 +452,7 @@ end
 
 -- 根据buff，使用手摇宏标记自己
 local markSelfMacro = function()
-    local player = TensorCore.mGetPlayer()
+    local player = currentPlayer()
     local buffType = getBuffType(player)
     if buffType == 3004 then
         SendTextCommand('/mk attack <me>')
@@ -473,7 +511,7 @@ local drawSlapHappy = function()
     -- 如果开启范围画图
     if Cfg().slapHappyDraw then
         if isRight then
-            local player = TensorCore.mGetPlayer()
+            local player = currentPlayer()
             if player == nil or player.pos == nil then
                 return
             end
@@ -507,7 +545,7 @@ local drawSlapHappy = function()
             MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.9', 1, 1, 1, 0.6, 0)
               :addArrow(DM.Center.x, 0, DM.Center.z, dir, 10, 0.2, 0.5, 0.3, true)
         else
-            local player = TensorCore.mGetPlayer()
+            local player = currentPlayer()
             local drawer, dir
             if MG.IsTank(player.job) then
                 drawer = MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.10', 0, 0.8, 1, 0.6, 0)
@@ -575,7 +613,7 @@ local getFarestFromChaos = function()
     local distance = 0
     local farest = nil
     for job, member in pairs(MG.Party) do
-        local curMember = TensorCore.mGetEntity(member.id)
+        local curMember = currentEntity(member.id)
         if curMember == nil or curMember.pos == nil then
             MG.LogOnce('P3UmbraSmash', 'missing_member_' .. tostring(job),
                     '超级跳远离计算跳过：队员实体不可用',
@@ -820,7 +858,7 @@ local guideTakeLine = function(frame, curStateGuide, curCnt, isDouble)
                 if tethers ~= nil then
                     for _, tether in pairs(tethers) do
                         if tether.type == 84 then
-                            curTarget = TensorCore.mGetEntity(tether.partnerid)
+                            curTarget = currentEntity(tether.partnerid)
                             break
                         end
                     end
@@ -1011,7 +1049,7 @@ local autoTargetEx = function()
     if Data().ExDeath == nil or not Cfg().autoTargetEx then
         return
     end
-    local player = TensorCore.mGetPlayer()
+    local player = currentPlayer()
     local buff = TensorCore.getBuff(player.id, 1602) --背对buff
     buff = buff or TensorCore.getBuff(player.id, 1603) --正对buff 无需获取
     if buff == nil or buff.duration > 10 then
@@ -1029,7 +1067,6 @@ end
 --- @param m MuAiGuide
 Dmu_P3.Init = function(dm, m)
     frameDrawers = {}
-    elementPlayers, elementDistances, elementOrigin = {}, {}, nil
     DM = dm
     MG = m
     local holes = Data() and Data().BlackHolds
@@ -1479,33 +1516,14 @@ Dmu_P3.Update = function()
         end
     end
     -- 第一波buff判定前
+    local elementBuffReads
     if DM.InState('P3ElementsStart') then
-        if Data().Elements.ShortBuff ~= 0 then
-            local anyHasShort = false
-            for job, member in pairs(MG.Party) do
-                if TensorCore.hasBuff(member.id, Data().Elements.ShortBuff) then
-                    anyHasShort = true
-                end
-            end
-            if not anyHasShort then
-                DM.ChangeState('P3ElementsBuff1')
-            end
+        elementBuffReads = {}
+        local short = Data().Elements.ShortBuff
+        if short > 0 and not anyHasElementBuff(elementBuffReads, short) then
+            DM.ChangeState('P3ElementsBuff1')
         end
-        if Data().Elements.Fire == nil then
-            for _, ent in pairs(TensorCore.entityList("contentid=2015290")) do
-                Data().Elements.Fire = ent
-            end
-        end
-        if Data().Elements.Water == nil then
-            for _, ent in pairs(TensorCore.entityList("contentid=2015291")) do
-                Data().Elements.Water = ent
-            end
-        end
-        if Data().Elements.Wind == nil then
-            for _, ent in pairs(TensorCore.entityList("contentid=2015292")) do
-                Data().Elements.Wind = ent
-            end
-        end
+        readElementObjects(Data().Elements)
         if Data().Elements.Fire ~= nil
                 and Data().Elements.Water ~= nil
                 and Data().Elements.Wind ~= nil
@@ -1526,7 +1544,7 @@ Dmu_P3.Update = function()
                 --判定时候站位
                 Data().Elements.FireBuff = {}
                 for job, ent in pairs(MG.Party) do
-                    local fireBuff = TensorCore.getBuff(ent.id, 1600)
+                    local fireBuff = getElementBuff(elementBuffReads, ent.id, 1600)
                     if fireBuff ~= nil then
                         if Data().Elements.LongBuff == 0 or Data().Elements.ShortBuff == 0 then
                             if fireBuff.duration > 30 then
@@ -1573,24 +1591,21 @@ Dmu_P3.Update = function()
     if DM.OverState('P3ElementsStart', true)
             and DM.BeLowState('P3ElementsBuff2', true)
             and not Data().Elements.Buff2End then
-        if Data().Elements.ShortBuff ~= nil and Data().Elements.LongBuff ~= nil then
+        if Data().Elements.ShortBuff > 0 and Data().Elements.LongBuff > 0 then
+            elementBuffReads = elementBuffReads or {}
             if Data().Elements.Buff1End then
-                drawFireWater(Data().Elements.LongBuff)
+                drawFireWater(Data().Elements.LongBuff, elementBuffReads)
             else
-                drawFireWater(Data().Elements.ShortBuff)
+                drawFireWater(Data().Elements.ShortBuff, elementBuffReads)
             end
         end
     end
 
     -- 第一波BUFF判定后
     if DM.InState('P3ElementsBuff1') then
-        local anyHasLong = false
-        for _, member in pairs(MG.Party) do
-            if TensorCore.hasBuff(member.id, Data().Elements.LongBuff) then
-                anyHasLong = true
-            end
-        end
-        if not anyHasLong then
+        elementBuffReads = elementBuffReads or {}
+        local long = Data().Elements.LongBuff
+        if long > 0 and not anyHasElementBuff(elementBuffReads, long) then
             DM.ChangeState('P3ElementsBuff2')
         end
     end
@@ -1645,7 +1660,7 @@ Dmu_P3.Update = function()
             -- 画击退箭头
             local timeSince = TimeSince(Data().WacuumWave.Timer)
             if timeSince < 7700 then
-                local player = TensorCore.mGetPlayer()
+                local player = currentPlayer()
                 local curEx = getLiveEntity(Data().ExDeath and Data().ExDeath.id, 'P3VacuumWave', 'exdeath')
                 if player == nil or player.pos == nil or curEx == nil then
                     return
@@ -1762,7 +1777,7 @@ Dmu_P3.Update = function()
                 local curIndex = markIndex[curMark]
                 local curDrawData = Data().UltimaBlaster.DrawData[curIndex]
                 if curDrawData ~= nil then
-                    local curMember = TensorCore.mGetEntity(member.id)
+                    local curMember = currentEntity(member.id)
                     if curMember ~= nil and curMember.pos ~= nil then
                         local dir = TensorCore.getHeadingToTarget(curDrawData.from, curMember.pos)
                         MG.GetFrameDrawer(frameDrawers, 'Dmu_P3.Update.4', 0, 0.5, 1, 0.3, 2, 1.5)
@@ -1806,7 +1821,7 @@ Dmu_P3.Update = function()
                         end
                     else
                         -- 获取自己的类型
-                        local player = TensorCore.mGetPlayer()
+                        local player = currentPlayer()
                         local buffType = getBuffType(player)
                         if buffType ~= 0 then
                             local sameBuff = {}

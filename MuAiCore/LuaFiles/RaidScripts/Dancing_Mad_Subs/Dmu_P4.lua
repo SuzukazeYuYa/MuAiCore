@@ -175,12 +175,12 @@ local onAddNewBuff = function(buffTable, timer, currentVfx)
     end
 end
 
-local lockFaceCheck = function(eyeTable)
+local lockFaceCheck = function(eyeTable, buff1, buffRead)
     local buffOwner = eyeTable.Owner
-    if buffOwner == nil or not Cfg().autoLook then
+    if buffOwner == nil or buffOwner[1] == nil or not Cfg().autoLook then
         return
     end
-    local buff1 = TensorCore.getBuff(buffOwner[1], 5543)
+    if not buffRead then buff1 = TensorCore.getBuff(buffOwner[1], 5543) end
     if buff1 ~= nil then
         if buff1.duration < 1 and not eyeTable.Locked then
             local player = MG.GetPlayer()
@@ -196,7 +196,7 @@ local lockFaceCheck = function(eyeTable)
                 else
                     other = buffOwner[1]
                 end
-                local otherObj = TensorCore.mGetEntity(other)
+                local otherObj = (MG.GetFrameEntity or TensorCore.mGetEntity)(other)
                 if otherObj == nil or otherObj.pos == nil then
                     return
                 end
@@ -207,8 +207,9 @@ local lockFaceCheck = function(eyeTable)
                     lookHeading = heading + math.pi
                 end
             else
-                local eye1 = TensorCore.mGetEntity(buffOwner[1])
-                local eye2 = TensorCore.mGetEntity(buffOwner[2])
+                local resolve = MG.GetFrameEntity or TensorCore.mGetEntity
+                local eye1 = resolve(buffOwner[1])
+                local eye2 = resolve(buffOwner[2])
                 if eye1 == nil or eye1.pos == nil or eye2 == nil or eye2.pos == nil then
                     return
                 end
@@ -241,24 +242,47 @@ local lockFaceCheck = function(eyeTable)
     end
 end
 
-local ThunderWater = function(wave)
+local function readThunderWater(wave)
+    local player, buff
+    if Cfg().draw and not Data().MoveOrStopHasHit and (Data().HitWave == nil or Data().HitWave == wave) then
+        player = MG.GetPlayer()
+        if player then buff = TensorCore.getBuff(player.id, 5546) end
+    end
+
+    local function hasBomb(id)
+        if player and player.id == id then return buff ~= nil end
+        return TensorCore.hasBuff(id, 5546)
+    end
+
+    local thunderWater = Data().ThunderWater
+    local wantPresent = wave == 2
+    local preferredJob = wantPresent and thunderWater.LastBombJob
+    local preferred = preferredJob and MG.Party[preferredJob]
+    if preferred and hasBomb(preferred.id) then return true, player, buff end
+
+    -- 第一波仍在任意一人失去 5546 时切换。第二波先查上次命中的职能，再按需扫描其他人。
+    for job, member in pairs(MG.Party) do
+        if job ~= preferredJob and hasBomb(member.id) == wantPresent then
+            thunderWater.LastBombJob = wantPresent and job or nil
+            return true, player, buff
+        end
+    end
+    thunderWater.LastBombJob = nil
+    return false, player, buff
+end
+
+local ThunderWater = function(wave, player, buff)
     MG.LogInfoOnce('P4ThunderWater', 'start_wave_' .. wave, '雷水处理开始', { wave = wave })
     if Cfg().draw then
-        if not Data().MoveOrStopHasHit then
+        if player and buff and not Data().MoveOrStopHasHit then
             if Data().HitWave == nil then
-                local player = MG.GetPlayer()
-                local buff = TensorCore.getBuff(player.id, 5546)
-                if buff ~= nil then
-                    if buff.duration < 15 then
-                        Data().HitWave = 1
-                    else
-                        Data().HitWave = 2
-                    end
+                if buff.duration < 15 then
+                    Data().HitWave = 1
+                else
+                    Data().HitWave = 2
                 end
             elseif Data().HitWave == wave then
-                local player = MG.GetPlayer()
-                local buff = TensorCore.getBuff(player.id, 5546)
-                local buffMap = Data().Buff[MG.SelfPos]
+                local buffMap = Data().Buff[MG.SelfPos] or {}
                 if Cfg().moveEffect == 1 then
                     local text
                     if buffMap[5546] then
@@ -277,7 +301,7 @@ local ThunderWater = function(wave)
                     end
                     Data().MoveOrStopHasHit = true
                 else
-                    if buff ~= nil and buff.duration < 5.1 then
+                    if buff.duration < 5.1 then
                         if buffMap[5546] then
                             Argus.addPlayerMarker(227)
                         else
@@ -316,7 +340,7 @@ local ThunderWater = function(wave)
                 drawer = DM.cyanDrawer --水
             end
             if drawer ~= nil then
-                local curMember = TensorCore.mGetEntity(member.id)
+                local curMember = (MG.GetFrameEntity or TensorCore.mGetEntity)(member.id)
                 if curMember ~= nil and curMember.pos ~= nil then
                     drawer:addCircle(curMember.pos.x, MG.drawerY, curMember.pos.z, 8)
                 end
@@ -781,7 +805,7 @@ Dmu_P4.Update = function()
         for _, key in ipairs({ 'DeathBeamObj', 'AliveBeamObj', 'DothBeamObj' }) do
             local cached = Data().ExDeath[key]
             if cached ~= nil and cached.id ~= nil then
-                local current = TensorCore.mGetEntity(cached.id)
+                local current = (MG.GetFrameEntity or TensorCore.mGetEntity)(cached.id)
                 if current ~= nil and current.pos ~= nil then
                     Data().ExDeath[key] = current
                 end
@@ -891,13 +915,9 @@ Dmu_P4.Update = function()
 
     if DM.InState('P4ThunderWater1') then
         --有任意一人加速度炸弹判定=当前机制已经完成
-        for _, member in pairs(MG.Party) do
-            if not TensorCore.hasBuff(member.id, 5546) then
-                DM.ChangeState('P4Eye1')
-                break
-            end
-        end
-        ThunderWater(1)
+        local lost, player, buff = readThunderWater(1)
+        if lost then DM.ChangeState('P4Eye1') end
+        ThunderWater(1, player, buff)
         if Data().ThunderWater.Guide1 ~= nil and Cfg().guide then
             MG.FrameMultiD(Data().ThunderWater.Guide1)
             MG.LogInfoOnce('P4ThunderWater', 'draw_wave_1', '第一次雷水指路已激活', {
@@ -905,6 +925,7 @@ Dmu_P4.Update = function()
             })
         end
     end
+    local eye1Buff, eye1BuffRead
     if DM.InState('P4Eye1') then
         if Data().Eye1.Owner == nil or table.size(Data().Eye1.Owner) < 2 then
             Data().Eye1.Owner = {}
@@ -912,6 +933,7 @@ Dmu_P4.Update = function()
                 local buff = TensorCore.getBuff(member.id, 5543)
                 if buff ~= nil and buff.duration < 10 then
                     local buffMap = Data().Buff[job]
+                    if #Data().Eye1.Owner == 0 then eye1Buff, eye1BuffRead = buff, true end
                     table.insert(Data().Eye1.Owner, member.id)
                     if buffMap[5543] then
                         Data().Eye1.type = true
@@ -925,6 +947,8 @@ Dmu_P4.Update = function()
                 })
             end
         else
+            eye1Buff = TensorCore.getBuff(Data().Eye1.Owner[1], 5543)
+            eye1BuffRead = true
             if Cfg().draw and not Data().Eye1.wasDraw then
                 if Cfg().eyeEffect == 1 then
                     if AnyoneCore ~= nil then
@@ -934,8 +958,13 @@ Dmu_P4.Update = function()
                         else
                             text = 'Fake'
                         end
-                        for i, id in pairs(Data().Eye1.Owner) do
-                            local buff = TensorCore.getBuff(id, 5543)
+                        for i, id in ipairs(Data().Eye1.Owner) do
+                            local buff
+                            if i == 1 then
+                                buff = eye1Buff
+                            else
+                                buff = TensorCore.getBuff(id, 5543)
+                            end
                             if buff ~= nil then
                                 AnyoneCore.addTimedWorldTextOnEnt(
                                         buff.duration * 1000 + 1000,
@@ -949,8 +978,7 @@ Dmu_P4.Update = function()
                     end
                     Data().Eye1.wasDraw = true
                 else
-                    local buff = TensorCore.getBuff(Data().Eye1.Owner[1], 5543)
-                    if buff ~= nil and buff.duration <= 8 then
+                    if eye1Buff ~= nil and eye1Buff.duration <= 8 then
                         local markId
                         if Data().Eye1.type then
                             markId = 680
@@ -964,8 +992,7 @@ Dmu_P4.Update = function()
                     end
                 end
             end
-            local buff1 = TensorCore.getBuff(Data().Eye1.Owner[1], 5543)
-            if buff1 == nil then
+            if eye1Buff == nil then
                 DM.ChangeState('P4WaterFire1')
             end
             if Cfg().guide then
@@ -1076,7 +1103,7 @@ Dmu_P4.Update = function()
 
     if DM.OverState('P4Eye1', true)
             and DM.BeLowState('P4WaterFire1', true) then
-        lockFaceCheck(Data().Eye1)
+        lockFaceCheck(Data().Eye1, eye1Buff, eye1BuffRead)
     end
 
     if DM.InState('P4WaterFire1') then
@@ -1125,14 +1152,8 @@ Dmu_P4.Update = function()
     end
 
     if DM.InState('P4ThunderWater2') then
-        local hasBuff = false
         -- 所有人加速度炸弹都炸了
-        for _, member in pairs(MG.Party) do
-            if TensorCore.hasBuff(member.id, 5546) then
-                hasBuff = true
-                break
-            end
-        end
+        local hasBuff, player, buff = readThunderWater(2)
         if not hasBuff then
             if Data().ThunderWater.ToEye2Timer == 0 then
                 Data().ThunderWater.ToEye2Timer = Now()
@@ -1140,7 +1161,7 @@ Dmu_P4.Update = function()
                 DM.ChangeState('P4Eye2')
             end
         end
-        ThunderWater(2)
+        ThunderWater(2, player, buff)
         if Cfg().guide
                 and Data().ThunderWater.Guide2Offset == nil
                 and type(Data().ThunderWater.Guide2) == 'table'

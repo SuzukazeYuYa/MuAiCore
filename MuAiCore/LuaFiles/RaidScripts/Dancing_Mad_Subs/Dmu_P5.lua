@@ -43,6 +43,48 @@ local invincibleIds = {
     3255,
 }
 
+local invincibleByTank = { [19] = 82, [21] = 409, [37] = 1836 }
+
+local function currentEntity(id)
+    return (MG.GetFrameEntity or TensorCore.mGetEntity)(id)
+end
+
+local function hasInvincibleBuff(id, buffId)
+    local buff = TensorCore.getBuff(id, buffId)
+    local duration = buff and buff.duration
+    return type(duration) == 'number' and duration > 1.5
+end
+
+local function isTankInvincible(id)
+    local mt = currentEntity(id)
+    local job = mt and mt.job
+    local buffId = invincibleByTank[job]
+    if buffId then return hasInvincibleBuff(id, buffId) end
+    if job == 32 then
+        -- 黑骑的无敌会从行尸走肉切换为出死入生，用当前快照确认是哪一个。
+        local buffs = mt.buffs
+        if type(buffs) == 'table' then
+            for _, buff in pairs(buffs) do
+                if (buff.id == 811 or buff.id == 3255)
+                        and type(buff.duration) == 'number' and buff.duration > 1.5 then
+                    return hasInvincibleBuff(id, buff.id)
+                end
+            end
+            return false
+        end
+        return hasInvincibleBuff(id, 811) or hasInvincibleBuff(id, 3255)
+    end
+    for _, candidate in ipairs(invincibleIds) do
+        if hasInvincibleBuff(id, candidate) then return true end
+    end
+    return false
+end
+
+local function byOrchestraDistance(a, b)
+    if a.distance == b.distance then return a.id < b.id end
+    return a.distance < b.distance
+end
+
 local blueBuffId = 5351 -- 顺手加一个神圣
 local redBuffId = 5350 -- 顺手加一个核爆
 local fireBuffId = 2902
@@ -107,12 +149,39 @@ local setDataAndGuide = function(index, pos)
     end
 end
 
-local sortTableByClock = function(tbl)
-    if table.size(tbl) == 3 then
-        table.sort(tbl, function(a, b)
-            return MG.GetClock(a.pos, b.pos)
-        end)
+local function orderTowerGroup(all, group)
+    for _, tower in ipairs(group) do
+        all[#all + 1] = tower
     end
+    if #group == 3 then
+        table.sort(group, function(a, b) return MG.GetClock(a.pos, b.pos) end)
+    end
+end
+
+local function collectCelestriadTowers(state)
+    local fire, ice, thunder, all = {}, {}, {}, {}
+    local towers = TensorCore.entityList("contentid=2015294;2015295;2015296")
+    for id, tower in pairs(towers or {}) do
+        local content = tower.contentid
+        local pos = tower.pos
+        local x, z = pos and pos.x, pos and pos.z
+        if type(id) == 'number' and id > 0 and tower.id == id
+                and type(x) == 'number' and math.abs(x) < math.huge
+                and type(z) == 'number' and math.abs(z) < math.huge and (x ~= 0 or z ~= 0) then
+            if content == 2015294 then
+                fire[#fire + 1] = tower
+            elseif content == 2015295 then
+                ice[#ice + 1] = tower
+            elseif content == 2015296 then
+                thunder[#thunder + 1] = tower
+            end
+        end
+    end
+    -- 总表仍按火、冰、雷分组，各属性满三座时才按原方向排序。
+    orderTowerGroup(all, fire)
+    orderTowerGroup(all, ice)
+    orderTowerGroup(all, thunder)
+    state.AllTowers, state.TowerFire, state.TowerIce, state.TowerThunder = all, fire, ice, thunder
 end
 
 -- 踩塔指路
@@ -135,6 +204,8 @@ local loadGuidePosAndNextStart = function()
         if wave < 3 and Data().Celestriad.groupBuffPos[wave + 1] == nil then
             Data().Celestriad.groupBuffPos[wave + 1] = {}
         end
+        -- 同一次分配中四座激活塔的位置一致，每座塔只向宿主取一次方位。
+        local headings = {}
         for job, pos in pairs(buffGroupPos) do
             local curDir = TensorCore.getHeadingToTarget(DM.Center, pos)
             local guideTower, nextStart
@@ -146,7 +217,11 @@ local loadGuidePosAndNextStart = function()
                     --顺时针开始找下一个激活的塔
                     local newHeading = curDir - math.pi * 2 / 9 * i
                     for towerId, towerInfo in pairs(casting) do
-                        local castingDir = TensorCore.getHeadingToTarget(DM.Center, towerInfo.Obj.pos)
+                        local castingDir = headings[towerId]
+                        if castingDir == nil then
+                            castingDir = TensorCore.getHeadingToTarget(DM.Center, towerInfo.Obj.pos)
+                            headings[towerId] = castingDir
+                        end
                         if MG.IsSameDirection(newHeading, castingDir, 0.1) then
                             guideTower = towerInfo
                             cnt = cnt + 1
@@ -544,7 +619,7 @@ local groundFireCastPosition = function(entityID, castPos)
     if type(castPos) == 'table' and castPos.x ~= nil and castPos.z ~= nil then
         return castPos
     end
-    local entity = TensorCore.mGetEntity(entityID)
+    local entity = currentEntity(entityID)
     if entity ~= nil and entity.pos ~= nil and entity.pos.x ~= nil and entity.pos.z ~= nil then
         return entity.pos
     end
@@ -820,7 +895,7 @@ local tryCommitCelestriadWave = function()
     local cache = Data().Celestriad.castingCache
     for entityID, entry in pairs(cache) do
         if entry.dir == nil then
-            local obj = TensorCore.mGetEntity(entityID)
+            local obj = currentEntity(entityID)
             if obj ~= nil and obj.pos ~= nil then
                 if obj.contentid == nil or obj.contentid < 2015294 or obj.contentid > 2015296 then
                     cache[entityID] = nil
@@ -884,10 +959,11 @@ Dmu_P5.Update = function()
             if Data().UltimaRepeater[idx] == nil or Data().UltimaRepeater[idx].StIn == nil then
                 Data().UltimaRepeater[idx] = {}
                 Data().UltimaRepeater[idx].StIn = ultimaRepeater
-                Data().UltimaRepeater[idx].curMt = TensorCore.getEntityByGroup("Main Tank", "Nearest")
-                if Data().UltimaRepeater[idx].curMt ~= nil then
+                local mt = TensorCore.getEntityByGroup("Main Tank", "Nearest")
+                if mt ~= nil then
+                    Data().UltimaRepeater[idx].curMt = { id = mt.id }
                     local st, stJob
-                    if Data().UltimaRepeater[idx].curMt.id == MG.Party.MT.id then
+                    if mt.id == MG.Party.MT.id then
                         st = MG.Party.ST
                         stJob = 'ST'
                     else
@@ -906,15 +982,7 @@ Dmu_P5.Update = function()
                         and Data().UltimaRepeater[idx].StOut ~= nil
                 then
                     local mt = Data().UltimaRepeater[idx].curMt
-                    local invincible = false
-                    for _, id in pairs(invincibleIds) do
-                        local buff = TensorCore.getBuff(mt.id, id)
-                        if buff ~= nil and buff.duration > 1.5 then
-                            invincible = true
-                            break
-                        end
-                    end
-                    if invincible then
+                    if isTankInvincible(mt.id) then
                         MG.FrameMultiD(Data().UltimaRepeater[idx].StOut)
                     else
                         MG.FrameMultiD(Data().UltimaRepeater[idx].StIn)
@@ -1062,20 +1130,31 @@ Dmu_P5.Update = function()
             or DM.InState('P5MaddeningOrchestra2_1End')
     then
         if Cfg().draw then
-            local curParty = MG.GetPartyPlayers()
-            table.sort(curParty, function(a, b)
-                return TensorCore.getDistance2d(DM.Center, a.pos)
-                        < TensorCore.getDistance2d(DM.Center, b.pos)
-            end)
-            for i = 1, #curParty do
-                local member = curParty[i]
-                if i < 4 then
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.3', 0, 0.5, 1, 0.2, 2):addCircle(member.pos.x, MG.drawerY, member.pos.z, 5)
+            local mtId = MG.Party.MT and MG.Party.MT.id
+            local positions, mtPos = {}, nil
+            for _, member in ipairs(MG.GetPartyPlayers()) do
+                local id, pos = member.id, member.pos
+                local x, z = pos and pos.x, pos and pos.z
+                if type(id) == 'number' and type(x) == 'number' and type(z) == 'number' then
+                    local distance = TensorCore.getDistance2d(DM.Center, pos)
+                    if type(distance) == 'number' and distance < math.huge then
+                        local point = { id = id, x = x, z = z, distance = distance }
+                        positions[#positions + 1] = point
+                        if id == mtId then mtPos = point end
+                    end
                 end
             end
-            local mt = TensorCore.mGetEntity(MG.Party.MT.id)
-            if mt ~= nil and mt.pos ~= nil then
-                MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.4', 1, 0.5, 0, 0.2, 2):addCircle(mt.pos.x, MG.drawerY, mt.pos.z, 5)
+            table.sort(positions, byOrchestraDistance)
+            for i = 1, math.min(#positions, 3) do
+                local pos = positions[i]
+                MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.3', 0, 0.5, 1, 0.2, 2):addCircle(pos.x, MG.drawerY, pos.z, 5)
+            end
+            if not mtPos and mtId then
+                local mt = currentEntity(mtId)
+                mtPos = mt and mt.pos
+            end
+            if mtPos then
+                MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.4', 1, 0.5, 0, 0.2, 2):addCircle(mtPos.x, MG.drawerY, mtPos.z, 5)
             end
         end
         -- 获取DebuffHD
@@ -1146,11 +1225,11 @@ Dmu_P5.Update = function()
                 and Data().MaddeningOrchestra.BlueBuff ~= nil
         if orchestraReady then
             if Cfg().draw then
-                local curPlayer = TensorCore.mGetEntity(Data().MaddeningOrchestra.RedBuff.id)
+                local curPlayer = currentEntity(Data().MaddeningOrchestra.RedBuff.id)
                 if curPlayer ~= nil and curPlayer.pos ~= nil then
                     MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.5', 1, 0.5, 0, 0.2, 2):addCircle(curPlayer.pos.x, MG.drawerY, curPlayer.pos.z, 26)
                 end
-                curPlayer = TensorCore.mGetEntity(Data().MaddeningOrchestra.BlueBuff.id)
+                curPlayer = currentEntity(Data().MaddeningOrchestra.BlueBuff.id)
                 if curPlayer ~= nil and curPlayer.pos ~= nil then
                     MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.6', 0, 0.5, 1, 0.2, 2):addCircle(curPlayer.pos.x, MG.drawerY, curPlayer.pos.z, 6)
                 end
@@ -1170,31 +1249,13 @@ Dmu_P5.Update = function()
         end
     end
     if DM.InState('P5Celestriad') then
-        local towersReady = Data().Celestriad.AllTowers ~= nil
-                and table.size(Data().Celestriad.AllTowers) >= 9
-                and table.size(Data().Celestriad.TowerFire or {}) >= 3
-                and table.size(Data().Celestriad.TowerIce or {}) >= 3
-                and table.size(Data().Celestriad.TowerThunder or {}) >= 3
+        local towers = Data().Celestriad
+        local towersReady = towers.AllTowers and #towers.AllTowers == 9
+                and towers.TowerFire and #towers.TowerFire == 3
+                and towers.TowerIce and #towers.TowerIce == 3
+                and towers.TowerThunder and #towers.TowerThunder == 3
         if not towersReady then
-            Data().Celestriad.AllTowers = {}
-            Data().Celestriad.TowerFire = {}
-            Data().Celestriad.TowerIce = {}
-            Data().Celestriad.TowerThunder = {}
-            for _, ent in pairs(TensorCore.entityList("contentid=2015294")) do
-                table.insert(Data().Celestriad.AllTowers, ent)
-                table.insert(Data().Celestriad.TowerFire, ent)
-            end
-            for _, ent in pairs(TensorCore.entityList("contentid=2015295")) do
-                table.insert(Data().Celestriad.AllTowers, ent)
-                table.insert(Data().Celestriad.TowerIce, ent)
-            end
-            for _, ent in pairs(TensorCore.entityList("contentid=2015296")) do
-                table.insert(Data().Celestriad.AllTowers, ent)
-                table.insert(Data().Celestriad.TowerThunder, ent)
-            end
-            sortTableByClock(Data().Celestriad.TowerFire)
-            sortTableByClock(Data().Celestriad.TowerIce)
-            sortTableByClock(Data().Celestriad.TowerThunder)
+            collectCelestriadTowers(towers)
         else
             if Data().Celestriad.groupBuffPos[1] == nil or table.size(Data().Celestriad.groupBuffPos[1]) < 6 then
                 Data().Celestriad.groupBuffPos[1] = {}
@@ -1218,7 +1279,7 @@ Dmu_P5.Update = function()
     if DM.InState('P5CelestriadGetData') then
         if Cfg().draw and Data().Celestriad.CatastrophicChoiceId ~= 0 and Data().Kefka ~= nil then
             if Data().Celestriad.BossOnDraw == nil then
-                Data().Celestriad.BossOnDraw = TensorCore.mGetEntity(Data().Kefka.id)
+                Data().Celestriad.BossOnDraw = currentEntity(Data().Kefka.id)
             else
                 local curBoss = Data().Celestriad.BossOnDraw
                 if Data().Celestriad.CatastrophicChoiceId == 49742 then
@@ -1245,7 +1306,7 @@ Dmu_P5.Update = function()
         loadGuidePosAndNextStart()
     end
 
-    if Cfg().showBlackHole and DM.InState('P5Forsaken') or DM.InState('P5BeforeEnd') then
+    if Cfg().showBlackHole and (DM.InState('P5Forsaken') or DM.InState('P5BeforeEnd')) then
         if Data().Forsaken.AoeInfos ~= nil and table.size(Data().Forsaken.AoeInfos) > 0 then
             local out = 8.1
             local inner
@@ -1287,7 +1348,7 @@ Dmu_P5.Update = function()
         end
     end
     if DM.InState('P5BeforeEnd') then
-        local curBoss = Data().Kefka ~= nil and TensorCore.mGetEntity(Data().Kefka.id) or nil
+        local curBoss = Data().Kefka ~= nil and currentEntity(Data().Kefka.id) or nil
         if curBoss ~= nil and (not curBoss.alive or curBoss.hp.current <= 0) then
             MG.InfoNoLog('-----------------------------------------------')
             MG.InfoNoLog('  恭喜通关' .. DM.NameCN .. '!')

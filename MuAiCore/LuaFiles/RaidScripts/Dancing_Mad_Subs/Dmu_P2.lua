@@ -196,7 +196,7 @@ local drawAllThingEnding = function()
     if TimeSince(Data().Towers.kickTimer) < 5500 then
         for _, id in pairs(Data().Towers.kickBoss) do
             local preSkill = Data().Towers.kickPreSkill
-            local curCaster = TensorCore.mGetEntity(id)
+            local curCaster = (MG.GetFrameEntity or TensorCore.mGetEntity)(id)
             if curCaster == nil then
                 return
             end
@@ -737,7 +737,7 @@ local legacyType3FixPos = function(wave)
     local leftTower = Data().Towers.spawn[wave].left
     local curGather
     for _, job in pairs(Data().Towers.doing) do
-        local player = TensorCore.mGetEntity(MG.Party[job].id)
+        local player = (MG.GetFrameEntity or TensorCore.mGetEntity)(MG.Party[job].id)
         if TensorCore.getDistance2d(player.pos, leftTower) < 4 and Data().Towers.curMarks[job] == 715 then
             curGather = player
             break
@@ -835,7 +835,7 @@ local drawWingsOfDestroy = function()
                 end
             end
         else
-            local curBoss = TensorCore.mGetEntity(Data().Trine.boss.id)
+            local curBoss = (MG.GetFrameEntity or TensorCore.mGetEntity)(Data().Trine.boss.id)
             if curBoss == nil or curBoss.pos == nil then
                 MG.LogOnce('P2Trine', 'missing_wing_boss_' .. tostring(Data().Trine.boss.id),
                         '终末双腕绘制跳过：当前帧Boss实体不可用')
@@ -858,10 +858,12 @@ local function byCenterDistance(a, b)
     return a.distance < b.distance
 end
 
-local function getSortedPartyPositions()
+local function getSortedPartyPositions(members, getEntity)
     local positions = {}
-    for _, member in pairs(MG.GetPartyPlayers()) do
-        local pos, id = member.pos, member.id
+    for _, member in pairs(members or MG.GetPartyPlayers()) do
+        local current = member
+        if getEntity then current = getEntity(member.id) end
+        local pos, id = current and current.pos, current and current.id
         local x, z = pos and pos.x, pos and pos.z
         if type(id) == 'number' and type(x) == 'number' and type(z) == 'number' then
             local dx, dz = x - DM.Center.x, z - DM.Center.z
@@ -1097,19 +1099,7 @@ Dmu_P2.Update = function()
         if Cfg().draw then
             local left = Data().Towers.spawn[wave].left
             local right = Data().Towers.spawn[wave].right
-            -- 仅在本次绘制内复用查询结果；未找到的实体也只查询一次，下一帧重查。
-            local entities = {}
-            local function getEntity(id)
-                if id == nil or id ~= id then
-                    return TensorCore.mGetEntity(id)
-                end
-                local entity = entities[id]
-                if entity == nil then
-                    entity = TensorCore.mGetEntity(id) or false
-                    entities[id] = entity
-                end
-                return entity or nil
-            end
+            local getEntity = MG.GetFrameEntity or TensorCore.mGetEntity
             local out = 4
             local inner
             if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
@@ -1138,7 +1128,8 @@ Dmu_P2.Update = function()
                                 for job2, member2 in pairs(MG.Party) do
                                     if job2 ~= job then
                                         local otherMember = getEntity(member2.id)
-                                        if otherMember and TensorCore.getDistance2d(member.pos, otherMember.pos) < 5.1 then
+                                        if otherMember and otherMember.pos
+                                                and TensorCore.getDistance2d(curMember.pos, otherMember.pos) < 5.1 then
                                             cnt = cnt + 1
                                         end
                                     end
@@ -1159,10 +1150,13 @@ Dmu_P2.Update = function()
                                 --如果4个人，那么一定是引导扇形人也在分摊范围
                                 local leadJob = Data().Towers.standBy[2]
                                 if leadJob ~= nil then
-                                    local leader = getEntity(MG.Party[leadJob].id)
-                                    local ldDraw = MG.GetFrameDrawer(frameDrawers, 'Dmu_P2.Update.2', 1, 0, 0, 1, 0, 0)
-                                    ldDraw:setRenderFlags(MG.Config.Main.DrawerType)
-                                    ldDraw:addCircle(leader.pos.x, MG.drawerY, leader.pos.z, 0.5)
+                                    local leadMember = MG.Party[leadJob]
+                                    local leader = leadMember and getEntity(leadMember.id)
+                                    if leader and leader.pos then
+                                        local ldDraw = MG.GetFrameDrawer(frameDrawers, 'Dmu_P2.Update.2', 1, 0, 0, 1, 0, 0)
+                                        ldDraw:setRenderFlags(MG.Config.Main.DrawerType)
+                                        ldDraw:addCircle(leader.pos.x, MG.drawerY, leader.pos.z, 0.5)
+                                    end
                                 end
                             end
                         elseif curMark == 716 then
@@ -1194,7 +1188,7 @@ Dmu_P2.Update = function()
                 end
             end
             if wave % 2 == 0 then
-                local curParty = getSortedPartyPositions()
+                local curParty = getSortedPartyPositions(MG.Party, getEntity)
                 if #curParty >= 4 then
                     for i = 1, 4 do
                         DM.purpleDrawer:addCircle(curParty[i].x, MG.drawerY, curParty[i].z, 5)
