@@ -1,1220 +1,638 @@
-local DM = {} ---@ class DancingMad
-DM.MapId = 1363
-DM.NameCN = '妖星乱舞绝境战'
-DM.Version = '0.0.1'
-DM.ScriptName = 'Dancing_Mad';
-DM.SubScripts = nil
----@type MuAiGuide
-local MG
-local subEventErrors = {}
-local commonGuidePoints = {}
-local errorLogInterval = 10000
+local DM = {
+    MapId = 1363, NameCN = '妖星乱舞绝境战', Version = '0.0.1', ScriptName = 'Dancing_Mad',
+    Center = { x = 100, y = 0, z = 100 },
+}
+local MG, common
+local scriptsByPhase, eventErrors, drawerCache, guidePoints = {}, {}, {}, {}
+local facePending, legacyEffects, releaseOnActivation = {}, nil, nil
+local source = debug and debug.getinfo(1, 'S').source
+local sourceDir = source and source:match('^@(.*[/\\])')
 
-local function resetSubEventErrors()
-    subEventErrors = {}
+DM.StateNames = {
+    'NotStart',
+    'P1Start', 'P1TrueFalse1', 'P1LineKickBacked', 'P1TrueFalse2', 'P1TrueFalse1End', 'P1BeamEnd',
+    'P1TowerBoom', 'P1BuffTurn1', 'P1DeathBfLine2', 'P1Line2Start', 'P1Line2_1', 'P1Line2_2',
+    'P1DeathBfLine3', 'P1Line3_1', 'P1Line3_2', 'P1Turn2End', 'P1ShitBoom', 'P1TeleTrouncing',
+    'P1TeleTrouncingGetBuff', 'P1ArrowPut', 'P1SleepOrConfused', 'P1Teleport', 'P1FireThunder', 'P1End',
+    'P2Start', 'P2T8Start', 'P2T8InitMark', 'P2T8End', 'P2T8LastKick', 'P2TrineStart', 'P2End',
+    'P3Start', 'P3ElementsStart', 'P3ElementsBuff1', 'P3ElementsBuff2', 'P3UltimaBlaster',
+    'P3BlackHolePre', 'P3BlackHoleStart', 'P3BlackHoleAppear1', 'P3BlackHole1_1', 'P3BlackHole1_2',
+    'P3BlackHoleAppear2', 'P3BlackHole2_1', 'P3BlackHole2_2', 'P3BlackHole2_3', 'P3BlackHoleAppear3',
+    'P3BlackHole3_1', 'P3BlackHole3_2', 'P3BlackHole3_3', 'P3BlackHoleAppear4', 'P3BlackHole4_1',
+    'P3BlackHole4_2', 'P3AoePut1', 'P3AoePut2', 'P3TowerEnd', 'P3End',
+    'P4Start', 'P4ExDeathBuff1', 'P4ChaosBuff1', 'P4ExDeathBuff2', 'P4ChaosBuff2', 'P4ExDeathBuff3',
+    'P4ExDeath3Judge', 'P4ThunderWater1', 'P4Eye1', 'P4WaterFire1', 'P4WaterFire1Put', 'P4ThunderWater2',
+    'P4Eye2', 'P4WaterFire2', 'P4WaterFire2Put', 'P4End',
+    'P5Start', 'P5BloodStart', 'P5Blood1End', 'P5Blood2End', 'P5Blood3End', 'P5MaddeningOrchestra',
+    'P5MaddeningOrchestra1End', 'P5MaddeningOrchestra2End', 'P5UltimaRepeater2', 'P5CelestriadPre',
+    'P5Celestriad', 'P5CelestriadGetData', 'P5CelestriadEnd', 'P5UltimaRepeater3', 'P5GroundFire',
+    'P5MaddeningOrchestra2', 'P5MaddeningOrchestra2_1End', 'P5MaddeningOrchestra2_2End',
+    'P5UltimaRepeater4', 'P5Forsaken', 'P5BeforeEnd', 'P5End',
+}
+DM.State = {}
+local phases = {}
+for index, name in ipairs(DM.StateNames) do
+    DM.State[name], phases[index] = index, name:match('^(P[1-5])')
+end
+DM.ThunderType = { Left13 = 1, Left24 = 2, Right13 = 3, Right24 = 4 }
+DM.IceType = { danger13 = 1, danger24 = 2 }
+
+local function active()
+    local cfg = MG and MG.Config and MG.Config.DmuCfg
+    if cfg and cfg.Enable and MG.DancingMad then return MG.DancingMad, cfg end
 end
 
-local function recordSubEventError(key, script, eventName, err)
-    local errorText = tostring(err)
-    local state = subEventErrors[key]
-    if state == nil or state.errorText ~= errorText then
-        state = {
-            errorText = errorText,
-            suppressed = 0,
-            lastLogAt = nil,
-        }
-        subEventErrors[key] = state
-    end
-
-    local shouldLog = state.lastLogAt == nil or TimeSince(state.lastLogAt) >= errorLogInterval
-    if shouldLog then
-        MG.LogError('Error',
-                script.StateName .. '执行' .. eventName .. '失败',
-                {
-                    err = errorText,
-                    suppressed = state.suppressed,
-                },
-                true)
-        MG.Debug('错误信息:' .. errorText)
-        if state.suppressed > 0 then
-            MG.Debug('已抑制相同错误:' .. tostring(state.suppressed) .. '次')
-        end
-        state.lastLogAt = Now()
-        state.suppressed = 0
-    else
-        state.suppressed = state.suppressed + 1
-    end
+local function finite(value)
+    return type(value) == 'number' and math.abs(value) < math.huge
 end
 
---- 执行子脚本
-local doSubEvents = function(eventName, ...)
-    if not MG.Config.DmuCfg.Enable or MG.DancingMad == nil then
-        return
-    end
+local function object(value)
+    return type(value) == 'table' or type(value) == 'userdata'
+end
 
-    for _, script in pairs(DM.SubScripts or {}) do
-        if MG.Config.DmuCfg[script.StateName].enable
-                and script[eventName]
-                and DM.OverState(script.StateName .. 'Start', true)
-                and DM.BeLowState(script.StateName .. 'End', true)
-        then
-            local errorKey = script.StateName .. ':' .. eventName
-            local ok, err = pcall(script[eventName], ...)
-            if ok then
-                subEventErrors[errorKey] = nil
-            else
-                recordSubEventError(errorKey, script, eventName, err)
+local function position(pos)
+    return object(pos) and finite(pos.x) and finite(pos.z)
+end
+
+local function realBuff(buffId, job)
+    local p4 = MG.DancingMad and MG.DancingMad.P4
+    local buffs = p4 and p4.Buff and p4.Buff[job or MG.SelfPos]
+    if buffs then return buffs[buffId] end
+end
+
+local facePhases = { 'P1', 'P3', 'P4' }
+local faceSlots = {
+    P1 = { flag = 'enable', 'AutoLookAt' },
+    P3 = { flag = 'enable', 'LockFace' },
+    P4 = { flag = 'Locked', 'Eye1', 'Eye2' },
+}
+
+local function releaseLegacyFace(phase)
+    local pull = MG.DancingMad
+    local data = pull and pull[phase]
+    if not data then return true end
+    local slots = faceSlots[phase]
+    for _, name in ipairs(slots) do
+        local holder = data[name]
+        if holder and holder[slots.flag] then
+            local adopt = not facePending[phase]
+            if not common.unlockFace(adopt, adopt) then return false end
+            for _, key in ipairs(slots) do
+                if data[key] and data[key][slots.flag] then data[key][slots.flag] = false end
             end
+            break
         end
     end
+    return true
 end
 
-local printCurrentState = function()
-    MG.Debug('当前副本阶段：' .. DM.StateNames[MG.DancingMad.CurrentState])
+local function releasePhaseFace(phase, keepPending)
+    local script = scriptsByPhase[phase]
+    local release = script and script.ReleaseFace
+    local ok
+    if release then ok = release(keepPending) ~= false
+    else ok = releaseLegacyFace(phase) end
+    facePending[phase] = not ok or nil
+    return ok
 end
 
----数据初始化
-local dataInit = function()
-    MG.DancingMad = {
-        -- 公共变量
-        Init = true,
-        Casting = {},
-        CastingCache = {},
-        IceThunderTimer = 0,
-        IceType = nil,
-        ThunderType = nil,
-        -- 阶段变量
-        P1 = {
-            Death = {
-                Timer = 0,
-                InState = false,
-                MT = nil,
-                ST = nil,
-            },
-            Death2 = {
-                Timer = 0,
-                OnDraw = false,
-            },
-            Fire1 = {
-                BossMark = 0,
-                PlayerMark = 0,
-                GatherPlayers = {},
-                Time = 0, --火判定时间
-                GuideData = nil,
-                GuideDataLink = nil,
-                linkGuideFinish = false,
-                iceDir = nil
-            },
-            Beam = {
-                Order = nil,
-                --被激光射了的人
-                Shoot = nil,
-                -- 没被射
-                UnShoot = nil,
-                TowerPos = nil,
-                Time = 0,
-            },
-            Tower = {
-                Aoe = {},
-                GuideData = nil
-            },
-            Turn1 = {
-                BuffJobs = nil,
-                SelfGroupTurner = nil,
-                SelfGroupTurnerObj = nil,
-                NextState = 'P1DeathBfLine2',
-                thGroupGuidePos = { x = 91, y = 0, z = 100 },
-                dpsGroupGuidePos = { x = 109, y = 0, z = 100 },
-                offSetTh = { x = 1, y = 0, z = 0 },
-                offSetDps = { x = -1, y = 0, z = 0 }
-            },
-            Half = {
-                Timer = 0,
-                offSetX = nil,
-            },
-            -- 放黑泥1
-            Line2 = {
-                dangerDir = nil,
-                GatherPlayers = nil,
-                DisPlayers = nil,
-                Guide0 = nil,
-                Guide1 = nil,
-                Guide2 = nil,
-                Timer = 0,
-            },
-            -- 放黑泥2
-            Line3 = {
-                GatherPlayers = nil,
-                DisPlayers = nil,
-                Guide1 = nil,
-                Guide2 = nil,
-                Timer = 0,
-                Shits = nil,
-                UpShit = nil,
-                DownShit = nil,
-            },
-            Turn2 = {
-                BuffJobs = nil,
-                SelfGroupTurner = nil,
-                SelfGroupTurnerObj = nil,
-                NextState = 'P1Turn2End',
-                thGroupGuidePos = nil,
-                dpsGroupGuidePos = nil,
-                offSetTh = { x = 0, y = 0, z = 1 },
-                offSetDps = { x = 0, y = 0, z = -1 }
-            },
-            Shit = {
-                StateTimer = 0,
-                Guide1 = nil,
-                Guide2 = nil,
-                Boomed = {},
-                first = true
-            },
-            TeleTrouncing = {
-                BuffInfo = nil,
-                Guide1 = nil,
-                Guide2 = nil,
-                Timer = 0,
-                Reference = nil
-            },
-            Turn3 = {
-                BuffJobs = nil,
-                SelfGroupTurner = nil,
-                SelfGroupTurnerObj = nil,
-                NextState = 'P1SleepOrConfused',
-                thGroupGuidePos = { x = 94, y = 0, z = 94 },
-                dpsGroupGuidePos = { x = 106, y = 0, z = 106 },
-                offSetTh = { x = 1, y = 0, z = 1 },
-                offSetDps = { x = -1, y = 0, z = -1 }
-            },
-            -- 放完箭头之击退之后的指路
-            LastLink = {
-                GuideData = {
-                    MT = { x = 100, z = 92 },
-                    ST = { x = 108, z = 100 },
-                    H1 = { x = 84, z = 100 },
-                    H2 = { x = 100, z = 116 },
-                    D1 = { x = 92, z = 100 },
-                    D2 = { x = 100, z = 108 },
-                    D3 = { x = 100, z = 84 },
-                    D4 = { x = 116, z = 100 },
-                },
-                exchanged = false,
-                SleepGroup = nil,
-                Timer = 0,
-            },
+local function releaseControllerFace()
+    local ok = not common.isFaceLocked() or common.unlockFace()
+    facePending.common = not ok or nil
+end
 
-            AutoLookAt = {
-                enable = false,
-                boss = nil,
-                Timer = 0,
-            },
-            FireThunder = {
-                BossMark = 0,
-                PlayerMark = 0,
-                GatherPlayers = {},
-                Thunders = {},
-                Time = 0, --火判定时间
-                BaseGuideData = {
-                    H1 = { x = 100, y = 0, z = 85.86 },
-                    D1 = { x = 107.07, y = 0, z = 92.93 },
-                    D4 = { x = 114.14, y = 0, z = 100 },
-                    MT = { x = 92.93, y = 0, z = 92.93 },
-                    D2 = { x = 107.07, y = 0, z = 107.07 },
-                    H2 = { x = 85.86, y = 0, z = 100 },
-                    ST = { x = 92.93, y = 0, z = 107.07 },
-                    D3 = { x = 100, y = 0, z = 114.14 }
-                },
-                GuideData = nil,
-                MoveTable = nil,
-                DrawCalled = false,
-            },
-        },
-        P2 = {
-            Towers = {
-                spawn = {},
-                temp = {},
-                guideDir = {
-                    { finish = false, skill = 0, guideData = nil },
-                    { finish = false, skill = 0, guideData = nil },
-                    { finish = false, skill = 0, guideData = nil },
-                    { finish = false, skill = 0, guideData = nil, backData = nil },
-                },
-                markCnt = 0,
-                Timer = 0,
-                curMarks = {},
-                wave = 0,
-                groupA = {},
-                groupB = {},
-                groupAStandByOrder = {},
-                doing = {},
-                standBy = {},
-                GuideData = {},
-                GuideDataCache = {},
-                markCache = {},
-                groupOrdersLast = {},
-                groupOrders = {},
-                kickBoss = {},
-                kickPreSkill = 0,
-                kickTimer = 0,
-                kickDrawing = false,
-                fixFlg = false,
-                marked = {}
-            },
-            Trine = {
-                boss = nil,
-                wave = 1,
-                TimerStart = 0,
-                Timer = 0,
-                DrawPos = {},
-                WingId = 0,
-                WingTimer = 0,
-            },
-            FarNearDeath = {
-                Timer = 0,
-                OnDraw = false,
-            }
-        },
-        P3 = {
-            Chaos = nil,
-            ExDeath = nil,
-            Kefka = nil,
-            Elements = {
-                Fire = nil,
-                Water = nil,
-                Wind = nil,
-                Guide1 = nil,
-                Guide2 = nil,
-                exGuidePos = nil,
-                chaosGuidePos = nil,
-                bigCircleTimer = 0,
-                exCasting = false,
-                exPull = nil,
-                chaosPull = nil,
-                gather = nil,
-                FireBuff = nil, --点名火buff的职能
-                LongBuff = 0,
-                ShortBuff = 0,
-                BuffEndTimer = {
-                    [1600] = 0,
-                    [1601] = 0,
-                },
-                BuffStart = {
-                    [1600] = false,
-                    [1601] = false,
-                },
-                Buff1End = false,
-                Buff2End = false,
-            },
-            Implosion = {
-                skillId = 0,
-                OnDraw = false,
-                Timer = 0,
-            },
-            WacuumWave = {
-                Timer = 0,
-                Start = false,
-                BeforeKick = nil,
-                AfterKick = nil,
-            },
-            UmbraSmash = {
-                Timer = 0,
-                Start = false,
-                LeadEnd = false,
-                drawPos = nil,
-                LeadPlayer = nil
-            },
-            LockFace = {
-                buffType = 0,
-                enable = false,
-                onDoing = false
-            },
-            UltimaBlaster = {
-                Lines = {},
-                Markers = {},
-                fromPos = {},
-                GuideData = nil,
-                DrawData = nil,
-                StartTimer = 0,
-                guideMarked = false
-            },
-            ThunderIII = {
-                Start = false,
-                Timer = 0,
-            },
-            Mark = {
-                Finish = false,
-                -- 自身标记类型=buffid
-                SelfType = 0,
-                BuffTypeMap = nil,
-                JobDelay = nil,
-                JobDelayTimer = 0,
-                AnyHasMark = false,
-                MarkCnt = {
-                    [3004] = 0,
-                    [3005] = 0,
-                    [3006] = 0,
-                },
-            },
-            BlackHolds = {
-                seen = {},
-                closed = {},
-                wave = 0,
-                Object = {},
-                JumpTimer = 0,
-                CastCnt = 0,
-                MarkedPlayers = {},
-                MarkCheckTimer = 0,
-                MarkCheckCnt = 0,
-                allMarkFind = false,
-                CastedEnt = {},
-                tetherInfo = {},
-                sourceObject = {},
-                guideData = {}
-            },
-            SlapHappy = {
-                OnDraw = false,
-                CasterId = 0,
-                Timer = 0,
-                SkillId = 0,
-            },
-            LookUponMe = {
-                OnDraw = false,
-                Timer = 0,
-                CasterId = 0,
-            },
-            DamningEdict = {
-                OnDraw = false,
-                Timer = 0,
-            },
-            TakeTower = {
-                Left = nil,
-                Right = nil,
-                LeftNear = nil,
-                RightNear = nil,
-                aoeCache = {},
-                castCache = {},
-                --- 当前跺脚次数
-                stampCnt = 0,
-                --- 跺脚数据
-                stampData = nil,
-                --- 是否DPS先分摊
-                isDps1st = nil,
-                firstEntity = nil,
-                secondEntity = nil,
-                boomPos = nil,
-                boomCount = 0,
-                Put1Pos = nil,
-                Put2Pos = nil,
-                Types = {},
-                GuideTypes = nil,
-                GuidePos = {},
-                -- 集合类似，1.点名出现; 2 第二轮点名出现;
-                gatherProcess = 0,
-            }
-        },
-        P4 = {
-            MacroSend = false,
-            Chaos = {
-                CurrentIsReal = false,
-                Timer = 0,
-                -- 水 火 buffId
-                CastType = 0,
-                Timer = 0,
-            },
-            ExDeath = {
-                CurrentIsReal = false,
-                Timer = 0,
-                FirstJudge = false,
-                DeathBeamObj = nil,
-                AliveBeamObj = nil,
-                DothBeamObj = nil,
-                deathDir = nil,
-                deathDrawPos = nil,
-                aliveDir = nil,
-                aliveDrawPos = nil,
-                GuideData = nil,
-                JudgeTimer = 0,
-                DrawTimer = 0
-            },
-            ThunderWater = {
-                Guide1 = nil,
-                Guide2 = nil,
-                Guide2Offset = nil,
-                IceType = nil,
-                ToEye2Timer = 0,
-            },
-            WaterFire1 = {
-                Guide1 = {},
-                Guide2 = {},
-                AoeTimer = 0,
-                Type = false,
-            },
-            WaterFire2 = {
-                Guide1 = {},
-                Guide2 = {},
-                AoeTimer = 0,
-                Type = false,
-                IceType = nil,
-                ThunderType = nil
-            },
-            Eye1 = {
-                GuidePos = nil,
-                thunder = nil,
-                type = false,
-                Owner = nil,
-                LostTimer = 0,
-                Locked = false,
-                wasDraw = false,
-            },
-            Eye2 = {
-                GuidePos = nil,
-                thunder = nil,
-                type = false,
-                Owner = nil,
-                LostTimer = 0,
-                Locked = false,
-                wasDraw = false,
-            },
-            HitWave = nil,
-            MoveOrStopHasHit = false,
-            StateVfx = {},
-            Buff = {},
-            CheckFinish = {}
+local function releaseFace(keepPending, phase)
+    local ok = true
+    if phase then
+        ok = releasePhaseFace(phase, keepPending)
+    else
+        for _, name in ipairs(facePhases) do
+            if not releasePhaseFace(name, keepPending) then ok = false end
+        end
+    end
+    if ok then releaseControllerFace() end
+end
 
-        },
-        P5 = {
-            Kefka = nil,
-            UltimaRepeater = {},
-            DisChannel = 0,
-            Blood = {
-                Cross12 = nil,
-                Cross23 = nil,
-                Cross34 = nil,
-                Cross14 = nil,
-                Aoe = {},
-                AoeOut = {},
-                GuideData = {},
-                drawData = {
-                    first = nil,
-                    second = nil,
-                },
-            },
-            MaddeningOrchestra = {
-                FirstHitTimer = 0,
-                FirstHits = {},
-                Guide1 = nil,
-                Guide2 = nil,
-                Guide3 = nil,
-                GuideOut = nil,
-                RedBuff = nil,
-                BlueBuff = nil,
-            },
-            Celestriad = {
-                AllTowers = nil,
-                TowerFire = nil,
-                TowerIce = nil,
-                TowerThunder = nil,
-                BuffPlayerStart = nil,
-                groupBuffPos = {},
-                groupNoBuff = nil,
-                wave = 0,
-                CastingTowers = {},
-                Guiding = {},
-                GuideData = {},
-                GuideDataOut = {},
-                GuideDataIn = {},
-                castingCache = {},
-                CatastrophicChoiceId = 0,
-            },
-            GroundFire = {
-                Info = {},
-                Lines = {},
-                PendingByEntity = {},
-                SeenStarts = {},
-                LineCount = 0,
-                GroupCount = 0,
-                LastGroupAt = nil,
-                Guides = nil,
-                GuideEnabled = nil,
-            },
-            Forsaken = {
-                wave = 1,
-                AoeInfos = {},
-                Guide = {},
-                hasCast = {}
-            }
-        },
+local function resetPhase(phase)
+    local script = scriptsByPhase[phase]
+    return script and script.ResetState and script.ResetState() or {}
+end
+
+local function dataInit()
+    releaseFace()
+    local pull = {
+        Init = true, CurrentState = DM.State.NotStart, Casting = {}, CastingCache = {}, IceThunderTimer = 0,
+        IsRealBuff = realBuff,
     }
-    ---判定P4指定BUFF是否为真BUFF
-    ---@return boolean | nil 真假|为空表示Buff不存在 
-    MG.DancingMad.IsRealBuff = function(buffId, job)
-        if MG.DancingMad == nil then
-            return nil
-        end
-        job = job or MG.SelfPos
-        local buffList = MG.DancingMad.P4.Buff[MG.SelfPos]
-        if buffList == nil or buffList[buffId] == nil then
-            return nil
-        end
-        return buffList[buffId]
+    MG.DancingMad = pull
+    for phase = 1, 5 do
+        local name = 'P' .. phase
+        pull[name] = resetPhase(name)
     end
     MG.LogSystemInit()
     MG.Info(DM.NameCN .. '数据初始化完毕！')
 end
 
-local developForceChange = function(stateName)
-    if MG.DancingMad == nil or not MG.DancingMad.Init then
-        dataInit()
-    end
-    DM.ChangeState(stateName)
+local function showState()
+    local pull = MG.DancingMad
+    if pull then MG.Debug('当前副本阶段：' .. (DM.StateNames[pull.CurrentState] or '未知')) end
 end
 
---- 屏蔽特效开关缓存
-local effectSwitch
-
---- 关闭的特效的技能ID
-local closeList = {
-    [47764] = { old0 = nil, old1 = nil },
-    [47768] = { old0 = nil, old1 = nil },
-    [47771] = { old0 = nil, old1 = nil },
-    [47774] = { old0 = nil, old1 = nil },
-    [47775] = { old0 = nil, old1 = nil },
-    [47776] = { old0 = nil, old1 = nil },
-    [47777] = { old0 = nil, old1 = nil },
-}
-
-local defineColors = function()
-    -- 一次性创建所有颜色
-    ---@type ShapeDrawer
-    DM.redDrawer = MG.CreateDrawer(1, 0, 0, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.orangeDrawer = MG.CreateDrawer(1, 0.5, 0, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.yellowDrawer = MG.CreateDrawer(1, 1, 0, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.blueDrawer = MG.CreateDrawer(0, 0, 1, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.greenDrawer = MG.CreateDrawer(0, 1, 0, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.purpleDrawer = MG.CreateDrawer(1, 0, 1, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.cyanDrawer = MG.CreateDrawer(0, 1, 1, 0.3, 2)
-    ---@type ShapeDrawer
-    DM.litBlue = MG.CreateDrawer(0, 0.5, 1, 0.3, 2)
+local function forceChange(name)
+    local pull = active()
+    if not pull then return end
+    if not pull.Init then dataInit() end
+    DM.ChangeState(name)
 end
 
---- 屏蔽特效
-local applyEffectBinder = function()
-    if effectSwitch ~= MG.Config.DmuCfg.BindEffect then
-        if MG.Config.DmuCfg.BindEffect then
-            if closeList[47764].old0 == nil then
-                for skillId, _ in pairs(closeList) do
-                    closeList[skillId].old0 = Argus.getActionAOEType(skillId, 0)
-                    closeList[skillId].old1 = Argus.getActionAOEType(skillId, 1)
-                    Argus.setActionAOEType(skillId, 0, 0)
-                    Argus.setActionAOEType(skillId, 1, 0)
-                end
-            end
-            MG.Debug('屏蔽特效已执行！')
-        else
-            for skillId, _ in pairs(closeList) do
-                if closeList[skillId].old0 ~= nil then
-                    Argus.setActionAOEType(skillId, 0, closeList[skillId].old0)
-                end
-                if closeList[skillId].old1 ~= nil then
-                    Argus.setActionAOEType(skillId, 1, closeList[skillId].old1)
-                end
-            end
-            MG.Debug('屏蔽特效已取消！')
-        end
-        effectSwitch = MG.Config.DmuCfg.BindEffect
-    end
-end
---------------------------------------------- public ---------------------------------------------
-
--- 阶段名称定义，注意每个阶段都必须有Start和End否则会出错
-DM.StateNames = {
-    'NotStart',
-    --- P1 ---
-    'P1Start',
-    'P1TrueFalse1',
-    'P1LineKickBacked',
-    'P1TrueFalse2',
-    'P1TrueFalse1End',
-    'P1BeamEnd',
-    'P1TowerBoom',
-    'P1BuffTurn1',
-    'P1DeathBfLine2',
-    'P1Line2Start',
-    'P1Line2_1', --1线消失
-    'P1Line2_2', --2线消失
-    'P1DeathBfLine3',
-    'P1Line3_1',
-    'P1Line3_2',
-    'P1Turn2End',
-    'P1ShitBoom',
-    'P1TeleTrouncing',
-    'P1TeleTrouncingGetBuff',
-    'P1ArrowPut',
-    'P1SleepOrConfused',
-    'P1Teleport',
-    'P1FireThunder',
-    'P1End',
-    --- P2 ---
-    'P2Start', -- 8轮踩塔开始
-    'P2T8Start',
-    'P2T8InitMark',
-    'P2T8End',
-    'P2T8LastKick',
-    'P2TrineStart',
-    'P2End',
-    --- P3 ---
-    'P3Start',
-    'P3ElementsStart',
-    'P3ElementsBuff1',
-    'P3ElementsBuff2',
-    'P3UltimaBlaster',
-    'P3BlackHolePre',
-    'P3BlackHoleStart',
-    'P3BlackHoleAppear1',
-    'P3BlackHole1_1',
-    'P3BlackHole1_2',
-    'P3BlackHoleAppear2',
-    'P3BlackHole2_1',
-    'P3BlackHole2_2',
-    'P3BlackHole2_3',
-    'P3BlackHoleAppear3',
-    'P3BlackHole3_1',
-    'P3BlackHole3_2',
-    'P3BlackHole3_3',
-    'P3BlackHoleAppear4',
-    'P3BlackHole4_1',
-    'P3BlackHole4_2',
-    'P3AoePut1',
-    'P3AoePut2',
-    'P3TowerEnd',
-    'P3End',
-    --- P4 ---
-    'P4Start',
-    'P4ExDeathBuff1',
-    'P4ChaosBuff1',
-    'P4ExDeathBuff2',
-    'P4ChaosBuff2',
-    'P4ExDeathBuff3',
-    'P4ExDeath3Judge',
-    'P4ThunderWater1',
-    'P4Eye1',
-    'P4WaterFire1',
-    'P4WaterFire1Put',
-    'P4ThunderWater2',
-    'P4Eye2',
-    'P4WaterFire2',
-    'P4WaterFire2Put',
-    'P4End',
-    -- p5 --
-    'P5Start',
-    'P5BloodStart',
-    'P5Blood1End',
-    'P5Blood2End',
-    'P5Blood3End',
-    'P5MaddeningOrchestra',
-    'P5MaddeningOrchestra1End',
-    'P5MaddeningOrchestra2End',
-    'P5UltimaRepeater2',
-    'P5CelestriadPre',
-    'P5Celestriad',
-    'P5CelestriadGetData',
-    'P5CelestriadEnd',
-    'P5UltimaRepeater3',
-    'P5GroundFire',
-    'P5MaddeningOrchestra2',
-    'P5MaddeningOrchestra2_1End',
-    'P5MaddeningOrchestra2_2End',
-    'P5UltimaRepeater4',
-    'P5Forsaken',
-    'P5BeforeEnd',
-    'P5End',
-}
-
----@class ThunderType 雷类型
-DM.ThunderType = {
-    Left13 = 1,
-    Left24 = 2,
-    Right13 = 3,
-    Right24 = 4
-}
-
----@class IceType 冰类型
-DM.IceType = {
-    danger13 = 1,
-    danger24 = 2,
-}
---- 初始化
-DM.Init = function(M)
-    commonGuidePoints = {}
-    DM.State = {}
-    -- 绑定阶段序号
-    for i = 1, #DM.StateNames do
-        DM.State[DM.StateNames[i]] = i
-    end
-    DM.SubScripts = {}
-    MG = M
-    defineColors()
-    local folderPath = MuAiGuideRoot .. 'RaidScripts\\Dancing_Mad_Subs'
-    local list = FolderList(folderPath)
-    for _, fileName in pairs(list) do
-        M.Debug('       加载副本[' .. DM.ScriptName .. ']的子脚本：' .. fileName)
-        local filePath = folderPath .. '\\' .. fileName
-        local script = FileLoad(filePath)
-        if type(script) ~= 'table' then
-            M.Debug('       加载失败，获取到内容如下：')
-            M.Debug('-------------------------------')
-            d(script)
-            M.Debug('-------------------------------')
-        else
-            if script.Init ~= nil then
-                script.Init(DM, M)
-                table.insert(DM.SubScripts, script)
-            end
-        end
-    end
+local function compareState(name)
+    local pull = MG and MG.DancingMad
+    return DM.State[name], pull and pull.CurrentState
 end
 
---- 中心点
-DM.Center = { x = 100, y = 0, z = 100 }
-
-DM.ChangeState = function(stateName)
-    local state = DM.State[stateName]
-    if state == nil then
-        -- 输出错误日志
-        local traceback = debug ~= nil and debug.traceback ~= nil and debug.traceback()
-                or 'debug.traceback unavailable'
-        MG.LogError('Error', '切换状态失败，状态不存在：' .. tostring(stateName), {
-            traceback = traceback,
-        }, true)
-        -- 直接抛出 Lua 异常，强制中断，避免继续执行
-        error('ChangeState 禁止传入 nil 状态！')
-        return
+function DM.ChangeState(name)
+    local state, old = compareState(name)
+    if not state then
+        MG.LogError('Error', '切换状态失败，状态不存在：' .. tostring(name),
+                { traceback = debug and debug.traceback and debug.traceback() }, true)
+        error('ChangeState 收到未知阶段')
     end
-    local oldState = MG.DancingMad.CurrentState
-    local oldStateName = DM.StateNames[oldState] or tostring(oldState)
+    if not MG.DancingMad then return end
+    local oldPhase = phases[old]
+    if faceSlots[oldPhase] and old ~= state
+            and (phases[state] ~= oldPhase or state == DM.State[oldPhase .. 'End']) then
+        releaseFace(false, oldPhase)
+    end
     MG.DancingMad.CurrentState = state
-    MG.Info(DM.NameCN .. '阶段切换：' .. oldStateName .. ' -> ' .. stateName, false, true)
+    MG.Info(DM.NameCN .. '阶段切换：' .. (DM.StateNames[old] or tostring(old)) .. ' -> ' .. name, false, true)
 end
 
---- 切到下一个状态
-DM.GoNextSate = function()
-    MG.DancingMad.CurrentState = MG.DancingMad.CurrentState + 1
-    local log = DM.NameCN .. '阶段切换：' .. DM.StateNames[MG.DancingMad.CurrentState]
-    MG.Info(log, false, true)
+function DM.GoNextSate()
+    local pull = MG and MG.DancingMad
+    local cur = pull and pull.CurrentState
+    local name = DM.StateNames[cur] and DM.StateNames[cur + 1]
+    if name then DM.ChangeState(name) end
 end
 
---- 是否在状态中
----@param stateName string
-DM.InState = function(stateName)
-    local state = DM.State[stateName]
-    if state == nil then
-        MG.Debug('[错误]判断当前状态失败：' .. stateName .. '不存在')
-        return false
-    end
-    if MG.DancingMad.CurrentState == state then
-        return true
-    end
-    return false
+function DM.InState(name)
+    local state, cur = compareState(name)
+    return state ~= nil and state == cur
 end
 
---- 当前阶段是否已经在某个阶段之后
-DM.OverState = function(stateName, include)
-    local state = DM.State[stateName]
-    if state == nil then
-        -- 输出错误日志
-        MG.Debug('[错误]状态不存在：' .. stateName)
-    end
-    if include then
-        return MG.DancingMad.CurrentState >= state
-    else
-        return MG.DancingMad.CurrentState > state
-    end
+function DM.OverState(name, include)
+    local state, cur = compareState(name)
+    return state ~= nil and finite(cur) and (cur > state or include == true and cur == state)
 end
 
---- 是否在状态前
----@param stateName string
----@param include boolean 是否包含
-DM.BeLowState = function(stateName, include)
-    local state = DM.State[stateName]
-    if state == nil then
-        -- 输出错误日志
-        MG.Debug('[错误]状态不存在：' .. stateName)
-    end
-    if include then
-        return MG.DancingMad.CurrentState <= state
-    else
-        return MG.DancingMad.CurrentState < state
+function DM.BeLowState(name, include)
+    local state, cur = compareState(name)
+    return state ~= nil and finite(cur) and (cur < state or include == true and cur == state)
+end
+
+local effectIds = { 47764, 47768, 47771, 47774, 47775, 47776, 47777 }
+
+local function namedUpvalue(fn, name)
+    if type(fn) ~= 'function' or not debug or not debug.getupvalue then return end
+    local index = 1
+    while true do
+        local key, value = debug.getupvalue(fn, index)
+        if key == nil then return end
+        if key == name then return value end
+        index = index + 1
     end
 end
 
---- 计算劈啪啪暴雷类型
----@param thundersAoe GroundAOE
----@return ThunderType
-DM.CalcThunderType = function(thundersAoe)
-    local h2pi = MG.SetHeading2Pi(thundersAoe.heading)
-    if MG.IsSameDirection(h2pi, math.pi * 7 / 4) then
-        if thundersAoe.x > 100 and thundersAoe.x < 107 then
-            return DM.ThunderType.Right13
-        elseif thundersAoe.x > 107 and thundersAoe.x < 114 then
-            return DM.ThunderType.Right24
-        end
-    elseif MG.IsSameDirection(h2pi, math.pi / 4) then
-        if thundersAoe.x > 93 and thundersAoe.x < 100 then
-            return DM.ThunderType.Left13
-        elseif thundersAoe.x > 86 and thundersAoe.x < 93 then
-            return DM.ThunderType.Left24
-        end
-    end
-end
-
----计算冰AOE类型
----@return IceType
-DM.CalcIceType = function(iceAoe)
-    local h2pi = MG.SetHeading2Pi(iceAoe.heading)
-    if MG.IsSameDirection(h2pi, math.pi / 4)
-            or MG.IsSameDirection(h2pi, math.pi * 5 / 4) then
-        return DM.IceType.danger24
-    elseif MG.IsSameDirection(h2pi, math.pi * 3 / 4)
-            or MG.IsSameDirection(h2pi, math.pi * 7 / 4) then
-        return DM.IceType.danger13
-    end
-end
-
----计算安全点
----@param thunderType 雷类型
----@param iceType 冰类型
-DM.CalcMixPoint = function(thunder, ice)
-    local near, far, center, same
-    if thunder == DM.ThunderType.Left13 and ice == DM.IceType.danger13 then
-        -- Left13 + danger13
-        near = { x = 104, y = 0, z = 101.6568 }
-        far = { x = 98.3432, y = 0, z = 96 }
-        center = { x = 101, y = 0, z = 100.4 }
-        same = true
-    elseif thunder == DM.ThunderType.Left13 and ice == DM.IceType.danger24 then
-        -- Left13 + danger24
-        near = { x = 104, y = 0, z = 96 }
-        far = { x = 90, y = 0, z = 110 }
-        center = { x = 101, y = 0, z = 99 }
-        same = false
-    elseif thunder == DM.ThunderType.Left24 and ice == DM.IceType.danger13 then
-        -- Left24 + danger13
-        near = { x = 101.6568, y = 0, z = 104 }
-        far = { x = 96, y = 0, z = 98.3432 }
-        center = { x = 101, y = 0, z = 100.4 }
-        same = true
-    elseif thunder == DM.ThunderType.Left24 and ice == DM.IceType.danger24 then
-        -- Left24 + danger24
-        near = { x = 96, y = 0, z = 104 }
-        far = { x = 110, y = 0, z = 90 }
-        center = { x = 99, y = 0, z = 101 }
-        same = false
-    elseif thunder == DM.ThunderType.Right13 and ice == DM.IceType.danger13 then
-        -- Right13 + danger13
-        near = { x = 96, y = 0, z = 96 }
-        far = { x = 110, y = 0, z = 110 }
-        center = { x = 99, y = 0, z = 99 }
-        same = false
-    elseif thunder == DM.ThunderType.Right13 and ice == DM.IceType.danger24 then
-        -- Right13 + danger24
-        near = { x = 96, y = 0, z = 101.6568 }
-        far = { x = 101.6568, y = 0, z = 96 }
-        center = { x = 99, y = 0, z = 100.4 }
-        same = true
-    elseif thunder == DM.ThunderType.Right24 and ice == DM.IceType.danger13 then
-        -- Right24 + danger13
-        near = { x = 104, y = 0, z = 104 }
-        far = { x = 90, y = 0, z = 90 }
-        center = { x = 101, y = 0, z = 101 }
-        same = false
-    elseif thunder == DM.ThunderType.Right24 and ice == DM.IceType.danger24 then
-        -- Right24 + danger24
-        near = { x = 98.3432, y = 0, z = 104 }
-        far = { x = 104, y = 0, z = 98.3432 }
-        center = { x = 99.6, y = 0, z = 101 }
-        same = true
-    end
-    return near, far, center, same
-end
-
--- 公共画图aoeId
-DM.commonDrawIds = { 47774, 47775, 47777, 47768 }
-
--- 公共指路排除的阶段
-DM.notGuideState = { 'P1BuffTurn1', 'P4WaterFire2Put' }
-
----@param aoeInfo DirectionalAOE
-DM.commonStartDraw = function(aoeInfo)
-    if MG == nil or MG.DancingMad == nil or MG.DancingMad.Casting == nil then
-        return
-    end
-    if table.contains(DM.commonDrawIds, (aoeInfo.aoeID)) then
-        MG.DancingMad.Casting[aoeInfo.entityID] = aoeInfo
-    end
-end
-
-DM.commonStartGuide = function(aoeInfo)
-    if MG == nil or MG.DancingMad == nil then
-        return
-    end
-    if table.contains(DM.commonDrawIds, (aoeInfo.aoeID)) and
-            (MG.DancingMad.IceThunderTimer == 0 or TimeSince(MG.DancingMad.IceThunderTimer) < 1000)
-    then
-        MG.Debug('缓存冰雷AOE')
-        MG.DancingMad.CastingCache[aoeInfo.entityID] = aoeInfo
-        -- 1秒内的冰雷，抓取他们的类型
-        if MG.DancingMad.IceThunderTimer == 0 then
-            MG.DancingMad.IceThunderTimer = Now()
-        end
-        if aoeInfo.aoeID == 47774 or aoeInfo.aoeID == 47768 then
-            -- 冰
-            if MG.DancingMad.IceType == nil then
-                MG.DancingMad.IceType = DM.CalcIceType(aoeInfo)
-            end
-        elseif aoeInfo.aoeID == 47775 or aoeInfo.aoeID == 47777 then
-            -- 雷
-            if MG.DancingMad.ThunderType == nil then
-                MG.DancingMad.ThunderType = DM.CalcThunderType(aoeInfo)
+local function adoptLegacyEffects()
+    local get, set = Argus and Argus.getActionAOEType, Argus and Argus.setActionAOEType
+    if not legacyEffects or type(get) ~= 'function' or type(set) ~= 'function' then return end
+    if not MG.DancingMadEffects then
+        local binding = { set = set, originals = {}, count = 0 }
+        for _, id in ipairs(effectIds) do
+            local old = legacyEffects[id]
+            if old then
+                local slots = {}
+                if old.old0 ~= nil and get(id, 0) == 0 then slots[0] = old.old0; binding.count = binding.count + 1 end
+                if old.old1 ~= nil and get(id, 1) == 0 then slots[1] = old.old1; binding.count = binding.count + 1 end
+                if next(slots) then binding.originals[id] = slots end
             end
         end
+        if binding.count > 0 then MG.DancingMadEffects = binding end
     end
+    legacyEffects = nil
 end
 
-DM.CommonDraw = function()
-    if MG == nil or MG.DancingMad == nil or MG.DancingMad.Casting == nil or table.size(MG.DancingMad.Casting) == 0 then
-        return
-    end
-    if (DM.OverState('P1Start', true) and DM.BeLowState('P1End') and MG.Config.DmuCfg.P1.draw)
-            or (DM.OverState('P4Start', true) and DM.BeLowState('P4End') and MG.Config.DmuCfg.P4.draw) then
-        for id, aoeInfo in pairs(MG.DancingMad.Casting) do
-            if aoeInfo.aoeCastType == 13 then
-                if MG.Config.DmuCfg.BindEffect then
-                    DM.purpleDrawer:addCone(aoeInfo.x, MG.drawerY, aoeInfo.z, 30, math.pi / 2, aoeInfo.heading)
-                else
-                    DM.yellowDrawer:addCone(aoeInfo.x, 0, aoeInfo.z, 30, math.pi / 2, aoeInfo.heading, true)
+local function restoreEffects()
+    adoptLegacyEffects()
+    local binding = MG.DancingMadEffects
+    if not binding then return end
+    for id, old in pairs(binding.originals) do
+        for slot = 0, 1 do
+            if old[slot] ~= nil then
+                local ok, result = pcall(binding.set, id, slot, old[slot])
+                if ok and result ~= false then
+                    old[slot], binding.count = nil, binding.count - 1
+                elseif MG.LogOnce then
+                    MG.LogOnce('DmuEffect', id .. ':' .. slot, '还原副本特效失败', { skill = id, slot = slot })
                 end
-            elseif aoeInfo.aoeCastType == 12 then
-                if MG.Config.DmuCfg.BindEffect then
-                    DM.purpleDrawer:addRect(aoeInfo.x, MG.drawerY, aoeInfo.z, 40, 10, aoeInfo.heading)
-                else
-                    DM.yellowDrawer:addRect(aoeInfo.x, 0, aoeInfo.z, 40, 10, aoeInfo.heading, true)
+            end
+        end
+        if not next(old) then binding.originals[id] = nil end
+    end
+    if binding.count == 0 then MG.DancingMadEffects = nil end
+end
+
+local function applyEffectBinder(enabled)
+    if not enabled then restoreEffects(); return end
+    adoptLegacyEffects()
+    -- 同图热换会保留 MG，特效原值随它一起保留。
+    local binding = MG.DancingMadEffects
+    if binding and binding.count == #effectIds * 2 then return end
+    local get, set = Argus and Argus.getActionAOEType, Argus and Argus.setActionAOEType
+    if type(get) ~= 'function' or type(set) ~= 'function' then return end
+    if not binding then
+        binding = { set = set, originals = {}, count = 0 }
+        MG.DancingMadEffects = binding
+    end
+    for _, id in ipairs(effectIds) do
+        local old = binding.originals[id] or {}
+        binding.originals[id] = old
+        for slot = 0, 1 do
+            if old[slot] == nil then
+                local original = get(id, slot)
+                if original ~= nil then
+                    old[slot], binding.count = original, binding.count + 1
+                    if set(id, slot, 0) == false then old[slot], binding.count = nil, binding.count - 1 end
                 end
             end
         end
     end
 end
 
-DM.CommonGuide = function()
-    if MG == nil or MG.DancingMad == nil
-            or MG.DancingMad.CastingCache == nil or table.size(MG.DancingMad.CastingCache) == 0
-            or table.contains(DM.notGuideState, DM.StateNames[MG.DancingMad.CurrentState])
-    then
+local colors = {
+    redDrawer = { 1, 0, 0 }, orangeDrawer = { 1, 0.5, 0 }, yellowDrawer = { 1, 1, 0 },
+    blueDrawer = { 0, 0, 1 }, greenDrawer = { 0, 1, 0 }, purpleDrawer = { 1, 0, 1 },
+    cyanDrawer = { 0, 1, 1 }, litBlue = { 0, 0.5, 1 },
+    commonPurple = { 1, 0, 1 }, commonYellow = { 1, 1, 0 },
+}
+local drawerFlags, drawerFactory, drawerCreate, drawerGetter
+
+local function defineColors()
+    local shape = Argus2 and Argus2.ShapeDrawer
+    local factory = shape and shape.new
+    local hasHost = type(factory) == 'function' and GUI and type(GUI.ColorConvertFloat4ToU32) == 'function'
+    local getter, create = MG.GetFrameDrawer, MG.CreateDrawer
+    if not hasHost and (getter or not create) then DM.drawersReady = false; return false end
+    local main = MG.Config and MG.Config.Main
+    local flags = main and main.DrawerType
+    if not DM.drawersReady or flags ~= drawerFlags or factory ~= drawerFactory
+            or create ~= drawerCreate or getter ~= drawerGetter then
+        drawerFlags, drawerFactory, drawerCreate, drawerGetter = flags, factory, create, getter
+        local ready = true
+        for key, color in pairs(colors) do
+            local drawer = common.getFrameDrawer(drawerCache, key, color[1], color[2], color[3], 0.3, 2)
+            DM[key], ready = drawer, ready and drawer ~= nil
+        end
+        DM.drawersReady = ready
+    end
+    return DM.drawersReady
+end
+
+local commonIds = { [47774] = 'IceType', [47768] = 'IceType', [47775] = 'ThunderType', [47777] = 'ThunderType' }
+
+function DM.CalcThunderType(aoe)
+    if not object(aoe) or not finite(aoe.heading) or not finite(aoe.x) then return end
+    local h = MG.SetHeading2Pi(aoe.heading)
+    local x = aoe.x
+    if MG.IsSameDirection(h, math.pi * 7 / 4) then
+        if x > 100 and x < 107 then return DM.ThunderType.Right13 end
+        if x > 107 and x < 114 then return DM.ThunderType.Right24 end
+    elseif MG.IsSameDirection(h, math.pi / 4) then
+        if x > 93 and x < 100 then return DM.ThunderType.Left13 end
+        if x > 86 and x < 93 then return DM.ThunderType.Left24 end
+    end
+end
+
+function DM.CalcIceType(aoe)
+    if not object(aoe) or not finite(aoe.heading) then return end
+    local h, diag = MG.SetHeading2Pi(aoe.heading), math.pi / 4
+    if MG.IsSameDirection(h, diag) or MG.IsSameDirection(h, 5 * diag) then return DM.IceType.danger24 end
+    if MG.IsSameDirection(h, 3 * diag) or MG.IsSameDirection(h, 7 * diag) then return DM.IceType.danger13 end
+end
+
+-- 每项依次为近点、远点、中点的 x/z，最后一项表示同向。
+local mix = {
+    { { 104,101.6568, 98.3432,96, 101,100.4,true }, { 104,96, 90,110, 101,99,false } },
+    { { 101.6568,104, 96,98.3432, 101,100.4,true }, { 96,104, 110,90, 99,101,false } },
+    { { 96,96, 110,110, 99,99,false }, { 96,101.6568, 101.6568,96, 99,100.4,true } },
+    { { 104,104, 90,90, 101,101,false }, { 98.3432,104, 104,98.3432, 99.6,101,true } },
+}
+local function point(x, z)
+    return { x = x, y = 0, z = z }
+end
+
+function DM.CalcMixPoint(thunder, ice)
+    local row = mix[thunder] and mix[thunder][ice]
+    if row then return point(row[1], row[2]), point(row[3], row[4]), point(row[5], row[6]), row[7] end
+end
+
+local function arrived(pull, aoe)
+    if finite(aoe.startTime) then return aoe.startTime end
+    local times = pull.CastingArrival
+    if not times then
+        times = setmetatable({}, { __mode = 'k' })
+        pull.CastingArrival = times
+    end
+    if times[aoe] == nil then times[aoe] = Now() end
+    return times[aoe]
+end
+
+local function resetIceThunder(pull)
+    local cache = pull.CastingCache
+    if cache and not next(cache) and (pull.IceType or pull.ThunderType or pull.IceThunderTimer ~= 0) then
+        pull.IceType, pull.ThunderType, pull.IceThunderTimer = nil, nil, 0
+    end
+end
+
+local function cleanCasts(pull, entries, entityID)
+    if not entries or not next(entries) then return end
+    if entityID then
+        local aoe = entries[entityID]
+        if object(aoe) and finite(aoe.duration) and aoe.duration >= 0
+                and TimeSince(arrived(pull, aoe)) > aoe.duration * 1000 - 200 then entries[entityID] = nil end
         return
     end
-
-    if ((DM.OverState('P1Start', true) and DM.BeLowState('P1End') and MG.Config.DmuCfg.P1.guide)
-            or (DM.OverState('P4Start', true) and DM.BeLowState('P4End') and MG.Config.DmuCfg.P4.guide))
-            and MG.DancingMad.IceType ~= nil and MG.DancingMad.ThunderType ~= nil then
-        local thunder, ice = MG.DancingMad.ThunderType, MG.DancingMad.IceType
-        local points = commonGuidePoints[thunder]
-        if points == nil then points = {}; commonGuidePoints[thunder] = points end
-        local pair = points[ice]
-        if pair == nil then
-            local near, far, _, same = DM.CalcMixPoint(thunder, ice)
-            pair = { near = near, far = far, same = same }
-            points[ice] = pair
-        end
-        -- 固定落点仅供本函数读取；玩家距离仍在每帧重新判断。
-        local near, far, same = pair.near, pair.far, pair.same
-        local player = MG.GetPlayer()
-        local guidePos
-        --近战且2个坐标不等
-        if (MG.IsTank(player.job) or MG.IsMelee(player.job)) and (not same) then
-            guidePos = near
+    for id, aoe in pairs(entries) do
+        if not object(aoe) then
+            entries[id] = nil
         else
-            local disF = TensorCore.getDistance2d(far, player.pos)
-            local disN = TensorCore.getDistance2d(near, player.pos)
-            if disN < disF then
-                guidePos = near
-            else
-                guidePos = far
+            local limit = finite(aoe.duration) and aoe.duration >= 0 and aoe.duration * 1000 + 1500 or 12000
+            if TimeSince(arrived(pull, aoe)) >= limit then entries[id] = nil end
+        end
+    end
+end
+
+local function recordCast(pull, aoe)
+    if not object(aoe) or not finite(aoe.entityID) or aoe.entityID <= 0 then return end
+    local field = commonIds[aoe.aoeID]
+    if not field or not pull.Casting or not pull.CastingCache then return end
+    arrived(pull, aoe)
+    local id, cache = aoe.entityID, pull.CastingCache
+    pull.Casting[id] = aoe
+    if not next(cache) or not finite(pull.IceThunderTimer) then pull.IceThunderTimer = Now()
+    elseif TimeSince(pull.IceThunderTimer) >= 1000 then return end
+    cache[id] = aoe
+    if not pull[field] then
+        local calc = field == 'IceType' and DM.CalcIceType or DM.CalcThunderType
+        pull[field] = calc(aoe)
+    end
+end
+
+local function commonPhase(pull, cfg)
+    local state = pull.CurrentState
+    if state == nil then return end
+    if phases[state] == 'P1' and state < DM.State.P1End then return cfg.P1 end
+    if phases[state] == 'P4' and state < DM.State.P4End then return cfg.P4 end
+end
+
+function DM.CommonDraw()
+    local pull, cfg = active()
+    local phase = pull and commonPhase(pull, cfg)
+    if not phase or not phase.draw or not pull.Casting or not next(pull.Casting) or not defineColors() then return end
+    local bind = cfg.BindEffect
+    local drawer, y = bind and DM.commonPurple or DM.commonYellow, bind and MG.drawerY or 0
+    if not finite(y) then return end
+    for _, aoe in pairs(pull.Casting) do
+        if position(aoe) and finite(aoe.heading) then
+            local x, z, h = aoe.x, aoe.z, aoe.heading
+            if aoe.aoeCastType == 13 then
+                if bind then drawer:addCone(x, y, z, 30, math.pi / 2, h)
+                else drawer:addCone(x, y, z, 30, math.pi / 2, h, true) end
+            elseif aoe.aoeCastType == 12 then
+                if bind then drawer:addRect(x, y, z, 40, 10, h)
+                else drawer:addRect(x, y, z, 40, 10, h, true) end
             end
         end
-        MG.FrameDirect(guidePos.x, guidePos.z)
     end
 end
 
-DM.CommonEndDraw = function(entityID)
-    if MG == nil or MG.DancingMad == nil
-            or MG.DancingMad.Casting == nil or table.size(MG.DancingMad.Casting) == 0 then
-        return
+function DM.CommonGuide()
+    local pull, cfg = active()
+    local phase = pull and commonPhase(pull, cfg)
+    if not phase or not phase.guide or DM.notGuideState[DM.StateNames[pull.CurrentState]]
+            or not pull.CastingCache or not next(pull.CastingCache) then return end
+    local player = MG.GetPlayer and MG.GetPlayer()
+    if not object(player) or not position(player.pos) then return end
+    local thunder, ice = pull.ThunderType, pull.IceType
+    if not thunder or not ice then return end
+    local points = guidePoints[thunder]
+    if not points then points = {}; guidePoints[thunder] = points end
+    local pair = points[ice]
+    if not pair then
+        local near, far, _, same = DM.CalcMixPoint(thunder, ice)
+        if not near or not far then return end
+        pair = { near = near, far = far, same = same }
+        points[ice] = pair
     end
-    ---@type DirectionalAOE
-    local aoe = MG.DancingMad.Casting[entityID]
-    if aoe ~= nil and TimeSince(aoe.startTime) > aoe.duration * 1000 - 200 then
-        MG.DancingMad.Casting[entityID] = nil
+    local guide = pair.far
+    if not pair.same and (MG.IsTank(player.job) or MG.IsMelee(player.job))
+            or TensorCore.getDistance2d(pair.near, player.pos) < TensorCore.getDistance2d(pair.far, player.pos) then
+        guide = pair.near
     end
+    if position(guide) then MG.FrameDirect(guide.x, guide.z) end
 end
 
-DM.CommonEndGuide = function(entityID)
-    if MG == nil or MG.DancingMad == nil
-            or MG.DancingMad.CastingCache == nil or table.size(MG.DancingMad.CastingCache) == 0 then
-        return
-    end
-    local aoe = MG.DancingMad.CastingCache[entityID]
-    if aoe ~= nil and TimeSince(aoe.startTime) > aoe.duration * 1000 - 200 then
-        MG.DancingMad.CastingCache[entityID] = nil
-    end
-    if table.size(MG.DancingMad.CastingCache) == 0 then
-        MG.DancingMad.IceType = nil
-        MG.DancingMad.ThunderType = nil
-        MG.DancingMad.IceThunderTimer = 0
-        MG.Debug('清空冰雷AOE缓存')
-    end
-end
-
-DM.ClearMarks = function()
-    for i = 1, 8 do
-        SendTextCommand("/mk clear <" .. i .. ">")
-    end
+function DM.ClearMarks()
+    for i = 1, 8 do SendTextCommand('/mk clear <' .. i .. '>') end
     MG.Debug('执行清除标记。')
 end
 
--------------------------- Argus Events --------------------------
-DM.OnEntityChannel = function(entityID, spellID, targetID, channelTimeMax)
-    if not MG.Config.DmuCfg.Enable or MG.DancingMad == nil then
-        return
+local function logEventError(phase, event, key, err)
+    local message = tostring(err)
+    local saved = eventErrors[key]
+    if not saved or saved.message ~= message then saved = { message = message, suppressed = 0 }; eventErrors[key] = saved end
+    if not saved.logged or TimeSince(saved.logged) >= 10000 then
+        MG.LogError('Error', phase .. '执行' .. event .. '失败', { err = message, suppressed = saved.suppressed }, true)
+        saved.logged, saved.suppressed = Now(), 0
+    else
+        saved.suppressed = saved.suppressed + 1
     end
-    if spellID == 50179 and TensorReactions_CurrentCombatTimer < 30 then
-        -- 恶狠狠毁荡
+end
+
+local function forward(event, pull, cfg, ...)
+    if pull.Init and pull.IsRealBuff ~= realBuff then pull.IsRealBuff = realBuff end
+    local phase = phases[pull.CurrentState]
+    local script, options = scriptsByPhase[phase], cfg[phase]
+    local handler = script and script[event]
+    if not options or not options.enable or not handler then return end
+    DM.drawersReady = options.draw and defineColors() or false
+    local key = phase .. ':' .. event
+    local ok, err = pcall(handler, ...)
+    if ok then eventErrors[key] = nil else logEventError(phase, event, key, err) end
+end
+
+for _, event in ipairs({
+    'OnMarkerAdd', 'OnAuraChange', 'OnEventObjectScriptFunc', 'OnMapEffect', 'OnAddEntityVFX',
+    'OnAddGroundEffect', 'OnTetherChange', 'OnEntityAdd', 'OnVisibilityChange', 'OnAnimationChange',
+}) do
+    DM[event] = function(...)
+        local pull, cfg = active()
+        if pull then forward(event, pull, cfg, ...) end
+    end
+end
+
+local nextPhase = { [49740] = 'P2Start', [49890] = 'P3Start', [49891] = 'P3Start', [49884] = 'P4Start', [47936] = 'P5Start' }
+local markTips = { '关闭，需要有人开狗！', '随机标记自己！', '标记全队！', '优先级标记自身！' }
+
+function DM.OnEntityChannel(entityID, spellID, ...)
+    local pull, cfg = active()
+    if not pull then return end
+    local state = nextPhase[spellID]
+    if spellID == 50179 and finite(TensorReactions_CurrentCombatTimer) and TensorReactions_CurrentCombatTimer < 30 then
         dataInit()
         DM.ChangeState('P1Start')
-    elseif spellID == 49740 then
-        -- 终末双腕
-        if DM.BeLowState('P2Start') then
-            DM.ChangeState('P2Start')
-        end
-    elseif spellID == 49890 or spellID == 49891 then
-        --决战
-        if DM.BeLowState('P3Start') then
-            DM.ChangeState('P3Start')
-            if MG.Config.DmuCfg.P3.markHit then
-                local msg
-                if MG.Config.DmuCfg.P3.markType == 1 then
-                    msg = "P3二运标记类型为：关闭，需要有人开狗！"
-                elseif MG.Config.DmuCfg.P3.markType == 2 then
-                    msg = "P3二运标记类型为：随机标记自己！"
-                elseif MG.Config.DmuCfg.P3.markType == 3 then
-                    msg = "P3二运标记类型为：标记全队！"
-                elseif MG.Config.DmuCfg.P3.markType == 4 then
-                    msg = "P3二运标记类型为：优先级标记自身！"
-                end
-                if msg ~= nil then
-                    MG.Info(msg)
-                    TensorCore.addAlertText(0, msg, 1, 2, true)
-                    TensorCore.showRaidWarning(msg, 0, 4)
-                end
-            end
-        end
-    elseif spellID == 49884 then
-        if DM.BeLowState('P4Start') then
-            DM.ChangeState('P4Start')
-        end
-    elseif spellID == 47936 then
-        if DM.BeLowState('P5Start') then
-            DM.ChangeState('P5Start')
+        pull = MG.DancingMad
+    elseif state and DM.BeLowState(state) then
+        DM.ChangeState(state)
+        local p3 = cfg.P3
+        local tip = state == 'P3Start' and p3 and p3.markHit and markTips[p3.markType]
+        if tip then
+            local msg = 'P3二运标记类型为：' .. tip
+            MG.Info(msg)
+            TensorCore.addAlertText(0, msg, 1, 2, true)
+            TensorCore.showRaidWarning(msg, 0, 4)
         end
     end
-    doSubEvents('OnEntityChannel', entityID, spellID, targetID, channelTimeMax)
+    forward('OnEntityChannel', pull, cfg, entityID, spellID, ...)
 end
 
-DM.OnEntityCast = function(entityID, spellID, castPos)
-    doSubEvents('OnEntityCast', entityID, spellID, castPos)
-    DM.CommonEndDraw(entityID)
-    DM.CommonEndGuide(entityID)
+function DM.OnAOECreate(aoe)
+    local pull, cfg = active()
+    if not pull or not object(aoe) then return end
+    forward('OnAOECreate', pull, cfg, aoe)
+    recordCast(pull, aoe)
 end
 
-DM.OnMarkerAdd = function(entityID, markerID)
-    doSubEvents('OnMarkerAdd', entityID, markerID)
+function DM.OnEntityCast(entityID, ...)
+    local pull, cfg = active()
+    if not pull then return end
+    forward('OnEntityCast', pull, cfg, entityID, ...)
+    if not finite(entityID) then return end
+    cleanCasts(pull, pull.Casting, entityID)
+    cleanCasts(pull, pull.CastingCache, entityID)
+    resetIceThunder(pull)
 end
 
-DM.OnAOECreate = function(aoeInfo)
-    doSubEvents('OnAOECreate', aoeInfo)
-    DM.commonStartDraw(aoeInfo)
-    DM.commonStartGuide(aoeInfo)
+function DM.GetPerformanceStage()
+    local pull = active()
+    local phase = pull and phases[pull.CurrentState]
+    if phase then return phase, DM.StateNames[pull.CurrentState], pull end
 end
 
-DM.OnEventObjectScriptFunc = function(entityID, a1, a2, a3)
-    doSubEvents('OnEventObjectScriptFunc', entityID, a1, a2, a3)
-end
-
-DM.OnAddEntityVFX = function(vfxID, vfxName, primaryEntityID, secondaryEntityID, time, a5, a6)
-    doSubEvents('OnAddEntityVFX', vfxID, vfxName, primaryEntityID, secondaryEntityID, time, a5, a6)
-end
-
-DM.OnMapEffect = function(a1, a2, a3)
-    doSubEvents('OnMapEffect', a1, a2, a3)
-end
-
-DM.OnTetherChange = function(sourceEntityID, oldTetherID, oldTetherFlags, oldTargetID, newTetherID, newTetherFlags, newTargetID)
-    doSubEvents('OnTetherChange', sourceEntityID, oldTetherID, oldTetherFlags, oldTargetID, newTetherID, newTetherFlags, newTargetID)
-end
-
-DM.OnEntityAdd = function(entityID, entityName, contentID)
-    doSubEvents('OnEntityAdd', entityID, entityName, contentID)
-end
-
--------------------------- MuAiGuide Events --------------------------
-DM.GetPerformanceStage = function()
-    local pull = MG.DancingMad
-    local state = pull and DM.StateNames[pull.CurrentState]
-    local phase = state and state:match('^(P[1-5])')
-    if phase then return phase, state, pull end
-end
-
-DM.Update = function(p1Timing)
-    applyEffectBinder()
-    local beforeSub = p1Timing and PerfClock()
-    if p1Timing then
-        doSubEvents('Update', p1Timing)
+function DM.Update(p1Timing)
+    local pull, cfg = active()
+    if not pull then
+        if MG then releaseFace(true); restoreEffects() end
+        releaseOnActivation = nil
+        return
+    end
+    local develop = MG.Develop
+    if develop and develop.DateTable == 'DancingMad' and develop.ForceChange ~= forceChange then
+        develop.LogState, develop.ForceChange = showState, forceChange
+    end
+    applyEffectBinder(cfg.BindEffect)
+    cleanCasts(pull, pull.Casting)
+    cleanCasts(pull, pull.CastingCache)
+    resetIceThunder(pull)
+    local phase = phases[pull.CurrentState]
+    if releaseOnActivation then
+        releaseOnActivation = nil
+        releaseFace(true)
     else
-        doSubEvents('Update')
+        if facePending.common then releaseControllerFace() end
+        for _, name in ipairs(facePhases) do
+            local options = cfg[name]
+            local stopped = name == phase and (not options or not options.enable or pull.CurrentState == DM.State[name .. 'End'])
+            if stopped or facePending[name] then releaseFace(false, name) end
+        end
     end
+    local beforeSub = p1Timing and PerfClock()
+    if p1Timing then forward('Update', pull, cfg, p1Timing) else forward('Update', pull, cfg) end
     local beforeDraw = p1Timing and PerfClock()
     DM.CommonDraw()
     local beforeGuide = p1Timing and PerfClock()
     DM.CommonGuide()
     if p1Timing then
         p1Timing.commonGuideMs = PerfClock() - beforeGuide
-        p1Timing.commonDrawMs = beforeGuide - beforeDraw
-        p1Timing.subMs = beforeDraw - beforeSub
+        p1Timing.commonDrawMs, p1Timing.subMs = beforeGuide - beforeDraw, beforeDraw - beforeSub
     end
 end
 
-DM.OnEnter = function()
-    resetSubEventErrors()
-    MG.DancingMad = { CurrentState = 1 }
+function DM.Init(M)
+    MG, scriptsByPhase, eventErrors, guidePoints, drawerCache = M, {}, {}, {}, {}
+    DM.SubScripts, DM.drawersReady, facePending = {}, nil, {}
+    -- 仅接管旧版仍屏蔽的技能。候选脚本验证期间只读取原快照。
+    local previous = M.CurRaidScript or (MuAiGuide and MuAiGuide ~= M and MuAiGuide.CurRaidScript)
+    releaseOnActivation = previous and previous.MapId == DM.MapId and M.DancingMad ~= nil
+    local binder = previous and previous.MapId == DM.MapId and not previous.OnLeave
+            and namedUpvalue(previous.Update, 'applyEffectBinder')
+    legacyEffects = namedUpvalue(binder, 'effectSwitch') == true and namedUpvalue(binder, 'closeList') or nil
+    common = M.RaidCommon
+    if not common then
+        local path = sourceDir and sourceDir .. '../MuAiGuideSubs/RaidCommon.lua'
+                or MuAiGuideRoot .. 'MuAiGuideSubs\\RaidCommon.lua'
+        common = assert(loadfile(path))().new(M)
+    end
+    DM.RaidCommon = common
+    DM.notGuideState = common.newSet({ 'P1BuffTurn1', 'P4WaterFire2', 'P4WaterFire2Put' })
+    local folder = MuAiGuideRoot .. 'RaidScripts\\Dancing_Mad_Subs'
+    local files = FolderList(folder)
+    if type(files) ~= 'table' then
+        M.LogError('RaidLoader', '读取绝妖星子脚本目录失败', { path = folder })
+        return
+    end
+    for _, name in pairs(files) do
+        if type(name) == 'string' and name:match('^Dmu_P[1-5]%.lua$') then
+            local script = FileLoad(folder .. '\\' .. name)
+            if type(script) == 'table' and type(script.Init) == 'function' then
+                script.Init(DM, M)
+                DM.SubScripts[#DM.SubScripts + 1] = script
+                scriptsByPhase[script.StateName] = script
+            else
+                M.LogError('RaidLoader', '加载绝妖星子脚本失败', { file = name })
+            end
+        end
+    end
+end
+
+local function resetLifecycle()
+    releaseFace()
+    releaseOnActivation = nil
+    eventErrors = {}
+    MG.DancingMad = { CurrentState = DM.State.NotStart }
+end
+
+function DM.OnEnter()
+    resetLifecycle()
     MG.Develop.Reg('DancingMad')
-    MG.Develop.LogState = function()
-        printCurrentState()
-    end
-    MG.Develop.ForceChange = function(stateName)
-        developForceChange(stateName)
-    end
+    MG.Develop.LogState, MG.Develop.ForceChange = showState, forceChange
     MG.Log('State', '副本开始：' .. DM.NameCN)
 end
 
-DM.OnWipe = function()
-    resetSubEventErrors()
-    MG.DancingMad = { CurrentState = 1 }
+function DM.OnWipe()
+    resetLifecycle()
     MG.Log('State', '灭团重置：' .. DM.NameCN)
+end
+
+function DM.OnLeave()
+    releaseFace()
+    releaseOnActivation = nil
+    restoreEffects()
+    MG.DancingMad = nil
+    local develop = MG.Develop
+    if develop and develop.ForceChange == forceChange then develop.LogState, develop.ForceChange = nil, nil end
+    eventErrors, guidePoints, drawerCache = {}, {}, {}
+    for key in pairs(colors) do DM[key] = nil end
+    DM.drawersReady = nil
 end
 
 return DM

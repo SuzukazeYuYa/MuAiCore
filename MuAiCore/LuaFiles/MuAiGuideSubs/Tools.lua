@@ -1,4 +1,5 @@
 local Tools = {}
+local fullTurn = 2 * math.pi
 --[[
 ===========================
     通用工具方法
@@ -7,19 +8,6 @@ local Tools = {}
 ---@param M MuAiGuide
 Tools.init = function(M)
     local defaultClockCenter = { x = 100, z = 100 }
-    --- 输出消息到聊天栏
-    --- @param msg string
-    --M.InfoNoLog = function(msg, ttsOn)
-    --    if not M.Config.Main.LogToEchoMsg then
-    --        return
-    --    end
-    --    local info = "/e  " .. msg
-    --    TensorCore.sendParsedChatMessage("/e {color:0,255,0}{resetcolor}" .. msg)
-    --    --SendTextCommand(info)
-    --    if ttsOn and M.Config.Main.TTS == true then
-    --        TensorCore.addAlertText(0, msg, 1, 2, true)
-    --    end
-    --end
 
     --- 计算索引位置
     --- @param orderTable table 基于哪个优先级序列的表
@@ -57,19 +45,14 @@ Tools.init = function(M)
     --- 列表进行拼接
     --- @param tbl table 表
     --- @param mark string 分隔符
-    --- @return table result 拼合后的字符串
+    --- @return string result 拼合后的字符串
     M.StringJoin = function(tbl, mark)
-        local result = ""
-        if tbl == nil or table.size(tbl) == 0 then
-            return result
-        end
+        if tbl == nil then return "" end
+        local parts = {}
         for i, v in ipairs(tbl) do
-            if i > 1 then
-                result = result .. mark
-            end
-            result = result .. tostring(v)
+            parts[i] = tostring(v)
         end
-        return result
+        return table.concat(parts, mark)
     end
 
     --- 将表B合并到表A中
@@ -86,11 +69,8 @@ Tools.init = function(M)
 
     --- 计算2个弧度之间的夹角（0~π）
     M.GetAngleRadian = function(r1, r2)
-        local diff = math.abs(r2 - r1)
-        if diff > math.pi then
-            diff = 2 * math.pi - diff
-        end
-        return diff
+        local diff = math.abs(r2 % fullTurn - r1 % fullTurn)
+        return math.min(diff, fullTurn - diff)
     end
 
     --- 判断2个数是否相等
@@ -115,32 +95,16 @@ Tools.init = function(M)
         if M.IsSame(heading, 0) then
             return 0
         end
-        local result = heading % (2 * math.pi)
-        if M.IsSame(result, 0) or M.IsSame(result, 2 * math.pi) then
+        local result = heading % fullTurn
+        if M.IsSame(result, 0) or M.IsSame(result, fullTurn) then
             return 0
-        end
-        if result < 0 then
-            result = result + 2 * math.pi
         end
         return result
     end
 
     --- 判断2个弧度是否在同一方位
     M.IsSameDirection = function(angle1, angle2, tolerance)
-        tolerance = tolerance or 0.05
-        angle1 = angle1 % (2 * math.pi)
-        if angle1 < 0 then
-            angle1 = angle1 + 2 * math.pi
-        end
-        angle2 = angle2 % (2 * math.pi)
-        if angle2 < 0 then
-            angle2 = angle2 + 2 * math.pi
-        end
-        local diff = math.abs(angle1 - angle2)
-        if diff > math.pi then
-            diff = 2 * math.pi - diff
-        end
-        return diff <= tolerance
+        return M.GetAngleRadian(angle1, angle2) <= (tolerance or 0.05)
     end
 
     --- 判断点A到B的顺逆

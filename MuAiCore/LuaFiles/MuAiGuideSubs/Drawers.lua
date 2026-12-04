@@ -4,33 +4,37 @@ local Drawers = {}
     绘图工具数据模块
 ===========================
 ]]
--- 画图基础颜色定义
-local r_03 = GUI:ColorConvertFloat4ToU32(1, 0, 0, 0.3)
-local g_03 = GUI:ColorConvertFloat4ToU32(0, 1, 0, 0.3)
-local b_03 = GUI:ColorConvertFloat4ToU32(0, 0, 1, 0.3)
-local yl_03 = GUI:ColorConvertFloat4ToU32(1, 1, 0, 0.3)
-local cy_03 = GUI:ColorConvertFloat4ToU32(0, 1, 1, 0.3)
-local pp_03 = GUI:ColorConvertFloat4ToU32(1, 0, 1, 0.3)
 local pp_1 = GUI:ColorConvertFloat4ToU32(1, 0, 1, 1)
 local w_1 = GUI:ColorConvertFloat4ToU32(1, 1, 1, 1)
+local ZeroYMap = { [1238] = true, [1122] = true, [1325] = true, [1327] = true, [1363] = true }
+local tetherColors = {
+    { r = 1, g = 0, b = 0 },
+    { r = 0, g = 1, b = 0 },
+    { r = 0, g = 0, b = 1 },
+    { r = 0, g = 1, b = 1 },
+    { r = 1, g = 0, b = 1 },
+    { r = 1, g = 1, b = 0 },
+}
 
 ---@param M MuAiGuide
 Drawers.init = function(M)
-    local ZeroYMap = { 1238, 1122, 1325, 1327, 1363 }
     M.NotDelayGuides = {}
     M.NotDelayGuidesMulti = {}
-    local frameDirectCenterDrawer = TensorCore.getCachedDrawer(pp_1, pp_1, pp_1, nil, 1)
+    local centerFactory = TensorCore.getCachedDrawer
+    local frameDirectCenterDrawer = centerFactory(pp_1, pp_1, pp_1, nil, 1)
     local frameDirectStyles = setmetatable({}, { __mode = 'k' })
     -- 连续拉线只复用样式，位置仍在每次调用中重新提交。
-    local singleTakeLineDrawer
+    local singleTakeLineDrawer, singleTakeLineFactory
     local multiTakeLineDrawers = {}
     local defaultTakeLineColor = { r = 1, g = 0, b = 0 }
-    local targetPosDrawer, targetPosR, targetPosG, targetPosB, targetPosA
+    local targetPosDrawer, targetPosR, targetPosG, targetPosB, targetPosA, targetPosFactory
     -- 圆点只需要可攻击标志和位置，可直接按当前目标 ID 读取。旧宿主沿用 TensorCore。
     local directTarget
     if EntityList and type(EntityList.Get) == 'function' then
         directTarget = function(id, snapshot)
-            local pos = snapshot and snapshot.attackable and snapshot.pos
+            local attackable = snapshot and snapshot.attackable
+            if attackable == false then return snapshot end
+            local pos = attackable and snapshot.pos
             if pos and pos.x and pos.y and pos.z then return snapshot end
             return EntityList:Get(id)
         end
@@ -40,24 +44,37 @@ Drawers.init = function(M)
         return (directTarget or TensorCore.mGetEntity)(id)
     end
 
+    local function finiteNumber(value)
+        return type(value) == 'number' and value > -math.huge and value < math.huge
+    end
+
+    local function resolveGuideY(playerPos, mapId)
+        if mapId == nil and Player then mapId = Player.localmapid end
+        if ZeroYMap[mapId] then return 0 end
+        return M.GlobalGuideY or playerPos.y
+    end
+
+    local function diagnosticCaller(caller, job)
+        return job ~= nil and caller .. '_' .. tostring(job) or caller
+    end
+
     local optionalNumber = function(value, defaultValue, caller, name)
         if value == nil then
             return defaultValue
         end
-        if type(value) ~= "number" then
+        if not finiteNumber(value) then
             M.LogOnce('Drawers', caller .. '_invalid_' .. name,
-                    '绘图参数类型错误，已使用默认值', { caller = caller, parameter = name, valueType = type(value) })
+                    '绘图参数无效，已使用默认值', { caller = caller, parameter = name, valueType = type(value) })
             return defaultValue
         end
         return value
     end
 
-    local validDirectTarget = function(x, z, time, caller)
-        if type(x) == "number" and type(z) == "number" and type(time) == "number" then
-            return true
-        end
+    local validDirectTarget = function(x, z, time, caller, job)
+        if finiteNumber(x) and finiteNumber(z) and finiteNumber(time) then return true end
+        caller = diagnosticCaller(caller, job)
         M.LogOnce('Drawers', caller .. '_invalid_target',
-                '指路跳过：坐标或持续时间不是数字',
+                '指路跳过：坐标或持续时间无效',
                 { caller = caller, xType = type(x), zType = type(z), timeType = type(time) })
         return false
     end
@@ -68,12 +85,6 @@ Drawers.init = function(M)
                 and entity.id ~= nil
                 and entity.pos ~= nil
     end
-    -- 画图工具定义
-    --M.RedDrawer = Argus2.ShapeDrawer:new(r_03, r_03, r_03, w_1, 1)
-    --M.GreenDrawer = Argus2.ShapeDrawer:new(g_03, g_03, g_03, w_1, 1)
-    --M.BlueDrawer = Argus2.ShapeDrawer:new(b_03, b_03, b_03, w_1, 1)
-    --M.YellowDrawer = Argus2.ShapeDrawer:new(yl_03, yl_03, yl_03, w_1, 1)
-    --M.CyanDrawer = Argus2.ShapeDrawer:new(cy_03, cy_03, cy_03, w_1, 1)
     --- 取消已注册的所有指路
     M.CancelDir = function()
         if table.size(M.NotDelayGuides) > 0 then
@@ -85,24 +96,16 @@ Drawers.init = function(M)
     end
 
     local commonDirect = function(x, z, player, color, time, size, cacheTable, delay)
-        local y
-        if table.contains(ZeroYMap, Player.localmapid) then
-            y = 0
-        else
-            if M.GlobalGuideY ~= nil then
-                y = M.GlobalGuideY
-            else
-                y = player.pos.y
-            end
-        end
-        local curU32Color = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)
-        local newDraw = Argus2.ShapeDrawer:new(curU32Color, curU32Color, curU32Color, w_1, 2)
+        local y = resolveGuideY(player.pos, player.localmapid)
+        local fill = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)
+        local line = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)
+        local newDraw = Argus2.ShapeDrawer:new(fill, fill, fill, w_1, 2)
         local guide1 = newDraw:addTimedCircle(time, x, y, z, size, delay, true, true)
         local guide2 = Argus2.addTimedRectFilled(
                 time, x, y, z, 0.3, 0.05,
                 math.pi,
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)),
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)),
+                line,
+                line,
                 nil,
                 delay,
                 nil,
@@ -119,8 +122,7 @@ Drawers.init = function(M)
                 false
         )
 
-        local colorU32PP = GUI:ColorConvertFloat4ToU32(1, 0, 1, 1)
-        local newDraw2 = Argus2.ShapeDrawer:new(colorU32PP, colorU32PP, colorU32PP, nil, 1)
+        local newDraw2 = Argus2.ShapeDrawer:new(pp_1, pp_1, pp_1, nil, 1)
         local guide3 = newDraw2:addTimedCircle(time, x, y, z, 0.03, delay, true, true)
         if delay < 1 then
             table.insert(cacheTable, guide1)
@@ -161,7 +163,7 @@ Drawers.init = function(M)
     --- @param size? number 圈大小（默认0.5）
     --- @param delay? number 延迟执行（毫秒）
     M.MultiDirectTo = function(data, time, size, delay)
-        if type(data) ~= "table" or type(time) ~= "number" then
+        if type(data) ~= "table" or not finiteNumber(time) then
             M.LogOnce('Drawers', 'multi_direct_invalid_input',
                     '多人指路跳过：目标数据或持续时间无效',
                     { dataType = type(data), timeType = type(time) })
@@ -169,23 +171,26 @@ Drawers.init = function(M)
         end
         size = optionalNumber(size, 0.5, 'multi_direct', 'size')
         delay = optionalNumber(delay, 0, 'multi_direct', 'delay')
-        if M.MultiGuide.players == nil or table.size(M.MultiGuide.players) == 0 then
+        local players = M.MultiGuide.players
+        if players == nil or next(players) == nil then
+            local selfPos = M.SelfPos
+            if selfPos == nil then return false end
             local player = M.GetPlayer() or Player
             if not validEntity(player) then
                 M.LogOnce('Drawers', 'multi_direct_missing_player', '多人指路跳过：未找到当前玩家实体')
                 return false
             end
-            M.MultiGuide.players = {
-                [M.SelfPos] = {
+            players = {
+                [selfPos] = {
                     obj = player,
                     color = M.Config.Main.GuideColor
                 }
             }
         end
         local hasDrawn = false
-        for job, multiData in pairs(M.MultiGuide.players) do
+        for job, multiData in pairs(players) do
             local pos = data[job]
-            if type(pos) == "table" and validDirectTarget(pos.x, pos.z, time, 'multi_direct_' .. tostring(job)) then
+            if type(pos) == "table" and validDirectTarget(pos.x, pos.z, time, 'multi_direct', job) then
                 if M.NotDelayGuidesMulti[job] == nil then
                     M.NotDelayGuidesMulti[job] = {}
                 end
@@ -225,16 +230,9 @@ Drawers.init = function(M)
             b = 255
         end
         local curPlayer = M.GetPlayer()
-        local drawY
-        if table.contains(ZeroYMap, Player.localmapid) then
-            drawY = 0
-        else
-            if M.GlobalGuideY ~= nil then
-                drawY = M.GlobalGuideY
-            else
-                drawY = curPlayer.pos.y
-            end
-        end
+        if not validEntity(curPlayer) then return end
+        local drawY = resolveGuideY(curPlayer.pos, curPlayer.localmapid)
+        local line = GUI:ColorConvertFloat4ToU32(r / 255, g / 255, b / 255, a)
         Argus2.addTimedRectFilled(
                 time,
                 100,
@@ -243,8 +241,8 @@ Drawers.init = function(M)
                 0.3,
                 size,
                 math.pi,
-                (GUI:ColorConvertFloat4ToU32(r / 255, g / 255, b / 255, a)),
-                (GUI:ColorConvertFloat4ToU32(r / 255, g / 255, b / 255, a)),
+                line,
+                line,
                 nil,
                 0,
                 id,
@@ -266,27 +264,14 @@ Drawers.init = function(M)
     --- @param id number 目标的Id
     --- @return table uuidList
     M.DirectToEnt = function(id, time, size)
-        local drawIds = {}
+        local curPlayer = M.GetPlayer()
+        if not validEntity(curPlayer) then return {} end
+        local drawY = resolveGuideY(curPlayer.pos, curPlayer.localmapid)
         size = size or 0.2
         local color = M.Config.Main.GuidePairColor
-        local newDraw = Argus2.ShapeDrawer:new(
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)),
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)),
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)),
-                (GUI:ColorConvertFloat4ToU32(255 / 255, 255 / 255, 255 / 255, 1)),
-                2
-        )
-        local curPlayer = M.GetPlayer()
-        local drawY
-        if table.contains(ZeroYMap, Player.localmapid) then
-            drawY = 0
-        else
-            if M.GlobalGuideY ~= nil then
-                drawY = M.GlobalGuideY
-            else
-                drawY = curPlayer.pos.y
-            end
-        end
+        local fill = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)
+        local line = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)
+        local newDraw = Argus2.ShapeDrawer:new(fill, fill, fill, w_1, 2)
         local id1 = newDraw:addTimedCircleOnEnt(time, id, size, 0, true)
         local id2 = Argus2.addTimedRectFilled(
                 time,
@@ -296,8 +281,8 @@ Drawers.init = function(M)
                 0.3,
                 0.05,
                 math.pi,
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)),
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)),
+                line,
+                line,
                 nil,
                 0,
                 id,
@@ -313,15 +298,9 @@ Drawers.init = function(M)
                 0,
                 false
         )
-        local newDraw2 = Argus2.ShapeDrawer:new(
-                (GUI:ColorConvertFloat4ToU32(1, 0, 1, 1)),
-                (GUI:ColorConvertFloat4ToU32(1, 0, 1, 1)),
-                (GUI:ColorConvertFloat4ToU32(1, 0, 1, 1)),
-                nil,
-                1
-        )
-
+        local newDraw2 = Argus2.ShapeDrawer:new(pp_1, pp_1, pp_1, nil, 1)
         local id3 = newDraw2:addTimedCircleOnEnt(time, id, 0.03, 0, true, true)
+        local drawIds = {}
         table.insert(drawIds, id1)
         table.insert(drawIds, id2)
         table.insert(drawIds, id3)
@@ -329,36 +308,30 @@ Drawers.init = function(M)
     end
 
     local commonFrameDirect = function(x, z, playerPos, color, size, mapId)
-        local drawY
-        if mapId == nil then mapId = Player.localmapid end
-        if table.contains(ZeroYMap, mapId) then
-            drawY = 0
-        else
-            drawY = M.GlobalGuideY or playerPos.y
-        end
+        local drawY = resolveGuideY(playerPos, mapId)
         size = size or 0.5
-        -- 普通颜色表的样式可复用；位置和几何仍每次更新，元表保持原读取行为。
-        local cacheable = type(color) == 'table' and getmetatable(color) == nil
+        -- 普通颜色表只在样式变化时更新。带元表的颜色每次按原顺序读取。
+        local cacheable = getmetatable(color) == nil
+        local style = cacheable and frameDirectStyles[color] or nil
+        local main, factory = M.Config.Main, TensorCore.getCachedDrawer
         local newDraw, newDraw2
-        if cacheable then
-            local style = cacheable and frameDirectStyles[color] or nil
-            local main = M.Config.Main
-            if style == nil or style.r ~= color.r or style.g ~= color.g or style.b ~= color.b or style.a ~= color.a
-                    or style.kind ~= main.DrawerType or style.mix ~= main.DrawerMix or style.factory ~= TensorCore.getCachedDrawer then
-                local drawer1Color = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)
-                local drawer2Color = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)
-                style = { r = color.r, g = color.g, b = color.b, a = color.a, kind = main.DrawerType, mix = main.DrawerMix,
-                    factory = TensorCore.getCachedDrawer,
-                    first = TensorCore.getCachedDrawer(drawer1Color, drawer1Color, drawer1Color, w_1, 2),
-                    second = TensorCore.getCachedDrawer(drawer2Color, drawer2Color, drawer2Color, drawer2Color, 2) }
-                if cacheable then frameDirectStyles[color] = style end
-            end
+        if style and style.r == color.r and style.g == color.g and style.b == color.b and style.a == color.a
+                and style.kind == main.DrawerType and style.mix == main.DrawerMix and style.factory == factory then
             newDraw, newDraw2 = style.first, style.second
         else
             local drawer1Color = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a)
             local drawer2Color = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)
-            newDraw = TensorCore.getCachedDrawer(drawer1Color, drawer1Color, drawer1Color, w_1, 2)
-            newDraw2 = TensorCore.getCachedDrawer(drawer2Color, drawer2Color, drawer2Color, drawer2Color, 2)
+            newDraw = factory(drawer1Color, drawer1Color, drawer1Color, w_1, 2)
+            newDraw2 = factory(drawer2Color, drawer2Color, drawer2Color, drawer2Color, 2)
+            if cacheable then
+                frameDirectStyles[color] = { r = color.r, g = color.g, b = color.b, a = color.a,
+                    kind = main.DrawerType, mix = main.DrawerMix,
+                    factory = factory, first = newDraw, second = newDraw2 }
+            end
+        end
+        if centerFactory ~= factory then
+            frameDirectCenterDrawer = factory(pp_1, pp_1, pp_1, nil, 1)
+            centerFactory = factory
         end
         -- 直接传入坐标，避免为距离、朝向分别创建位置表或整理原生批次数组。
         local px, pz = playerPos.x, playerPos.z
@@ -369,16 +342,16 @@ Drawers.init = function(M)
         frameDirectCenterDrawer:addCircle(x, drawY, z, 0.03, true)
     end
 
-    local getLiveEntityPos = function(entityId, caller, positions)
+    local getLiveEntityPos = function(entityId, caller, positions, job)
         if entityId == nil then
-            M.LogOnce('Drawers', caller .. '_missing_id', '绘图跳过：实体ID不存在')
+            M.LogOnce('Drawers', diagnosticCaller(caller, job) .. '_missing_id', '绘图跳过：实体ID不存在')
             return nil
         end
         if positions and positions[entityId] then return positions[entityId] end
         local entity = (M.GetFrameEntity or TensorCore.mGetEntity)(entityId)
         local position = entity and entity.pos
         if position == nil then
-            M.LogOnce('Drawers', caller .. '_missing_entity_' .. tostring(entityId),
+            M.LogOnce('Drawers', diagnosticCaller(caller, job) .. '_missing_entity_' .. tostring(entityId),
                     '绘图跳过：当前帧实体不可用', { id = entityId })
             return nil
         end
@@ -386,9 +359,9 @@ Drawers.init = function(M)
         return position
     end
 
-    local getMultiGuideEntityId = function(multiData, caller)
+    local getMultiGuideEntityId = function(multiData, caller, job)
         if type(multiData) ~= 'table' then
-            M.LogOnce('Drawers', caller .. '_invalid_data', '多人指路跳过：玩家数据不是表', {
+            M.LogOnce('Drawers', diagnosticCaller(caller, job) .. '_invalid_data', '多人指路跳过：玩家数据不是表', {
                 dataType = type(multiData),
             })
             return nil
@@ -401,7 +374,7 @@ Drawers.init = function(M)
         if (entityType == 'table' or entityType == 'userdata') and entity.id ~= nil then
             return entity.id
         end
-        M.LogOnce('Drawers', caller .. '_invalid_entity', '多人指路跳过：玩家实体引用无效', {
+        M.LogOnce('Drawers', diagnosticCaller(caller, job) .. '_invalid_entity', '多人指路跳过：玩家实体引用无效', {
             entityType = entityType,
         })
         return nil
@@ -424,7 +397,7 @@ Drawers.init = function(M)
         if playerPos == nil then
             return false
         end
-        local curColor = color or M.Config.Main.GuideColor
+        local curColor = type(color) == 'table' and color or M.Config.Main.GuideColor
         commonFrameDirect(x, z, playerPos, curColor, size, curPlayer.localmapid)
         return true
     end
@@ -444,20 +417,27 @@ Drawers.init = function(M)
         local curPlayer = M.GetPlayer() or Player
         local curPlayerId = curPlayer ~= nil and curPlayer.id or nil
         local multiPlayers = M.MultiGuide.players or {}
+        local mapId = curPlayer and curPlayer.localmapid
         for job, multiData in pairs(multiPlayers) do
-            local caller = 'frame_multi_' .. tostring(job)
-            local entityId = getMultiGuideEntityId(multiData, caller)
+            local entityId = getMultiGuideEntityId(multiData, 'frame_multi', job)
             local isCurrentPlayer = curPlayerId ~= nil and entityId == curPlayerId
             local pos = isCurrentPlayer and data[M.SelfPos] or data[job]
             if pos ~= nil and not (job == M.SelfPos and curPlayerId ~= nil and not isCurrentPlayer) then
                 local validPos = validDirectTarget(type(pos) == 'table' and pos.x or nil,
-                        type(pos) == 'table' and pos.z or nil, 0, caller)
-                local playerPos = validPos and entityId ~= nil and getLiveEntityPos(entityId, caller, positions) or nil
-                if playerPos ~= nil then
-                    commonFrameDirect(pos.x, pos.z, playerPos, multiData.color, size,
-                            curPlayer ~= nil and curPlayer.localmapid or nil)
-                    hasDrawn = true
-                    selfDrawn = selfDrawn or isCurrentPlayer
+                        type(pos) == 'table' and pos.z or nil, 0, 'frame_multi', job)
+                if validPos and entityId ~= nil then
+                    local color = multiData.color
+                    if type(color) ~= 'table' then
+                        M.LogOnce('Drawers', diagnosticCaller('frame_multi', job) .. '_invalid_color',
+                                '多人指路跳过：队员颜色无效', { job = job, colorType = type(color) })
+                    else
+                        local playerPos = getLiveEntityPos(entityId, 'frame_multi', positions, job)
+                        if playerPos ~= nil then
+                            commonFrameDirect(pos.x, pos.z, playerPos, color, size, mapId)
+                            hasDrawn = true
+                            selfDrawn = selfDrawn or isCurrentPlayer
+                        end
+                    end
                 end
             end
         end
@@ -522,14 +502,12 @@ Drawers.init = function(M)
     --- @param size number 线粗(可缺省)
     M.FrameTakeLine = function(pos1, pos2, playerPos, size)
         size = size or 5
-        if singleTakeLineDrawer == nil then
-            singleTakeLineDrawer = Argus2.ShapeDrawer:new(
-                (GUI:ColorConvertFloat4ToU32(0, 1, 0, 0)),
-                (GUI:ColorConvertFloat4ToU32(0, 1, 0, 0)),
-                (GUI:ColorConvertFloat4ToU32(0, 1, 0, 0)),
-                (GUI:ColorConvertFloat4ToU32(1, 0, 0, 1)),
-                3
-            )
+        local shape = Argus2.ShapeDrawer
+        if singleTakeLineDrawer == nil or singleTakeLineFactory ~= shape.new then
+            local fill = GUI:ColorConvertFloat4ToU32(0, 1, 0, 0)
+            local outline = GUI:ColorConvertFloat4ToU32(1, 0, 0, 1)
+            singleTakeLineDrawer = shape:new(fill, fill, fill, outline, 3)
+            singleTakeLineFactory = shape.new
         end
         local drawer = singleTakeLineDrawer
         drawer:addLine(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z, size, 0)
@@ -550,7 +528,10 @@ Drawers.init = function(M)
         if isInLine then
             -- nearestPos 进行修正
             if TensorCore.getDistance2d2(x, 0, z, b.x, 0, b.z) < disObj then
-                --可能处在危险区
+                -- 整条线都在安全距离内时，落点留在线段中间。
+                if TensorCore.getDistance2d2(a.x, 0, a.z, b.x, 0, b.z) < disObj then
+                    return (a.x + b.x) / 2, (a.z + b.z) / 2
+                end
                 local dir = TensorCore.getHeadingToTarget2(b.x, 0, b.z, a.x, 0, a.z)
                 local gx, _, gz = TensorCore.getPosInDirection(b, dir, disObj, true)
                 return gx, gz
@@ -568,16 +549,22 @@ Drawers.init = function(M)
     end
 
     local drawTakeLineItem = function(job, i, data, playerPos, guideColor, size)
-        local color = data.color or defaultTakeLineColor
+        local color = type(data.color) == 'table' and data.color or defaultTakeLineColor
+        if type(guideColor) ~= 'table' then
+            M.LogOnce('Drawers', diagnosticCaller('multi_take_line', job) .. '_invalid_color',
+                    '多人拉线跳过：队员颜色无效', { job = job, colorType = type(guideColor) })
+            return
+        end
         local playerDrawers = multiTakeLineDrawers[job]
         if playerDrawers == nil then playerDrawers = {}; multiTakeLineDrawers[job] = playerDrawers end
         local cached = playerDrawers[i]
-        if cached == nil or cached.r ~= color.r or cached.g ~= color.g or cached.b ~= color.b then
-            cached = { r = color.r, g = color.g, b = color.b, drawer = Argus2.ShapeDrawer:new(
-                (GUI:ColorConvertFloat4ToU32(0, 0, 0, 0)),
-                (GUI:ColorConvertFloat4ToU32(0, 0, 0, 0)),
-                (GUI:ColorConvertFloat4ToU32(0, 0, 0, 0)),
-                (GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)), 3) }
+        local shape = Argus2.ShapeDrawer
+        if cached == nil or cached.r ~= color.r or cached.g ~= color.g or cached.b ~= color.b
+                or cached.factory ~= shape.new then
+            local fill = GUI:ColorConvertFloat4ToU32(0, 0, 0, 0)
+            local outline = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)
+            cached = { r = color.r, g = color.g, b = color.b, factory = shape.new,
+                drawer = shape:new(fill, fill, fill, outline, 3) }
             playerDrawers[i] = cached
         end
         local drawer = cached.drawer
@@ -589,11 +576,10 @@ Drawers.init = function(M)
     --- 多重指路拉线；本次调用复用成功解析的位置，数值接口直接返回引导点。
     M.MultiTakeLine = function(guideData, size)
         local positions = {}
-        for job, multiData in pairs(M.MultiGuide.players) do
+        for job, multiData in pairs(M.MultiGuide.players or {}) do
             local curJobData = guideData[job]
-            local caller = 'multi_take_line_' .. tostring(job)
-            local entityId = getMultiGuideEntityId(multiData, caller)
-            local playerPos = entityId ~= nil and getLiveEntityPos(entityId, caller, positions) or nil
+            local entityId = getMultiGuideEntityId(multiData, 'multi_take_line', job)
+            local playerPos = entityId ~= nil and getLiveEntityPos(entityId, 'multi_take_line', positions, job) or nil
             if playerPos ~= nil and curJobData ~= nil and table.size(curJobData) > 0 then
                 for i = 1, #curJobData do
                     drawTakeLineItem(job, i, curJobData[i], playerPos, multiData.color, size)
@@ -619,9 +605,11 @@ Drawers.init = function(M)
         if not x or not y or not z then return end
         local color = M.Config.Main.TargetPosColor
         -- 只复用样式；改色立即重建，当前位置和尺寸仍逐帧提交。
+        local factory = TensorCore.getStaticDrawer
         if targetPosDrawer == nil or targetPosR ~= color.r or targetPosG ~= color.g
-                or targetPosB ~= color.b or targetPosA ~= color.a then
-            targetPosDrawer = TensorCore.getStaticDrawer(GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a), 1)
+                or targetPosB ~= color.b or targetPosA ~= color.a or targetPosFactory ~= factory then
+            targetPosDrawer = factory(GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, color.a), 1)
+            targetPosFactory = factory
             targetPosR, targetPosG, targetPosB, targetPosA = color.r, color.g, color.b, color.a
         end
         targetPosDrawer:addCircle(x, y, z, 0.01 * M.Config.Main.TargetPosSize, true)
@@ -656,53 +644,48 @@ Drawers.init = function(M)
         end
     end
 
-    local fromIndex = {}
+    local fromIndex, nextColorIndex = {}, 1
     M.DrawAllLink = function()
-        if not MuAiGuide.Develop.ShowTetherInfo then
+        local tethers = M.Develop.ShowTetherInfo and Argus and Argus.getCurrentTethers()
+        if not tethers or next(tethers) == nil then
+            if next(fromIndex) then fromIndex = {} end
+            nextColorIndex = 1
             return
         end
-        local allTethers = Argus.getCurrentTethers()
-        if allTethers == nil or table.size(allTethers) == 0 then
-            return
-        end
-        local colors = {
-            { r = 1, g = 0, b = 0 },
-            { r = 0, g = 1, b = 0 },
-            { r = 0, g = 0, b = 1 },
-            { r = 0, g = 1, b = 1 },
-            { r = 1, g = 0, b = 1 },
-            { r = 1, g = 1, b = 0 },
-        }
-        local colorIdx = 1
-        for fromId, tethers in pairs(allTethers) do
-            if fromIndex[fromId] == nil then
-                fromIndex[fromId] = {}
-            end
-            for _, tether in pairs(tethers) do
-                local fromEnt = TensorCore.mGetEntity(fromId)
-                local entEnt = TensorCore.mGetEntity(tether.targetid)
-                if fromEnt == nil or entEnt == nil then
-                    return
-                end
-                if fromIndex[fromId][tether.targetid] == nil then
-                    if colorIdx > 6 then
-                        colorIdx = 1
+
+        local active = {}
+        local getEntity = M.GetFrameEntity or TensorCore.mGetEntity
+        for fromId, links in pairs(tethers) do
+            local from = getEntity(fromId)
+            local fromPos = from and from.pos
+            local previous = fromIndex[fromId]
+            local current = {}
+            for _, tether in pairs(links) do
+                local targetId = tether.targetid
+                local index = current[targetId] or previous and previous[targetId]
+                local target = fromPos and targetId and getEntity(targetId)
+                local targetPos = target and target.pos
+                if targetPos then
+                    if index == nil then
+                        index = nextColorIndex
+                        nextColorIndex = index % #tetherColors + 1
                     end
-                    fromIndex[fromId][tether.targetid] = colorIdx
+                    local color = tetherColors[index]
+                    local colorValue = GUI:ColorConvertFloat4ToU32(color.r, color.g, color.b, 1)
+                    local drawer = TensorCore.getStaticDrawer(colorValue, 1)
+                    local yOffset = 0.2 * (index - 1)
+                    local startPos = { x = fromPos.x, y = fromPos.y + yOffset, z = fromPos.z }
+                    local endPos = { x = targetPos.x, y = targetPos.y + yOffset, z = targetPos.z }
+                    local distance = TensorCore.getDistance2d(startPos, endPos)
+                    local heading = TensorCore.getHeadingToTarget(startPos, endPos)
+                    drawer:addArrow(startPos.x, startPos.y, startPos.z, heading, distance - 0.5, 0.1, 0.5, 0.25, true)
+                    if AnyoneCore then AnyoneCore.renderWorldText(tostring(tether.type), startPos, colorValue, true, 1) end
                 end
-                local curFromIdx = fromIndex[fromId][tether.targetid]
-                local curColor = colors[curFromIdx]
-                local curColorValue = GUI:ColorConvertFloat4ToU32(curColor.r, curColor.g, curColor.b, 1)
-                local drawer = TensorCore.getStaticDrawer(curColorValue, 1)
-                local formPos = { x = fromEnt.pos.x, y = fromEnt.pos.y + 0.2 * (curFromIdx - 1), z = fromEnt.pos.z }
-                local endPos = { x = entEnt.pos.x, y = entEnt.pos.y + 0.2 * (curFromIdx - 1), z = entEnt.pos.z }
-                local distance = TensorCore.getDistance2d(formPos, endPos)
-                local heading = TensorCore.getHeadingToTarget(formPos, endPos)
-                drawer:addArrow(formPos.x, formPos.y, formPos.z, heading, distance - 0.5, 0.1, 0.5, 0.25, true)
-                AnyoneCore.renderWorldText(tostring(tether.type), formPos, curColorValue, true, 1)
-                colorIdx = colorIdx + 1
+                if index ~= nil then current[targetId] = index end
             end
+            if next(current) then active[fromId] = current end
         end
+        fromIndex = active
     end
 
     M.drawerY = 0.05
@@ -731,13 +714,15 @@ Drawers.init = function(M)
     -- 样式变化时只替换对应的 drawer；模块重新初始化时清空自己的缓存。
     M.GetFrameDrawer = function(cache, key, r, g, b, a, lineSize, gradient)
         local flags = M.Config.Main.DrawerType
+        local factory, create = Argus2.ShapeDrawer.new, M.CreateDrawer
         local cached = cache[key]
         if cached == nil or cached.r ~= r or cached.g ~= g or cached.b ~= b
                 or cached.a ~= a or cached.lineSize ~= lineSize
-                or cached.gradient ~= gradient or cached.flags ~= flags then
+                or cached.gradient ~= gradient or cached.flags ~= flags
+                or cached.factory ~= factory or cached.create ~= create then
             cached = { r = r, g = g, b = b, a = a, lineSize = lineSize,
-                       gradient = gradient, flags = flags,
-                       drawer = M.CreateDrawer(r, g, b, a, lineSize, gradient) }
+                       gradient = gradient, flags = flags, factory = factory, create = create,
+                       drawer = create(r, g, b, a, lineSize, gradient) }
             cache[key] = cached
         end
         return cached.drawer
@@ -752,11 +737,11 @@ Drawers.init = function(M)
         
     end
     
-    --- 绘制一个圆（已废弃仿报错用）
+    --- 绘制一个圆（兼容旧调用）
     M.DrawCircleUI = function()
     end
 
-    --- 绘制一个地面圆（已废弃仿报错用）
+    --- 绘制一个地面圆（兼容旧调用）
     M.DrawCircleFloor = function()
     end
 end

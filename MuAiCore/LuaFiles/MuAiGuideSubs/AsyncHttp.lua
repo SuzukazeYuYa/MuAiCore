@@ -1,14 +1,19 @@
 local AsyncHttp = {}
 
--- HttpRequest is the host's asynchronous transport. It returns no cancellation
--- handle: retain a small in-flight reservation until its native callback, even
--- after a Lua timeout or guide replacement, rather than starting duplicate jobs.
+-- 宿主 HttpRequest 没有取消句柄。业务超时或热重载后都保留原生在途槽，直到回调或僵死期限。
 local transport = rawget(_G, 'MuAiHttpTransport')
 if transport == nil then
     transport = { flights = {} }
     rawset(_G, 'MuAiHttpTransport', transport)
 end
 local pollInterval, timeout, maxBytes, maxFlights, maxPending = 250, 15000, 65536, 6, 8
+local flightStaleTtl = 120000
+
+local function elapsed(later, earlier)
+    local delta = later - earlier
+    -- 32 位毫秒计数回绕时，原始时间差可能是负数。
+    return delta >= 0 and delta or delta % 4294967296
+end
 
 local function parseUrl(url)
     if type(url) ~= 'string' or url:find('[%c%s]') then return end
@@ -24,8 +29,7 @@ end
 local function start(url, host, port, path)
     local flight = { startedAt = Now() }
     transport.flights[url] = flight
-    -- Native callbacks retain only this small token, never M or a business
-    -- callback. Timed-out/replaced owners can be collected immediately.
+    -- 原生回调只持有这个小记录，业务 owner 超时或被替换后可立即回收。
     local function finish(body, err, status)
         if flight.done then return end
         if transport.flights[url] == flight then transport.flights[url] = nil end
@@ -91,17 +95,25 @@ AsyncHttp.init = function(M)
     end
 
     M.PollWebRequests = function()
-        if closed or next(pending) == nil then return end
-        if lastPollAt ~= nil and TimeSince(lastPollAt) < pollInterval then return end
-        lastPollAt = Now()
+        if closed or (next(pending) == nil and next(transport.flights) == nil) then return end
+        local now = Now()
+        if lastPollAt ~= nil and elapsed(now, lastPollAt) < pollInterval then return end
+        lastPollAt = now
+        for url, flight in pairs(transport.flights) do
+            if not flight.done and elapsed(now, flight.startedAt) >= flightStaleTtl then
+                flight.retired = true
+                transport.flights[url] = nil
+            end
+        end
+        if next(pending) == nil then return end
         local finished = {}
         for key, request in pairs(pending) do
             local flight = request.flight
-            if flight and flight.done and flight.completedAt - request.queuedAt < timeout then
+            if flight and flight.done and elapsed(flight.completedAt, request.queuedAt) < timeout then
                 pending[key] = nil
                 finished[#finished + 1] = { request = request, body = flight.body, err = flight.err }
                 flight.body = nil
-            elseif TimeSince(request.queuedAt) >= timeout then
+            elseif elapsed(now, request.queuedAt) >= timeout then
                 pending[key] = nil
                 if flight then flight.retired, flight.body = true, nil end
                 finished[#finished + 1] = { request = request, err = 'HTTP request timed out' }
@@ -116,8 +128,7 @@ AsyncHttp.init = function(M)
         for _, result in ipairs(finished) do
             local callback = result.request.callback
             result.request.callback = nil
-            -- A callback may replace/close the owner. Do not deliver its peers to
-            -- an old guide; isolate one consumer's error from the other results.
+            -- 回调可能关闭旧 owner，剩余结果只交给仍有效的实例。
             if not closed then
                 M.DiagnosticCall('HTTP', '处理后台请求结果', function()
                     callback(result.body, result.err)

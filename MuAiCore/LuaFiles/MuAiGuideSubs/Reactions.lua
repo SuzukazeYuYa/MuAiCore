@@ -120,7 +120,8 @@ end
 
 -- 按需获取当前队伍，使用实体原值；同距时按实体 ID 排序。
 local function entity(value)
-    return type(value)=="table" and value or value and TensorCore.mGetEntity(value)
+    local kind = type(value)
+    return (kind == 'table' or kind == 'userdata') and value or value and TensorCore.mGetEntity(value)
 end
 local function queryEntity(resolved, id)
     local value = resolved[id]
@@ -234,6 +235,7 @@ end
 local function normalize(h) return (h+math.pi)%(2*math.pi)-math.pi end
 function R.API.isInsideCone(pos,origin,heading,angle,range)
     if range and TensorCore.getDistance2d(origin,pos)>range then return false end
+    if pos.x == origin.x and pos.z == origin.z then return true end
     return math.abs(normalize(TensorCore.restoreHeading(TensorCore.getHeadingToTarget(origin,pos))-TensorCore.restoreHeading(heading)))<=angle/2
 end
 function R.API.findSegmentCircleIntersections(cx,cz,r,x1,z1,x2,z2)
@@ -251,11 +253,15 @@ end
 -- 文本和 ACR 延时任务只在存在待处理条目时工作；实体文本逐帧跟随。
 local sequence=0
 local function textId() sequence=sequence+1; return "MuAiText-"..tostring(Now()).."-"..sequence end
+local function stopClearingMarkers()
+    R.Data.autoMarkersSet, R.Data.clearMarkers = nil, nil
+    R.markerClear, R.wasInCombat = nil, nil
+end
 function R.resetTransient(clearMarkers)
     R.Data.timedWorldTextDraws,R.Data.Toggle={},{}
-    R.Roster._key,R.Roster._record,R.Roster._bySlot,R.Roster._next=nil,nil,nil,nil
+    R.Roster._record, R.Roster._bySlot = nil, nil
     if clearMarkers and R.Data.autoMarkersSet then R.Data.clearMarkers=true
-    else R.Data.autoMarkersSet,R.Data.clearMarkers,R.wasInCombat=nil,nil,nil end
+    else stopClearingMarkers() end
     R.ownerMapID=nil
 end
 function R.noteMap()
@@ -271,9 +277,12 @@ function R.addTimedWorldText(timeout,text,pos,color,bg,scale,delay)
     R.Data.timedWorldTextDraws[sequence]=entry;return entry.uuid,entry
 end
 function R.addTimedWorldTextOnEnt(timeout,text,id,color,bg,scale,height,delay)
-    local e=entity(id); if not e or not e.pos then return nil,nil end
-    local uuid,entry=R.addTimedWorldText(timeout,text,{x=e.pos.x,y=e.pos.y+(height or .1),z=e.pos.z},color,bg,scale,delay)
-    if entry then entry.entID,entry.heightAddition=id,height or .1 end
+    local e = entity(id)
+    local pos, entityId = e and e.pos, e and e.id
+    if not pos or type(entityId) ~= 'number' or entityId <= 0 then return nil, nil end
+    height = height or .1
+    local uuid,entry=R.addTimedWorldText(timeout,text,{x=pos.x,y=pos.y+height,z=pos.z},color,bg,scale,delay)
+    if entry then entry.entID,entry.heightAddition=entityId,height end
     return uuid,entry
 end
 function R.removeTimedWorldText(id)
@@ -282,11 +291,30 @@ function R.removeTimedWorldText(id)
     end
     return false
 end
+local function drawTextContents(entry, text, scale, x, y, ui)
+    GUI:SetWindowFontScale(scale)
+    local width,height=GUI:CalcTextSize(text)
+    local cx,cy=GUI:GetCursorPos()
+    GUI:SetWindowPos(x/ui-cx-width/2,y/ui-cy-height/2,GUI.SetCond_Always)
+    local color=entry.color or R.COLOR_WHITE
+    local red,green,blue,alpha
+    if type(color)=="table" then red,green,blue,alpha=color.r or 1,color.g or 1,color.b or 1,color.a or 1
+    else red,green,blue,alpha=GUI:ColorConvertU32ToFloat4(color) end
+    GUI:TextColored(red,green,blue,alpha,text)
+end
 local function drawText(entry,text)
     local p=TensorCore.mGetPlayer(); if not p or not p.camera then return end
-    if entry.entID then
-        local e=entity(entry.entID);if not e or not e.pos then return end
-        entry.pos={x=e.pos.x,y=e.pos.y+(entry.heightAddition or 0),z=e.pos.z}
+    local entityId = entry.entID
+    if entityId then
+        -- 热重载接管的旧条目可能保存了实体表，首次绘制时转为 ID。
+        local kind = type(entityId)
+        if kind == 'table' or kind == 'userdata' then entityId = entityId.id end
+        if type(entityId) ~= 'number' then return end
+        entry.entID = entityId
+        local e = TensorCore.mGetEntity(entityId)
+        local pos = e and e.pos
+        if not pos then return end
+        entry.pos={x=pos.x,y=pos.y+(entry.heightAddition or 0),z=pos.z}
     end
     local x,y=RenderManager:WorldToScreen(entry.pos,true);if not x or not y then return end
     local distance=TensorCore.getDistance3d(p.camera,entry.pos);if distance>=200 then return end
@@ -294,23 +322,20 @@ local function drawText(entry,text)
     local ui=GUI.GetUIScale and GUI:GetUIScale() or 1
     if type(ui)~="number" or ui<=0 then ui=1 end
     local flags=GUI.WindowFlags_NoInputs+GUI.WindowFlags_NoSavedSettings+GUI.WindowFlags_NoBringToFrontOnFocus+GUI.WindowFlags_NoTitleBar+GUI.WindowFlags_AlwaysAutoResize+GUI.WindowFlags_NoScrollbar+GUI.WindowFlags_NoCollapse+GUI.WindowFlags_NoFocusOnAppearing
+    text = tostring(text)
     GUI:PushStyleColor(GUI.Col_WindowBg,0,0,0,entry.bg and .6 or 0)
-    local visible=GUI:Begin("MuAiWorld##"..entry.uuid,true,flags)
-    if visible then
-        GUI:SetWindowFontScale(scale)
-        local width,height=GUI:CalcTextSize(text)
-        local cx,cy=GUI:GetCursorPos()
-        GUI:SetWindowPos(x/ui-cx-width/2,y/ui-cy-height/2,GUI.SetCond_Always)
-        local color=entry.color or R.COLOR_WHITE
-        local red,green,blue,alpha
-        if type(color)=="table" then red,green,blue,alpha=color.r or 1,color.g or 1,color.b or 1,color.a or 1
-        else red,green,blue,alpha=GUI:ColorConvertU32ToFloat4(color) end
-        GUI:TextColored(red,green,blue,alpha,text)
+    local began, visible = pcall(GUI.Begin, GUI, "MuAiWorld##"..entry.uuid, true, flags)
+    local drawn, drawError, ended, endError = true, nil, true, nil
+    if began then
+        if visible then drawn, drawError = pcall(drawTextContents, entry, text, scale, x, y, ui) end
+        ended, endError = pcall(GUI.End, GUI)
     end
-    GUI:End();GUI:PopStyleColor()
+    GUI:PopStyleColor()
+    if not began then error(visible, 0) end
+    if not drawn then error(drawError, 0) end
+    if not ended then error(endError, 0) end
 end
-function R.draw()
-    if next(R.Data.timedWorldTextDraws)==nil then return end
+local function draw()
     R.noteMap()
     local t=Now()
     for key,entry in pairs(R.Data.timedWorldTextDraws) do
@@ -318,8 +343,37 @@ function R.draw()
         elseif t>=entry.start then drawText(entry,entry.str) end
     end
 end
+local markerRetryMs, markerTimeoutMs = 500, 9000
+local function clearPartyMarkers(t)
+    local clear = R.markerClear
+    if not clear then
+        clear = {deadline = t + markerTimeoutMs, nextByTarget = {}}
+        R.markerClear = clear
+    elseif t >= clear.deadline then
+        stopClearingMarkers()
+        M.Diagnostic('WARN', 'Reactions', '自动清标超时，已停止重试', nil, 'clear_markers_timeout')
+        return
+    end
+    local marked = false
+    for _, e in ipairs(R.partyInfo()) do
+        local marker, id = e.marker, e.id
+        if type(marker) == 'number' and marker > 0 and id then
+            marked = true
+            if t >= (clear.nextByTarget[id] or t) then
+                clear.nextByTarget[id] = t + markerRetryMs
+                local action = ActionList and ActionList:Get(12, marker)
+                if action and type(action.Cast) == 'function' then action:Cast(id) end
+            end
+        end
+    end
+    if not marked then stopClearingMarkers() end
+end
+local function hasUpdateWork()
+    return #R.Data.Toggle > 0 or R.Data.autoMarkersSet or R.Data.clearMarkers
+end
 function R.tick()
-    if #R.Data.Toggle>0 or R.Data.autoMarkersSet or R.Data.clearMarkers then R.noteMap() end
+    if not hasUpdateWork() then return end
+    R.noteMap()
     if #R.Data.Toggle>0 then
         local pending={};local t=Now()
         for _,entry in ipairs(R.Data.Toggle) do
@@ -327,13 +381,7 @@ function R.tick()
         end
         R.Data.Toggle=pending
     end
-    if R.Data.clearMarkers then
-        local marked=false
-        for _,e in ipairs(R.partyInfo()) do
-            if e.marker and e.marker>0 then ActionList:Get(12,e.marker):Cast(e.id);marked=true end
-        end
-        if not marked then R.Data.clearMarkers=nil;R.Data.autoMarkersSet=nil end
-    end
+    if R.Data.clearMarkers then clearPartyMarkers(Now()) else R.markerClear = nil end
     if R.Data.autoMarkersSet then
         local p=TensorCore.mGetPlayer()
         local inCombat=p and p.incombat==true
@@ -375,28 +423,29 @@ function R.update()
         if not R.configReady then R.configReady = loadSettings(); R.ready = R.configReady end
         if not R.togglesReady then R.togglesReady = loadToggles() end
     end
-    if R.ready then
+    if R.ready and hasUpdateWork() then
         M.DiagnosticCall('Reactions', '更新时间轴公共任务', R.tick)
     end
 end
-local draw = R.draw
-R.draw = function()
-    if R.ready then M.DiagnosticCall('Reactions', '绘制时间轴世界文字', draw) end
+function R.draw()
+    if R.ready and next(R.Data.timedWorldTextDraws) ~= nil then
+        M.DiagnosticCall('Reactions', '绘制时间轴世界文字', draw)
+    end
 end
 
 -- 新 MuAiGuide 成功激活后再接管状态；失败候选不会修改旧 owner。
 function R.adopt(previous)
     if type(previous) ~= 'table' or not previous.ready then return end
     R.Settings, R.Data, R.RosterProfiles = previous.Settings, previous.Data, previous.RosterProfiles
-    R.ownerMapID, R.wasInCombat = previous.ownerMapID, previous.wasInCombat
+    R.ownerMapID, R.wasInCombat, R.markerClear = previous.ownerMapID, previous.wasInCombat, previous.markerClear
     for key in pairs(R.Data.timedWorldTextDraws) do
         if type(key) == 'number' then sequence = math.max(sequence, key) end
     end
     R.configReady, R.ready = true, true
-    R.Roster._key, R.Roster._record, R.Roster._bySlot, R.Roster._next = nil, nil, nil, nil
+    R.Roster._record, R.Roster._bySlot = nil, nil
     -- 旧闭包可能仍由宿主持有；只留空队列，不能继续处理已转交的动作。
     previous.Data = {timedWorldTextDraws={}, Toggle={}}
-    previous.ownerMapID, previous.wasInCombat, previous.ready = nil, nil, false
+    previous.ownerMapID, previous.wasInCombat, previous.markerClear, previous.ready = nil, nil, nil, false
 end
 M.Reactions = R
 return R

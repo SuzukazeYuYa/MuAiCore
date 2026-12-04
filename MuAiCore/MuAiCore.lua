@@ -2,6 +2,9 @@ local MuAiCore = {}
 local AddonName = "MuAiCore"
 local core = MuAiCore
 local waitingForArgus2 = false
+local pendingInitialization = false
+local menuRegistered = false
+local reloadOwner
 
 local function tracebackError(err)
     if debug ~= nil and type(debug.traceback) == 'function' then
@@ -10,12 +13,13 @@ local function tracebackError(err)
     return tostring(err)
 end
 
-local function diagnose(guide, level, message, data, key)
+local function diagnose(guide, level, message, data, key, moduleName)
+    moduleName = moduleName or 'Bootstrap'
     if type(guide) == 'table' and type(guide.Diagnostic) == 'function' then
-        guide.Diagnostic(level, 'Bootstrap', message, data, key)
+        guide.Diagnostic(level, moduleName, message, data, key)
         return
     end
-    d('[MuAiCore][' .. tostring(level) .. '][Bootstrap] ' .. tostring(message))
+    d('[MuAiCore][' .. level .. '][' .. moduleName .. '] ' .. message)
 end
 
 local function isValidGuide(guide)
@@ -32,15 +36,46 @@ local function isArgusDrawingReady()
     return drawer and type(drawer.new) == 'function'
 end
 
-core.InitMuAiGuide = function(waitedForArgus2)
+local function callSafely(guide, operation, callback)
+    if type(callback) ~= 'function' then return true end
+    local ok, err = xpcall(callback, tracebackError)
+    if not ok then
+        diagnose(guide, 'ERROR', '重新加载时执行失败', { operation = operation, traceback = err }, operation)
+    end
+    return ok
+end
+
+local function filesBusy(guide)
+    return type(guide) == 'table' and type(guide.UpdateFilesBusy) == 'function' and guide.UpdateFilesBusy()
+end
+
+local function bindReloadRequest(guide)
+    guide.RequestReloadGuide = function()
+        if MuAiGuide ~= guide then return false end
+        if filesBusy(guide) then
+            if type(guide.ShowMsgUI) == 'function' then
+                guide.ShowMsgUI(3, { '更新进行中，完成后再重载 MuAiGuide。' })
+            end
+            return false
+        end
+        reloadOwner = guide
+        return true
+    end
+end
+
+local function initGuide(waitedForArgus2, manual)
     MuAiGuideRoot = GetLuaModsPath() .. "MuAiCore\\LuaFiles\\"
     local guidePath = MuAiGuideRoot .. 'MuAiGuide.lua'
     local previous = MuAiGuide
-    if type(previous) == 'table' and previous.UpdateFilesBusy and previous.UpdateFilesBusy() then
-        diagnose(previous, 'INFO', '后台更新进行中，暂缓读取插件文件', nil, 'guide_update_busy')
-        return false
+    if filesBusy(previous) then
+        return false, 'busy'
     end
-    diagnose(previous, 'INFO', '开始加载MuAiGuide', { path = guidePath }, 'guide_load_start')
+    if manual then
+        diagnose(previous, 'INFO', '开始手动热重载MuAiGuide', { path = guidePath, version = previous.VERSION },
+                'manual_reload_start', 'Lifecycle')
+    else
+        diagnose(previous, 'INFO', '开始加载MuAiGuide', { path = guidePath }, 'guide_load_start')
+    end
     local candidate
     local loaded, loadError = xpcall(function()
         candidate = FileLoad(guidePath)
@@ -53,26 +88,49 @@ core.InitMuAiGuide = function(waitedForArgus2)
         return false
     end
     if not isValidGuide(candidate) then
+        if type(candidate) == 'table' and candidate ~= previous then
+            callSafely(candidate, 'close_invalid_candidate', candidate.CloseWebRequests)
+        end
         diagnose(type(candidate) == 'table' and candidate or previous,
                 'ERROR', 'MuAiGuide初始化结果无效，保留当前可用实例', {
                     path = guidePath,
-                    result = candidate,
                     resultType = type(candidate),
                 }, 'guide_load_invalid')
-        d('[MuAiCore]初始化失败，保留当前可用实例：' .. tostring(candidate))
         return false
     end
 
-    if type(previous) == 'table' and type(previous.LogSystemLeave) == 'function' then
-        if previous.CurRaidScript ~= nil and type(previous.Log) == 'function' then
-            previous.Log('Lifecycle', '重新初始化插件')
-        end
-        if type(previous.CloseWebRequests) == 'function' then previous.CloseWebRequests() end
-        previous.LogSystemLeave()
+    if candidate == previous then
+        bindReloadRequest(candidate)
+        return true
     end
     if candidate.Reactions and type(candidate.Reactions.adopt) == 'function' then
-        candidate.Reactions.adopt(type(previous) == 'table' and previous.Reactions)
+        local adopted = callSafely(previous or candidate, 'adopt_reactions', function()
+            candidate.Reactions.adopt(type(previous) == 'table' and previous.Reactions)
+        end)
+        if not adopted then
+            callSafely(candidate, 'close_invalid_candidate', candidate.CloseWebRequests)
+            return false
+        end
     end
+    if type(previous) == 'table' then
+        if manual then
+            diagnose(previous, 'INFO', '手动热重载MuAiGuide成功', {
+                fromVersion = previous.VERSION, toVersion = candidate.VERSION,
+            }, 'manual_reload_complete', 'Lifecycle')
+        end
+        local script = previous.CurRaidScript
+        if script ~= nil then
+            if type(previous.Log) == 'function' then
+                callSafely(previous, 'log_reload', function() previous.Log('Lifecycle', '重新初始化插件') end)
+            end
+            callSafely(previous, 'leave_previous_raid', script.OnLeave)
+        end
+        callSafely(previous, 'cancel_previous_guidance', previous.CancelDir)
+        callSafely(previous, 'close_previous_ui', previous.CloseAllUI)
+        callSafely(previous, 'close_previous_requests', previous.CloseWebRequests)
+        callSafely(previous, 'flush_previous_log', previous.LogSystemLeave)
+    end
+    bindReloadRequest(candidate)
     MuAiGuide = candidate
     diagnose(candidate, 'INFO', 'MuAiGuide实例已激活', {
         path = guidePath,
@@ -93,9 +151,12 @@ core.InitMuAiGuide = function(waitedForArgus2)
     return true
 end
 
+core.InitMuAiGuide = function(waitedForArgus2) return (initGuide(waitedForArgus2)) end
+
 core.Initialize = function()
     -- Argus 有时晚于 MuAiCore 就绪。先等到能创建画笔，再加载引导模块。
     if not isArgusDrawingReady() then
+        pendingInitialization = true
         if not waitingForArgus2 then
             waitingForArgus2 = true
             diagnose(MuAiGuide, 'INFO', '等待 Argus2.ShapeDrawer 就绪，暂缓初始化 MuAiGuide', nil, 'guide_wait_argus2')
@@ -103,12 +164,12 @@ core.Initialize = function()
         return
     end
 
-    local waitedForArgus2 = waitingForArgus2
-    waitingForArgus2 = false
-    local initialized = core.InitMuAiGuide(waitedForArgus2)
-    if initialized ~= true and not isValidGuide(MuAiGuide) then
-        return
-    end
+    local initialized, reason = initGuide(waitingForArgus2)
+    pendingInitialization = reason == 'busy'
+    waitingForArgus2 = waitingForArgus2 and pendingInitialization
+    if menuRegistered or not isValidGuide(MuAiGuide) then return initialized end
+
+    if not initialized then bindReloadRequest(MuAiGuide) end
 
     local Icon = GetLuaModsPath() .. "MuAiCore\\Image\\MainIcon.png"
     local tooltip = "暮霭指路核心功能"
@@ -124,12 +185,32 @@ core.Initialize = function()
                               tooltip = tooltip, texture = Icon },
             "FFXIVMINION##MENU_HEADER"
     )
+    menuRegistered = true
+    return initialized
 end
 
 core.Update = function()
-    if waitingForArgus2 then
-        core.Initialize()
-        return
+    if pendingInitialization then
+        if core.Initialize() or not isArgusDrawingReady() then return end
+    end
+    if reloadOwner ~= nil then
+        local previous = reloadOwner
+        if previous ~= MuAiGuide then
+            reloadOwner = nil
+        elseif not pendingInitialization and isArgusDrawingReady() then
+            local reloaded, reason = initGuide(false, true)
+            if reason ~= 'busy' then
+                reloadOwner = nil
+                if not reloaded then
+                    diagnose(previous, 'ERROR', '手动热重载MuAiGuide失败，保留当前实例', {
+                        path = MuAiGuideRoot .. 'MuAiGuide.lua',
+                    }, 'manual_reload_failed', 'Lifecycle')
+                    if type(previous.ShowMsgUI) == 'function' then
+                        previous.ShowMsgUI(3, { '重载MuAiGuide失败，当前实例已保留。' })
+                    end
+                end
+            end
+        end
     end
     if MuAiGuide and MuAiGuide.IsInit then
         if MuAiGuide.Reactions then MuAiGuide.Reactions.update() end
@@ -138,7 +219,7 @@ core.Update = function()
 end
 
 core.Draw = function()
-    if not waitingForArgus2 and MuAiGuide and MuAiGuide.IsInit then
+    if (not waitingForArgus2 or isArgusDrawingReady()) and MuAiGuide and MuAiGuide.IsInit then
         if MuAiGuide.Reactions then MuAiGuide.Reactions.draw() end
         MuAiGuide.DrawUIs()
     end

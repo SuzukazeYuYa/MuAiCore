@@ -10,13 +10,20 @@ local LogSystem = {}
 local DIAGNOSTIC_MAX_BYTES = 1024 * 1024
 local DIAGNOSTIC_MAX_FILES = 20
 local DIAGNOSTIC_MAX_LINE_BYTES = 16 * 1024
+local DIAGNOSTIC_MAX_FIELDS = 32
 local DIAGNOSTIC_THROTTLE_SECONDS = 10
+local DIAGNOSTIC_MAX_THROTTLES = 512
+local DIAGNOSTIC_MAX_ONCE_KEYS = 512
+local DIAGNOSTIC_FLUSH_MS = 1000
+local DIAGNOSTIC_BUFFER_BYTES = 64 * 1024
+local DIAGNOSTIC_BUFFER_LINES = 64
 local COMBAT_LOG_MAX_BYTES = 1024 * 1024
 local COMBAT_LOG_MAX_FILES = 1000
 local COMBAT_LOG_TRIM_BATCH = 32
 
 local onceLogData = {}
-local diagnosticOnceData = {}
+local diagnosticOnceData, diagnosticOnceKeys = {}, {}
+local nextDiagnosticOnce = 1
 local logCache = {}
 local logCacheBytes = 0
 local logCacheTruncated = false
@@ -33,6 +40,9 @@ local diagnosticState = {
     part = 1,
     sessionName = nil,
     throttles = {},
+    throttleCount = 0,
+    buffer = {},
+    bufferBytes = 0,
 }
 
 local logValue
@@ -96,15 +106,24 @@ local listFiles = function(path, matcher)
 end
 
 local trimFilesForNew = function(path, matcher, maxFiles)
-    local files = listFiles(path, matcher)
-    while #files >= maxFiles do
-        local oldest = table.remove(files, 1).name
-        if type(FileDelete) ~= 'function' or FileDelete(path .. '\\' .. oldest) ~= true then
+    local files, listed = listFiles(path, matcher)
+    if not listed then
+        consoleWrite('[WARN][LogSystem] 读取诊断日志目录失败：' .. path)
+        return false
+    end
+    local remaining = #files
+    for i = 1, #files do
+        if remaining < maxFiles then return true end
+        local oldest = files[i].name
+        local filePath = path .. '\\' .. oldest
+        if (type(FileDelete) == 'function' and FileDelete(filePath) == true)
+                or FileExists(filePath) == false then
+            remaining = remaining - 1
+        else
             consoleWrite('[WARN][LogSystem] 删除过期日志失败：' .. tostring(oldest))
-            return false
         end
     end
-    return true
+    return remaining < maxFiles
 end
 
 local function indexCombatLogs(path)
@@ -126,27 +145,28 @@ local function trimCombatLogsForSave(path)
         return true
     end
 
-    -- 批量腾出空间。删除失败时只移除已确认不存在的文件，保留下次重试的位置。
-    local removed = 0
-    for i = 1, count - COMBAT_LOG_MAX_FILES + COMBAT_LOG_TRIM_BATCH do
-        local name = files[i].name
-        local filePath = path .. '\\' .. name
-        local deleted = type(FileDelete) == 'function' and FileDelete(filePath) == true
-        if not deleted and FileExists(filePath) ~= false then
-            consoleWrite('[WARN][LogSystem] 删除过期战斗日志失败：' .. name)
-            break
+    -- 批量腾出空间。被占用的旧文件保留在索引中，下次再试。
+    local target = count - COMBAT_LOG_MAX_FILES + COMBAT_LOG_TRIM_BATCH
+    local removed, kept = 0, 0
+    for i = 1, count do
+        local entry = files[i]
+        local deleted = false
+        if removed < target then
+            local name = entry.name
+            local filePath = path .. '\\' .. name
+            deleted = (type(FileDelete) == 'function' and FileDelete(filePath) == true)
+                    or FileExists(filePath) == false
+            if not deleted then consoleWrite('[WARN][LogSystem] 删除过期战斗日志失败：' .. name) end
         end
-        removed = removed + 1
+        if deleted then
+            removed = removed + 1
+        else
+            kept = kept + 1
+            files[kept] = entry
+        end
     end
-    if removed > 0 then
-        for i = 1, count - removed do
-            files[i] = files[i + removed]
-        end
-        for i = count - removed + 1, count do
-            files[i] = nil
-        end
-    end
-    return #files < COMBAT_LOG_MAX_FILES
+    for i = kept + 1, count do files[i] = nil end
+    return kept < COMBAT_LOG_MAX_FILES
 end
 
 local function rememberCombatLog(name)
@@ -180,14 +200,53 @@ local getRoleByEntityID = function(entityID)
     return nil
 end
 
+local function plainScalar(value)
+    local kind = type(value)
+    return kind == 'nil' or kind == 'string' or kind == 'number' or kind == 'boolean'
+end
+
+-- 宿主实体可以通过元表读取字段。只在脱敏所需的字段或遍历顺序变化时重建规则。
+local contextParty, contextPartyRevision, emptyParty = {}, 0, {}
+local function partyRevision()
+    local party = activeGuide and activeGuide.Party
+    local valid = party == nil or type(party) == 'table'
+    local count, changed = 0, false
+    for role, member in pairs(valid and party or emptyParty) do
+        local name, id
+        local kind = type(member)
+        if kind == 'table' or kind == 'userdata' then
+            name, id = member.name, member.id
+        else
+            valid = false
+        end
+        if not plainScalar(role) or not plainScalar(name) or not plainScalar(id) then valid = false end
+
+        count = count + 1
+        local old = contextParty[count]
+        if old == nil or old.role ~= role or old.name ~= name or old.id ~= id then
+            local pattern, replacement
+            if name ~= nil and name ~= '' then
+                pattern = escapePattern(name)
+                replacement = tostring(role):gsub('%%', '%%%%')
+            end
+            contextParty[count] = {
+                role = role, name = name, id = id, pattern = pattern, replacement = replacement,
+            }
+            changed = true
+        end
+    end
+    if changed or count ~= #contextParty then
+        for i = #contextParty, count + 1, -1 do contextParty[i] = nil end
+        contextPartyRevision = contextPartyRevision + 1
+    end
+    if valid then return contextPartyRevision end
+end
+
 local safeString = function(str)
     str = tostring(str):gsub('\r', '\\r'):gsub('\n', '\\n')
-    if activeGuide ~= nil and activeGuide.Party ~= nil then
-        for job, member in pairs(activeGuide.Party) do
-            if member ~= nil and member.name ~= nil and member.name ~= '' then
-                str = str:gsub(escapePattern(member.name), tostring(job))
-            end
-        end
+    for i = 1, #contextParty do
+        local rule = contextParty[i]
+        if rule.pattern then str = str:gsub(rule.pattern, rule.replacement) end
     end
     return str
 end
@@ -241,11 +300,11 @@ local logTable = function(tbl, deep, seen)
     seen[tbl] = true
     local parts = {}
     local keys = sortedKeys(tbl)
-    for i = 1, math.min(#keys, 16) do
+    for i = 1, math.min(#keys, DIAGNOSTIC_MAX_FIELDS) do
         local key = keys[i]
         table.insert(parts, safeString(key) .. '=' .. logValue(tbl[key], deep + 1, seen))
     end
-    if #keys > 16 then
+    if #keys > DIAGNOSTIC_MAX_FIELDS then
         table.insert(parts, '...')
     end
     seen[tbl] = nil
@@ -303,11 +362,11 @@ local createDiagnosticSessionName = function()
     return candidate
 end
 
-local formatDiagnosticLine = function(level, moduleName, msg, data, formattedContext)
+local formatDiagnosticLine = function(level, moduleName, msg, data, formattedContext, formattedMessage)
     local line = '[' .. os.date('%Y-%m-%d %H:%M:%S') .. ']'
             .. '[' .. safeString(level) .. ']'
             .. '[' .. safeString(moduleName) .. '] '
-            .. safeString(msg)
+            .. (formattedMessage or safeString(msg))
     if data ~= nil then
         line = line .. '|' .. (formattedContext or logValue(data, 0, {}))
     end
@@ -363,29 +422,52 @@ local openDiagnosticFile = function()
     return true
 end
 
-local writeDiagnosticLine = function(line)
-    if diagnosticState.disabled then
-        return false
-    end
-    if diagnosticState.filePath == nil and not openDiagnosticFile() then
-        return false
-    end
-    local content = line .. '\n'
-    if diagnosticState.bytes > 0
-            and diagnosticState.bytes + #content > DIAGNOSTIC_MAX_BYTES
-    then
-        diagnosticState.part = diagnosticState.part + 1
-        diagnosticState.filePath = nil
-        if not openDiagnosticFile() then
-            return false
+local function diagnosticClock()
+    if type(Now) == 'function' then return Now() end
+    return os.time() * 1000
+end
+
+-- 一次写入多行。跨文件边界时按完整行分批，保留原有大小限制。
+local function flushDiagnosticLogs()
+    if diagnosticState.disabled then return false end
+    local lines = diagnosticState.buffer
+    if #lines == 0 then return true end
+    diagnosticState.buffer, diagnosticState.bufferBytes = {}, 0
+    local first = 1
+    while first <= #lines do
+        if diagnosticState.filePath == nil and not openDiagnosticFile() then return false end
+        local bytes, last = 0, first - 1
+        while last < #lines and diagnosticState.bytes + bytes + #lines[last + 1] <= DIAGNOSTIC_MAX_BYTES do
+            last = last + 1
+            bytes = bytes + #lines[last]
+        end
+        if last >= first then
+            local content = table.concat(lines, '', first, last)
+            if FileWrite(diagnosticState.filePath, content, true) ~= true then
+                consoleWrite('[ERROR][LogSystem] 追加诊断日志失败：' .. tostring(diagnosticState.filePath))
+                diagnosticState.disabled = true
+                return false
+            end
+            diagnosticState.bytes = diagnosticState.bytes + bytes
+            first = last + 1
+        end
+        if first <= #lines then
+            diagnosticState.part = diagnosticState.part + 1
+            diagnosticState.filePath = nil
         end
     end
-    if FileWrite(diagnosticState.filePath, content, true) ~= true then
-        consoleWrite('[ERROR][LogSystem] 追加诊断日志失败：' .. tostring(diagnosticState.filePath))
-        diagnosticState.disabled = true
-        return false
+    diagnosticState.lastFlushAt = diagnosticClock()
+    return true
+end
+
+local function queueDiagnosticLine(line, immediate)
+    if diagnosticState.disabled then return false end
+    local buffer = diagnosticState.buffer
+    buffer[#buffer + 1] = line .. '\n'
+    diagnosticState.bufferBytes = diagnosticState.bufferBytes + #line + 1
+    if immediate or #buffer >= DIAGNOSTIC_BUFFER_LINES or diagnosticState.bufferBytes >= DIAGNOSTIC_BUFFER_BYTES then
+        return flushDiagnosticLogs()
     end
-    diagnosticState.bytes = diagnosticState.bytes + #content
     return true
 end
 
@@ -398,11 +480,11 @@ local writeSuppressedSummary = function(cacheKey, state)
         return true
     end
     local summaryLevel = state.level or 'INFO'
-    local written = writeDiagnosticLine(formatDiagnosticLine(summaryLevel, state.moduleName,
+    local written = queueDiagnosticLine(formatDiagnosticLine(summaryLevel, state.moduleName,
             '重复诊断已节流', {
                 key = cacheKey,
                 originalLevel = summaryLevel,
-                originalMessage = state.message,
+                originalMessage = state.safeMessage,
                 repeats = state.suppressed,
                 windowSeconds = DIAGNOSTIC_THROTTLE_SECONDS,
             }))
@@ -410,20 +492,48 @@ local writeSuppressedSummary = function(cacheKey, state)
     return written
 end
 
-local flushDiagnosticSuppressed = function()
-    local keys = sortedKeys(diagnosticState.throttles)
-    for i = 1, #keys do
-        local key = keys[i]
-        writeSuppressedSummary(key, diagnosticState.throttles[key])
+-- 按最近一次写入顺序淘汰。过期键和满容量时的最旧键先写出已抑制次数。
+local function unlinkThrottle(state)
+    local previous, following = state.previous, state.following
+    if previous then previous.following = following else diagnosticState.oldestThrottle = following end
+    if following then following.previous = previous else diagnosticState.newestThrottle = previous end
+end
+
+local function appendThrottle(state)
+    local tail = diagnosticState.newestThrottle
+    state.previous, state.following = tail, nil
+    if tail then tail.following = state else diagnosticState.oldestThrottle = state end
+    diagnosticState.newestThrottle = state
+end
+
+local function evictThrottle(state)
+    writeSuppressedSummary(state.key, state)
+    unlinkThrottle(state)
+    diagnosticState.throttles[state.key] = nil
+    diagnosticState.throttleCount = diagnosticState.throttleCount - 1
+end
+
+local function expireThrottles(now)
+    local oldest = diagnosticState.oldestThrottle
+    while oldest do
+        local age = now - oldest.lastWrittenAt
+        if age >= 0 and age < DIAGNOSTIC_THROTTLE_SECONDS then return end
+        evictThrottle(oldest)
+        oldest = diagnosticState.oldestThrottle
+    end
+end
+
+local function flushDiagnosticSuppressed()
+    partyRevision()
+    expireThrottles(os.time())
+    local state = diagnosticState.oldestThrottle
+    while state do
+        writeSuppressedSummary(state.key, state)
+        state = state.following
     end
 end
 
 -- 固定字段的重复诊断可直接比较原值。复杂对象仍沿用原来的格式化逻辑。
-local function plainScalar(value)
-    local kind = type(value)
-    return kind == 'nil' or kind == 'string' or kind == 'number' or kind == 'boolean'
-end
-
 local function snapshotContext(data)
     if plainScalar(data) then return { kind = type(data), value = data } end
     if type(data) ~= 'table' or getmetatable(data) ~= nil then return nil end
@@ -431,7 +541,7 @@ local function snapshotContext(data)
     for key, value in pairs(data) do
         if not plainScalar(key) or not plainScalar(value) then return nil end
         count = count + 1
-        if count > 16 then return nil end
+        if count > DIAGNOSTIC_MAX_FIELDS then return nil end
         values[key] = value
     end
     return { kind = 'table', values = values, count = count }
@@ -449,72 +559,53 @@ local function sameContext(snapshot, data)
     return count == snapshot.count
 end
 
--- 职能、名字和实体 ID 会影响日志脱敏；这些值或遍历顺序改变后重新格式化。
-local contextParty, contextPartyRevision, emptyParty = {}, 0, {}
-local function partyRevision()
-    local party = activeGuide and activeGuide.Party
-    if party ~= nil and (type(party) ~= 'table' or getmetatable(party) ~= nil) then return nil end
-    local count, changed = 0, false
-    for role, member in pairs(party or emptyParty) do
-        if type(member) ~= 'table' or getmetatable(member) ~= nil
-                or not plainScalar(role) or not plainScalar(member.name) or not plainScalar(member.id) then
-            return nil
-        end
-        count = count + 1
-        local old = contextParty[count]
-        if old == nil or old.role ~= role or old.name ~= member.name or old.id ~= member.id then
-            changed = true
-        end
-    end
-    if changed or count ~= #contextParty then
-        contextParty = {}
-        for role, member in pairs(party or emptyParty) do
-            contextParty[#contextParty + 1] = { role = role, name = member.name, id = member.id }
-        end
-        contextPartyRevision = contextPartyRevision + 1
-    end
-    return contextPartyRevision
-end
-
-local writeDiagnostic = function(level, moduleName, msg, data, key)
+local writeDiagnostic = function(level, moduleName, msg, data, key, knownPartyRevision)
+    if diagnosticState.disabled then return false end
     level = string.upper(tostring(level or 'INFO'))
     moduleName = tostring(moduleName or 'Core')
     msg = tostring(msg or '')
+    local immediate = level == 'ERROR' or moduleName == 'Lifecycle' or moduleName == 'Bootstrap'
+    local revision = knownPartyRevision or partyRevision()
     local cacheKey = diagnosticKey(moduleName, key, msg)
     local now = os.time()
+    expireThrottles(now)
     local state = diagnosticState.throttles[cacheKey]
-    local revision = partyRevision()
-    local context, signature
-    if state ~= nil and revision ~= nil and state.partyRevision == revision
-            and state.level == level and state.message == msg and sameContext(state.contextSnapshot, data) then
-        context, signature = state.context, state.signature
+    local context, signature, formattedMessage
+    local cached = state ~= nil and revision ~= nil and state.partyRevision == revision
+            and state.level == level and state.message == msg and sameContext(state.contextSnapshot, data)
+    if cached then
+        context, signature, formattedMessage = state.context, state.signature, state.safeMessage
     else
         context = data ~= nil and logValue(data, 0, {}) or ''
-        signature = level .. '|' .. safeString(msg) .. '|' .. context
+        formattedMessage = safeString(msg)
+        signature = level .. '|' .. formattedMessage .. '|' .. context
     end
 
-    if state ~= nil and state.signature == signature
-            and now - state.lastWrittenAt < DIAGNOSTIC_THROTTLE_SECONDS
-    then
+    if state ~= nil and state.signature == signature then
+        if not cached then
+            state.message, state.contextSnapshot, state.partyRevision = msg, snapshotContext(data), revision
+        end
         state.suppressed = state.suppressed + 1
+        if immediate then flushDiagnosticLogs() end
         return false
     end
     if state ~= nil then
         writeSuppressedSummary(cacheKey, state)
+        unlinkThrottle(state)
+    else
+        if diagnosticState.throttleCount >= DIAGNOSTIC_MAX_THROTTLES then
+            evictThrottle(diagnosticState.oldestThrottle)
+        end
+        state = { key = cacheKey }
+        diagnosticState.throttles[cacheKey] = state
+        diagnosticState.throttleCount = diagnosticState.throttleCount + 1
     end
-    local written = writeDiagnosticLine(formatDiagnosticLine(level, moduleName, msg, data, context))
-    diagnosticState.throttles[cacheKey] = {
-        lastWrittenAt = now,
-        level = level,
-        message = msg,
-        moduleName = moduleName,
-        signature = signature,
-        context = context,
-        contextSnapshot = snapshotContext(data),
-        partyRevision = revision,
-        suppressed = 0,
-    }
-    return written
+    state.lastWrittenAt, state.level, state.message, state.moduleName = now, level, msg, moduleName
+    state.signature, state.context, state.safeMessage = signature, context, formattedMessage
+    state.contextSnapshot = snapshotContext(data)
+    state.partyRevision, state.suppressed = revision, 0
+    appendThrottle(state)
+    return queueDiagnosticLine(formatDiagnosticLine(level, moduleName, msg, data, context, formattedMessage), immediate)
 end
 
 local createLogFileName = function()
@@ -546,24 +637,35 @@ local createLogFileName = function()
     return true
 end
 
+-- 动态实体会产生新键。诊断缓存满时淘汰最早加入的键。
+local function getOnceRecord(eventName, key)
+    local cacheKey = eventName .. ':' .. tostring(key)
+    local record = diagnosticOnceData[cacheKey]
+    if record then return record, cacheKey end
+    local oldest = diagnosticOnceKeys[nextDiagnosticOnce]
+    if oldest then diagnosticOnceData[oldest] = nil end
+    diagnosticOnceKeys[nextDiagnosticOnce] = cacheKey
+    nextDiagnosticOnce = nextDiagnosticOnce % DIAGNOSTIC_MAX_ONCE_KEYS + 1
+    record = {}
+    diagnosticOnceData[cacheKey] = record
+    return record, cacheKey
+end
+
 local clearLogData = function()
     onceLogData = {}
-    diagnosticOnceData = {}
+    diagnosticOnceData, diagnosticOnceKeys = {}, {}
+    nextDiagnosticOnce = 1
     logCache = {}
     logCacheBytes = 0
     logCacheTruncated = false
     curFileName = nil
 end
 
-local clearAndNew = function()
-    clearLogData()
-    return createLogFileName()
-end
-
 local appendCombatLog = function(eventName, msg, data, force)
     if not logEnable(force) then
         return false
     end
+    partyRevision()
     local line = '[' .. getDebugTime() .. '][' .. eventName .. '] ' .. safeString(msg)
     if data ~= nil then
         line = line .. '|' .. logValue(data, 0, {})
@@ -616,6 +718,12 @@ local saveLog = function()
     return false
 end
 
+local function flushCombatLog()
+    if not saveLog() then return false end
+    clearLogData()
+    return true
+end
+
 ---@param M MuAiGuide
 LogSystem.init = function(M)
     activeGuide = M
@@ -626,12 +734,24 @@ LogSystem.init = function(M)
         return string.format('%.3f', tonumber(TensorReactions_CurrentCombatTimer) or 0)
     end
 
+    -- 普通诊断返回是否已接收。需要立刻读到文件时，显式调用 FlushDiagnosticLogs。
     M.Diagnostic = function(level, moduleName, msg, data, key)
         return writeDiagnostic(level, moduleName, msg, data, key)
     end
 
+    M.FlushDiagnosticLogs = flushDiagnosticLogs
+
+    M.FlushDiagnosticLogsIfDue = function()
+        if #diagnosticState.buffer == 0 then return end
+        local now = diagnosticClock()
+        if now < diagnosticState.lastFlushAt or now - diagnosticState.lastFlushAt >= DIAGNOSTIC_FLUSH_MS then
+            return flushDiagnosticLogs()
+        end
+    end
+
     M.DiagnosticFlush = function()
         flushDiagnosticSuppressed()
+        return flushDiagnosticLogs()
     end
 
     M.GetDiagnosticLogPath = function()
@@ -686,7 +806,9 @@ LogSystem.init = function(M)
         writeDiagnostic('DEBUG', moduleName or 'Console', msg, data, msg)
     end
 
+    partyRevision()
     openDiagnosticFile()
+    diagnosticState.lastFlushAt = diagnosticClock()
     -- 热重载先构建候选实例，旧实例随后才保存最后一份战斗日志。
     if MuAiGuide == nil or MuAiGuide == M then
         indexCombatLogs(getLogPath())
@@ -762,13 +884,13 @@ LogSystem.init = function(M)
     end
 
     local logLevelOnce = function(level, eventName, key, msg, data, force)
-        local cacheKey = eventName .. ':' .. tostring(key)
+        local record, cacheKey = getOnceRecord(eventName, key)
         local written = false
-        if not diagnosticOnceData[cacheKey] then
-            diagnosticOnceData[cacheKey] = true
+        if not record.diagnosed then
+            record.diagnosed = true
             written = writeDiagnostic(level, eventName, msg, data, key)
         end
-        if not logEnable(force) or onceLogData[cacheKey] then
+        if onceLogData[cacheKey] or not logEnable(force) then
             return written
         end
         onceLogData[cacheKey] = true
@@ -784,12 +906,16 @@ LogSystem.init = function(M)
     end
 
     M.LogOnce = function(eventName, key, msg, data, force)
-        writeDiagnostic('WARN', eventName, msg, data, key)
-        if not logEnable(force) then
-            return
+        local record, cacheKey = getOnceRecord(eventName, key)
+        -- 相同上下文无需每帧脱敏或读时钟。新证据仍交给诊断模块记录。
+        local revision = partyRevision()
+        if record.message ~= msg or revision == nil
+                or record.partyRevision ~= revision or not sameContext(record.context, data) then
+            record.diagnosed = true
+            record.message, record.context, record.partyRevision = msg, snapshotContext(data), revision
+            writeDiagnostic('WARN', eventName, msg, data, key, revision)
         end
-        local cacheKey = eventName .. ':' .. tostring(key)
-        if onceLogData[cacheKey] then
+        if onceLogData[cacheKey] or not logEnable(force) then
             return
         end
         onceLogData[cacheKey] = true
@@ -799,59 +925,49 @@ LogSystem.init = function(M)
     end
 
     M.LogSystemEnter = function()
-        if #logCache > 0 and not saveLog() then
-            return false
+        local saved = flushCombatLog()
+        if saved then
+            sessionActive = false
+            if logEnable() then saved = createLogFileName() end
         end
-        sessionActive = false
-        if logEnable() then
-            return clearAndNew()
-        end
-        clearLogData()
-        return true
+        flushDiagnosticLogs()
+        return saved
     end
 
     M.LogSystemLeave = function()
         if M.FlushPerformanceSummary then M.FlushPerformanceSummary('leave') end
         flushDiagnosticSuppressed()
-        if (#logCache > 0 or logCacheTruncated) and not saveLog() then
-            return false
-        end
-        clearLogData()
-        sessionActive = false
-        return true
+        local saved = flushCombatLog()
+        if saved then sessionActive = false end
+        flushDiagnosticLogs()
+        return saved
     end
 
     --- 日志系统-团灭
     M.LogSystemWipe = function()
         if M.FlushPerformanceSummary then M.FlushPerformanceSummary('wipe') end
         flushDiagnosticSuppressed()
-        if (#logCache > 0 or logCacheTruncated) and not saveLog() then
-            return false
+        local saved = flushCombatLog()
+        if saved then
+            sessionActive = false
+            if logEnable() then saved = createLogFileName() end
         end
-        sessionActive = false
-        if logEnable() then
-            return clearAndNew()
-        end
-        clearLogData()
-        return true
+        flushDiagnosticLogs()
+        return saved
     end
 
     --- 日志系统初始化（需要在副本初始化时候调用）
     M.LogSystemInit = function()
         if not logEnable() then
-            if (#logCache > 0 or logCacheTruncated) and not saveLog() then
+            if not flushCombatLog() then
                 return false
             end
-            clearLogData()
             sessionActive = false
             return true
         end
         -- 如果 wipe 触发失败数据没有清空，在下一次初始化时保存上一把并新建日志。
         if sessionActive then
-            if (#logCache > 0 or logCacheTruncated) and not saveLog() then
-                return false
-            end
-            if not clearAndNew() then
+            if not flushCombatLog() or not createLogFileName() then
                 return false
             end
         elseif curFileName == nil and not createLogFileName() then
@@ -866,6 +982,9 @@ LogSystem.init = function(M)
         maxFiles = DIAGNOSTIC_MAX_FILES,
         maxLineBytes = DIAGNOSTIC_MAX_LINE_BYTES,
         throttleSeconds = DIAGNOSTIC_THROTTLE_SECONDS,
+        maxThrottles = DIAGNOSTIC_MAX_THROTTLES,
+        maxOnceKeys = DIAGNOSTIC_MAX_ONCE_KEYS,
+        flushIntervalMs = DIAGNOSTIC_FLUSH_MS,
     }
 end
 

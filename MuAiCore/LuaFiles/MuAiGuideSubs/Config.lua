@@ -145,27 +145,11 @@ Config.init = function(M)
             return true
         end
         if not visit(left, right) then return nil end
-        local plan = { tables = {}, flat = {} }
-        for _, node in ipairs(nodes) do
-            for _, side in ipairs({ node.left, node.right }) do
-                plan.tables[#plan.tables + 1] = side
-                plan.flat[#plan.flat + 1] = side
-                plan.flat[#plan.flat + 1] = node.count
-                for key, value in pairs(side) do
-                    plan.flat[#plan.flat + 1] = key
-                    plan.flat[#plan.flat + 1] = value
-                end
-            end
-        end
-        return { left = left, right = right, nodes = nodes, compare = table.deepcompare, nativePlan = plan }
+        return { left = left, right = right, nodes = nodes, compare = table.deepcompare }
     end
     local function isUnchanged(check, left, right)
         if check == nil or check.left ~= left or check.right ~= right
                 or check.compare ~= table.deepcompare then return false end
-        if M.NativeCore and type(M.NativeCore.configUnchanged) == 'function' then
-            local unchanged = M.NativeCore.configUnchanged(check.nativePlan)
-            if unchanged ~= nil then return unchanged end
-        end
         for i = 1, #check.nodes do
             local node = check.nodes[i]
             if getmetatable(node.left) ~= nil or getmetatable(node.right) ~= nil then return false end
@@ -187,6 +171,10 @@ Config.init = function(M)
     local saveRetryInterval = 5000
     local function saveChangedConfig(path, fileName, curConfig, preConfig, configName)
         local saveFile = path .. '\\' .. fileName
+        local lastFailure = failedSaves[saveFile]
+        if lastFailure ~= nil and TimeSince(lastFailure) < saveRetryInterval then
+            return false
+        end
         if isUnchanged(unchangedChecks[saveFile], curConfig, preConfig) then
             failedSaves[saveFile] = nil
             return nil
@@ -197,10 +185,6 @@ Config.init = function(M)
             return nil
         end
         unchangedChecks[saveFile] = nil
-        local lastFailure = failedSaves[saveFile]
-        if lastFailure ~= nil and TimeSince(lastFailure) < saveRetryInterval then
-            return false
-        end
         local ok, saved = pcall(function()
             if not FolderExists(path) and FolderCreate(path) ~= true then
                 return false
@@ -219,6 +203,8 @@ Config.init = function(M)
     M.LoadDefWithOutRaidSetting = function()
         local oldConfig = M.Config.Main
         M.Config.Main = M.CreateDefMainCfg()
+        M.Config.Main.UpdateBranch = oldConfig.UpdateBranch or M.Config.Main.UpdateBranch
+        M.Config.Main.DownLoadSource = oldConfig.DownLoadSource or M.Config.Main.DownLoadSource
         M.Config.Main.DrawBlackList = oldConfig.DrawBlackList
         M.Config.Main.M11SExDraw = oldConfig.M11SExDraw
         M.Config.Main.M11SOrbitalOmenAllMelee = oldConfig.M11SOrbitalOmenAllMelee
@@ -635,15 +621,16 @@ Config.init = function(M)
     end
 
     M.DumCfgJobChange = function()
-        if Player == nil or Player.job == nil then
+        local job = Player and Player.job
+        if job == nil or job == 0 then
             return
         end
-        local filePath = M.Config.DmuMitig .. '\\' .. Player.job
+        local filePath = M.Config.DmuMitig .. '\\' .. job
         M.Config.DmuMitigJobConfigs = M.LoadFileList(filePath, { 'Config.lua' })
         M.Config.DmuMitigNewMode = false
         local defCfg = M.CreateDmuMigCfg()
         local curCfg = M.LoadConfig(filePath, 'Config.lua', defCfg)
-        if M.IsTank(Player.job) then
+        if M.IsTank(job) then
             M.Config.DmuCatZCfg = curCfg
             M.Config.DmuCatZCfgPrevious = table.deepcopy(curCfg)
         else
@@ -677,6 +664,9 @@ Config.init = function(M)
             FolderCreate(path)
         end
         local items = FolderList(path)
+        if type(items) ~= 'table' then
+            return files
+        end
         if except ~= nil then
             for i = 1, #items do
                 if not table.contains(except, items[i]) then
@@ -713,7 +703,7 @@ Config.init = function(M)
     end
 
     --- 将表格序列化到文件
-    M.SaveFileConfig = function(path, fileName, table)
+    M.SaveFileConfig = function(path, fileName, config)
         if not M.IsValidConfigName(fileName) then
             M.ShowMsgUI(3, { '配置名不合法，已拒绝保存。' })
             return false
@@ -722,7 +712,7 @@ Config.init = function(M)
         if (not FolderExists(path)) then
             FolderCreate(path)
         end
-        if FileSave(saveFile, table) then
+        if FileSave(saveFile, config) then
             M.ShowMsgUI(3, { ('已将当前设置保存到配置[' .. fileName .. ']！') })
             return true
         end

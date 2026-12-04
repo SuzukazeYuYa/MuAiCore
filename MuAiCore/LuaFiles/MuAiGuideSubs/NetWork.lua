@@ -75,7 +75,7 @@ local function parseSponsorsList(text)
         return nil, 'invalid response size'
     end
 
-    local index = skipWhitespace(text, 1)
+    local index = skipWhitespace(text, text:sub(1, 3) == '\239\187\191' and 4 or 1)
     local keyword
     keyword, index = parseIdentifier(text, index)
     if keyword ~= 'return' then
@@ -171,24 +171,41 @@ local function parseSponsorsList(text)
     return result
 end
 
-local function saveSponsorIcon(path, body)
+local function saveSponsorIcon(directory, path, body)
     if body:sub(1, 8) ~= '\137PNG\r\n\26\n' then return false, 'invalid PNG response' end
-    local file, err = io.open(path, 'wb')
+    if FileExists(path) then return true end
+    if not FolderExists(directory) then
+        local parent = directory:match('^(.*)/[^/]+$')
+        if parent and not FolderExists(parent) then FolderCreate(parent) end
+        FolderCreate(directory)
+        if not FolderExists(directory) then return false, '无法创建赞助头像目录' end
+    end
+    local pid = type(GetCurrentPID) == 'function' and tonumber(GetCurrentPID())
+    local temporary = path .. (pid and pid > 0 and pid % 1 == 0 and ('.' .. pid) or '') .. '.tmp'
+    local file, err = io.open(temporary, 'wb')
     if file == nil then return false, err end
     local ok, written, writeError = pcall(file.write, file, body)
     local closeOk, closed, closeError = pcall(file.close, file)
-    if not ok or not written or not closeOk or not closed then
-        -- A failed write must not leave a partial file that looks cached forever.
-        local removed = FileDelete(path)
-        return false, tostring(not ok and written or writeError or not closeOk and closed or closeError)
-                .. (removed ~= true and '; partial icon cleanup failed' or '')
+    local alreadySaved = false
+    if ok and written and closeOk and closed then
+        -- 完整关闭临时文件后再用同目录改名发布，纹理读取不会看到半个 PNG。
+        local renamed
+        renamed, err = os.rename(temporary, path)
+        if renamed then return true end
+        alreadySaved = FileExists(path)
+    else
+        err = not ok and written or writeError or not closeOk and closed or closeError
     end
-    return true
+    FileDelete(temporary)
+    if FileExists(temporary) then return false, tostring(err) .. '，临时头像清理失败' end
+    if alreadySaved then return true end
+    return false, err
 end
 
 ---@param M MuAiGuide
 NetWork.init = function(M)
     M.FinalSponsorList = nil
+    M.SponsorIconsRevision = M.SponsorIconsRevision or 0
     M.LocalSponsorList = {
         { id = 'W', icon = 'W' },
         { id = 'Master Lee', icon = 'MasterLee' },
@@ -215,20 +232,22 @@ NetWork.init = function(M)
     M.ShuffleListInPlace(M.LocalSponsorList)
     M.ShuffleListInPlace(M.ThxList)
     M.ParseSponsorsList = parseSponsorsList
-    -- Sponsor icons are still fetched only when missing.
+    -- 只补下载本地缺失的头像。
     local downloadSponsorIcons = function()
         local iconUrl = "https://muai-guide-main-1435131442.cos.ap-shanghai.myqcloud.com/HeadIcons/"
+        local iconDirectory = (GetLuaModsPath() .. 'MuAiCore/Image/HeadIcons'):gsub('\\', '/')
         local scheduledDownloads = 0
         for _, spName in pairs(M.FinalSponsorList) do
-            local iconPath = GetLuaModsPath() .. 'MuAiCore/Image/HeadIcons/' .. spName.icon .. '.png'
-            iconPath = string.gsub(iconPath, "\\", "/")
+            local iconPath = iconDirectory .. '/' .. spName.icon .. '.png'
             if not FileExists(iconPath) and scheduledDownloads < 4 then
                 local url = iconUrl .. spName.icon .. '.png'
                 local started, startError = M.WebRequestAsync('sponsor_icon_' .. spName.icon, url,
                         function(body, requestError)
                             local saved, saveError = false, requestError
-                            if body ~= nil then saved, saveError = saveSponsorIcon(iconPath, body) end
-                            if not saved then
+                            if body ~= nil then saved, saveError = saveSponsorIcon(iconDirectory, iconPath, body) end
+                            if saved then
+                                M.SponsorIconsRevision = M.SponsorIconsRevision + 1
+                            else
                                 M.LogOnce('Network', 'sponsor-icon-' .. spName.icon,
                                         '赞助头像下载失败，已跳过缺失头像', { icon = spName.icon, err = saveError }, true)
                             end
@@ -245,7 +264,7 @@ NetWork.init = function(M)
     end
 
     M.GetSponsorsList = function()
-        -- Startup/UI can use the bundled list before any remote request completes.
+        -- 启动后先显示本地名单，等远端请求完成再更新。
         M.FinalSponsorList = M.LocalSponsorList
         M.ShuffleListInPlace(M.FinalSponsorList)
         local function complete(resp, requestError)

@@ -34,23 +34,33 @@ return function(R)
             end
         end
     end
+    local function invalidate()
+        R.Roster._record, R.Roster._bySlot = nil, {}
+        return nil, R.Roster._bySlot
+    end
+    local function refreshSlots(record, byGuid, bySlot)
+        for guid, slot in pairs(record.members) do
+            local e = byGuid[guid]
+            bySlot[slot], record.names[guid] = e, e.name
+        end
+    end
     local function resolve()
-        local function invalidate()
-            R.Roster._key,R.Roster._record,R.Roster._bySlot=nil,nil,{}
-            return nil,R.Roster._bySlot
-        end
         if R.Settings.Roster.enabled==false then return invalidate() end
-        local t=Now()
-        if R.Roster._next and t<R.Roster._next then return R.Roster._record,R.Roster._bySlot or {} end
-        R.Roster._next=t+500
         local party=R.partyInfo();if #party~=8 then return invalidate() end
-        local byGuid,key={},{}
+        local cached = R.Roster._record
+        local sameJobs = cached ~= nil
+        local byGuid = {}
         for _,e in ipairs(party) do
-            if type(e.guid)~="string" or e.guid=="" then return invalidate() end
-            byGuid[e.guid]=e;key[#key+1]=e.guid..":"..e.job
+            local guid = e.guid
+            if type(guid) ~= 'string' or guid == '' or byGuid[guid] then return invalidate() end
+            byGuid[guid] = e
+            if sameJobs and cached.jobs[guid] ~= e.job then sameJobs = false end
         end
-        table.sort(key);key=table.concat(key,"|")
-        if R.Roster._key==key then return R.Roster._record,R.Roster._bySlot end
+        -- 职能分配可以复用，重连后的实体 ID 和坐标要用本次读取的快照。
+        if sameJobs then
+            refreshSlots(cached, byGuid, R.Roster._bySlot)
+            return cached, R.Roster._bySlot
+        end
         local record,bestMissing,bestUsed
         for _,candidate in ipairs(R.RosterProfiles.rosters or {}) do
             local size,missing=0,0
@@ -68,24 +78,29 @@ return function(R)
             end
         end
         fill(members,sortedMembers(party))
-        local bySlot={};for guid,slot in pairs(members) do bySlot[slot]=byGuid[guid] end
+        local bySlot={}
         local resolved={members=members,confirmed=record and record.confirmed or false,jobs={},names={}}
-        for _,e in ipairs(party) do resolved.jobs[e.guid],resolved.names[e.guid]=e.job,e.name end
-        R.Roster._key,R.Roster._record,R.Roster._bySlot=key,resolved,bySlot
+        for guid,e in pairs(byGuid) do resolved.jobs[guid]=e.job end
+        refreshSlots(resolved, byGuid, bySlot)
+        R.Roster._record,R.Roster._bySlot=resolved,bySlot
         return resolved,bySlot
     end
     function R.Roster.current() return (resolve()) end
-    function R.Roster.order(order)
-        local _,bySlot=resolve();local result={}
+    local function orderEntities(order, bySlot)
+        local result={}
         local list=type(order)=="table" and order or orders[order]
         if not list then list={};for slot in tostring(order):gmatch("[THMR][12]") do list[#list+1]=slot end end
         for _,slot in ipairs(list) do if bySlot[slot] then result[#result+1]=bySlot[slot] end end
         return result
     end
+    function R.Roster.order(order)
+        local _, bySlot = resolve()
+        return orderEntities(order, bySlot)
+    end
     function R.Roster.prio(order)
         local result={byId={},byRank={},bySlot={}}
         local _,bySlot=resolve()
-        for rank,e in ipairs(R.Roster.order(order)) do result.byId[e.id]=rank;result.byRank[rank]=e.id end
+        for rank,e in ipairs(orderEntities(order, bySlot)) do result.byId[e.id]=rank;result.byRank[rank]=e.id end
         for slot,e in pairs(bySlot) do result.bySlot[slot]=result.byId[e.id] end
         return result
     end

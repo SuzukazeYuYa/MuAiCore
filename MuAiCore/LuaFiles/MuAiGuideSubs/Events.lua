@@ -4,28 +4,11 @@ local Events = {}
     事件模块
 ===========================
 ]]
-local lastMap, lastJob
 local autoPopMap = { 887, 968, 1238, 1122, 1325, 1327, 1317, 1363 }
-local partyLoadRetry
 local partyLoadRetryInterval = 500
 local partyLoadRetryTimeout = 15000
----@type MuAiGuide
-local MG
-local lastBattleTime = 0
-local curState = FFXIV_Common_BotRunning
-local rangeStyles
-
--- 每个副本阶段从第一帧开始抽取 1/8，阶段结束才写汇总。
-local stageWindow
-local summaryNumber = 0
 local p1RaidSections = { 'kickRead', 'kickDraw', 'phaseBuffRead', 'subOther', 'commonDraw', 'commonGuide', 'dispatch' }
-
-local function writePerformanceSummary(name, message, summary, key)
-    local ok, err = pcall(MG.Diagnostic, 'INFO', name, message, summary, key)
-    if not ok and type(d) == 'function' then
-        d('[MuAiCore][' .. name .. '] 写入抽样汇总失败：' .. tostring(err))
-    end
-end
+local gradientLevels = 32
 
 local function percentileUpper(window, fraction)
     local rank = math.ceil(window.summary.samples * fraction)
@@ -35,72 +18,6 @@ local function percentileUpper(window, fraction)
         if seen >= rank then return bucket / 10 end
     end
     return '>20'
-end
-
-local function finishStageSample(reason)
-    local window = stageWindow
-    if window == nil then return end
-    stageWindow = nil
-    local summary = window.summary
-    if summary.samples > 0 then
-        -- 同一阶段在短时间重开且计时相同，也应写出各自的汇总。
-        summaryNumber = summaryNumber + 1
-        summary.summaryNumber = summaryNumber
-        summary.endReason = reason
-        summary.p95UpperMs = percentileUpper(window, 0.95)
-        summary.p99UpperMs = percentileUpper(window, 0.99)
-        writePerformanceSummary('RaidPerformance', '副本阶段引导更新抽样', summary,
-                'update_summary_' .. summary.mapId .. '_' .. summary.phase)
-    end
-    local details = window.raidSummary
-    if details and details.samples > 0 then
-        details.summaryNumber = summaryNumber
-        details.endReason = reason
-        writePerformanceSummary('P1RaidPerformance', '妖星 P1 副本更新分段抽样', details, 'p1_raid_summary')
-    end
-end
-
-local function beginStageSample()
-    local raid = MG.CurRaidScript
-    local phase, stage, pull
-    if raid and raid.GetPerformanceStage and type(PerfClock) == 'function' then
-        phase, stage, pull = raid.GetPerformanceStage()
-    end
-    local window = stageWindow
-    if window and (raid ~= window.raid or phase ~= window.summary.phase or pull ~= window.pull) then
-        finishStageSample('stage-change')
-        window = nil
-    end
-    if not phase then return end
-    if not window then
-        window = {
-            raid = raid, pull = pull, frames = 0, buckets = {},
-            summary = {
-                mapId = raid.MapId, raid = raid.NameCN, phase = phase,
-                samples = 0, over3ms = 0, over5ms = 0, peakMs = 0,
-                slowPrep = 0, slowRaid = 0, slowTarget = 0, slowOther = 0,
-            },
-        }
-        if raid.MapId == 1363 and phase == 'P1' then
-            window.raidTiming, window.raidSections = {}, {}
-            window.raidSummary = {
-                mapId = raid.MapId, phase = phase,
-                samples = 0, kickScans = 0, kickCarrierScans = 0, phaseBuffSamples = 0,
-                over3ms = 0, peakMs = 0, subOtherPeakMs = 0, slowest = {},
-            }
-            for _, section in ipairs(p1RaidSections) do window.raidSummary.slowest[section] = 0 end
-        end
-        stageWindow = window
-    end
-    window.frames = window.frames + 1
-    if window.frames % 8 == 1 then
-        local timing = window.raidTiming
-        if timing then
-            timing.subMs, timing.kickReadMs, timing.kickDrawMs, timing.phaseBuffReadMs = nil, nil, 0, nil
-            timing.kickTeamScan, timing.kickCarrierScan = nil, nil
-        end
-        return PerfClock(), stage, window, timing
-    end
 end
 
 local function recordP1RaidSample(window, stage, elapsed)
@@ -142,7 +59,7 @@ local function recordStageSample(window, stage, start, beforeRaid, afterRaid, be
     local total = finish - start
     local summary = window.summary
     summary.samples = summary.samples + 1
-    local bucket = math.min(201, math.ceil(total * 10))
+    local bucket = math.max(0, math.min(201, math.ceil(total * 10)))
     window.buckets[bucket] = (window.buckets[bucket] or 0) + 1
     local prep, raid, target = beforeRaid - start, afterRaid - beforeRaid, afterTarget - beforeTarget
     local other = (beforeTarget - afterRaid) + (finish - afterTarget)
@@ -161,350 +78,391 @@ local function recordStageSample(window, stage, start, beforeRaid, afterRaid, be
     end
 end
 
-local isPartyReady = function()
-    local count = MG.GetPartyCnt()
-    return (count == 4 or count == 8) and MG.SelfPos ~= nil
-end
+---@param M MuAiGuide
+Events.init = function(M)
+    local lastMap, lastJob, partyLoadRetry
+    local lastBattleTime = 0
+    local curState = FFXIV_Common_BotRunning
+    local rangeStyles = {}
 
-local loadParty = function()
-    MG.LoadParty()
-    if isPartyReady() then
-        partyLoadRetry = nil
-        return
-    end
-    local now = Now()
-    partyLoadRetry = {
-        mapId = Player.localmapid,
-        startedAt = now,
-        lastAttemptAt = now,
-    }
-end
+    -- 每个副本阶段从第一帧开始抽取 1/8，阶段结束才写汇总。
+    local stageWindow
+    local summaryNumber = 0
 
-local retryPartyLoad = function(mapId)
-    local retry = partyLoadRetry
-    if retry == nil then
-        return
-    end
-    if mapId ~= retry.mapId or not table.contains(autoPopMap, mapId) then
-        partyLoadRetry = nil
-        return
-    end
-    if isPartyReady() then
-        partyLoadRetry = nil
-        return
-    end
-    if TimeSince(retry.startedAt) >= partyLoadRetryTimeout then
-        partyLoadRetry = nil
-        MG.LogOnce('Events', 'party_load_retry_timeout_' .. tostring(retry.mapId),
-                '进入副本后小队职能初始化超时', { mapId = retry.mapId })
-        return
-    end
-    if TimeSince(retry.lastAttemptAt) < partyLoadRetryInterval then
-        return
-    end
-    retry.lastAttemptAt = Now()
-    local members = MG.GetPartyPlayers()
-    local memberCount = table.size(members or {})
-    if memberCount ~= 4 and memberCount < 8 then
-        return
-    end
-    MG.LoadParty()
-    if isPartyReady() then
-        partyLoadRetry = nil
-    end
-end
-
-local doPop = function()
-    loadParty()
-    if MG.MainUI.tabs ~= nil then
-        for i = 1, 6 do
-            MG.MainUI.tabs.tabs[i].isselected = i == 1
+    local function writePerformanceSummary(name, message, summary, key)
+        local ok, err = pcall(M.Diagnostic, 'INFO', name, message, summary, key)
+        if not ok and type(d) == 'function' then
+            d('[MuAiCore][' .. name .. '] 写入抽样汇总失败：' .. tostring(err))
         end
     end
-    MG.OpenUI("MainUI")
-end
 
-local checkAndPopMainUI = function()
-    MG.CloseAllUI()
-    if table.contains(autoPopMap, Player.localmapid) then
-        if Player.localmapid == 1363 then
-            -- 绝妖星
-            if MG.Config.DmuCfg.Enable then
+    local function finishStageSample(reason)
+        local window = stageWindow
+        if window == nil then return end
+        stageWindow = nil
+        local summary = window.summary
+        if summary.samples > 0 then
+            -- 同一阶段在短时间重开且计时相同，也应写出各自的汇总。
+            summaryNumber = summaryNumber + 1
+            summary.summaryNumber = summaryNumber
+            summary.endReason = reason
+            summary.p95UpperMs = percentileUpper(window, 0.95)
+            summary.p99UpperMs = percentileUpper(window, 0.99)
+            writePerformanceSummary('RaidPerformance', '副本阶段引导更新抽样', summary,
+                    'update_summary_' .. summary.mapId .. '_' .. summary.phase)
+        end
+        local details = window.raidSummary
+        if details and details.samples > 0 then
+            details.summaryNumber = summaryNumber
+            details.endReason = reason
+            writePerformanceSummary('P1RaidPerformance', '妖星 P1 副本更新分段抽样', details, 'p1_raid_summary')
+        end
+    end
+
+    local function beginStageSample()
+        local raid = M.CurRaidScript
+        local phase, stage, pull
+        if raid and raid.GetPerformanceStage and type(PerfClock) == 'function' then
+            phase, stage, pull = raid.GetPerformanceStage()
+        end
+        local window = stageWindow
+        if window and (raid ~= window.raid or phase ~= window.summary.phase or pull ~= window.pull) then
+            finishStageSample('stage-change')
+            window = nil
+        end
+        if not phase then return end
+        if not window then
+            window = {
+                raid = raid, pull = pull, frames = 0, buckets = {},
+                summary = {
+                    mapId = raid.MapId, raid = raid.NameCN, phase = phase,
+                    samples = 0, over3ms = 0, over5ms = 0, peakMs = 0,
+                    slowPrep = 0, slowRaid = 0, slowTarget = 0, slowOther = 0,
+                },
+            }
+            if raid.MapId == 1363 and phase == 'P1' then
+                window.raidTiming, window.raidSections = {}, {}
+                window.raidSummary = {
+                    mapId = raid.MapId, phase = phase,
+                    samples = 0, kickScans = 0, kickCarrierScans = 0, phaseBuffSamples = 0,
+                    over3ms = 0, peakMs = 0, subOtherPeakMs = 0, slowest = {},
+                }
+                for _, section in ipairs(p1RaidSections) do window.raidSummary.slowest[section] = 0 end
+            end
+            stageWindow = window
+        end
+        window.frames = window.frames + 1
+        if window.frames % 8 == 1 then
+            local timing = window.raidTiming
+            if timing then
+                timing.subMs, timing.kickReadMs, timing.kickDrawMs, timing.phaseBuffReadMs = nil, nil, 0, nil
+                timing.kickTeamScan, timing.kickCarrierScan = nil, nil
+            end
+            return PerfClock(), stage, window, timing
+        end
+    end
+
+    local isPartyReady = function()
+        local count = M.GetPartyCnt()
+        return (count == 4 or count == 8) and M.SelfPos ~= nil
+    end
+
+    local loadParty = function()
+        M.LoadParty()
+        if isPartyReady() then
+            partyLoadRetry = nil
+            return
+        end
+        local now = Now()
+        partyLoadRetry = {
+            mapId = Player.localmapid,
+            startedAt = now,
+            lastAttemptAt = now,
+        }
+    end
+
+    local retryPartyLoad = function(mapId)
+        local retry = partyLoadRetry
+        if retry == nil then
+            return
+        end
+        if mapId ~= retry.mapId or not table.contains(autoPopMap, mapId) then
+            partyLoadRetry = nil
+            return
+        end
+        if isPartyReady() then
+            partyLoadRetry = nil
+            return
+        end
+        if TimeSince(retry.startedAt) >= partyLoadRetryTimeout then
+            partyLoadRetry = nil
+            M.LogOnce('Events', 'party_load_retry_timeout_' .. tostring(retry.mapId),
+                    '进入副本后小队职能初始化超时', { mapId = retry.mapId })
+            return
+        end
+        if TimeSince(retry.lastAttemptAt) < partyLoadRetryInterval then
+            return
+        end
+        retry.lastAttemptAt = Now()
+        local members = M.GetPartyPlayers()
+        local memberCount = table.size(members or {})
+        if memberCount ~= 4 and memberCount < 8 then
+            return
+        end
+        M.LoadParty()
+        if isPartyReady() then
+            partyLoadRetry = nil
+        end
+    end
+
+    local doPop = function()
+        loadParty()
+        if M.MainUI.tabs ~= nil then
+            for i = 1, 6 do
+                M.MainUI.tabs.tabs[i].isselected = i == 1
+            end
+        end
+        M.OpenUI("MainUI")
+    end
+
+    local checkAndPopMainUI = function()
+        M.CloseAllUI()
+        if table.contains(autoPopMap, Player.localmapid) then
+            if Player.localmapid == 1363 then
+                -- 绝妖星
+                if M.Config.DmuCfg.Enable then
+                    doPop()
+                end
+            else
                 doPop()
             end
-        else
-            doPop()
         end
     end
-end
 
-local isDrawBlackListOn = function()
-    return MG.Config.Main.DrawBlackListEnable
-            and MG.Config.Main.DrawBlackList
-            and table.size(MG.Config.Main.DrawBlackList) > 0
-end
+    local isDrawBlackListOn = function()
+        return M.Config.Main.DrawBlackListEnable
+                and M.Config.Main.DrawBlackList
+                and table.size(M.Config.Main.DrawBlackList) > 0
+    end
 
---- 绘图黑名单控制
-local disableDrawCheck = function()
-    if isDrawBlackListOn() then
-        if lastMap ~= Player.localmapid then
-            if table.contains(MG.Config.Main.DrawBlackList, Player.localmapid) then
-                MG.InfoNoLog("进入绘制黑名单区域，MoogleTelegraphs的[敌人范围]已关闭。")
-                MoogleTelegraphs.Settings.DrawEnemyAoE = false
-            elseif table.contains(MG.Config.Main.DrawBlackList, lastMap) then
-                MG.InfoNoLog("离开绘制黑名单区域，MoogleTelegraphs的[敌人范围]已开启。")
+    --- 绘图黑名单控制
+    local disableDrawCheck = function(previousMap)
+        if isDrawBlackListOn() then
+            if previousMap ~= Player.localmapid then
+                if table.contains(M.Config.Main.DrawBlackList, Player.localmapid) then
+                    M.InfoNoLog("进入绘制黑名单区域，MoogleTelegraphs的[敌人范围]已关闭。")
+                    MoogleTelegraphs.Settings.DrawEnemyAoE = false
+                elseif table.contains(M.Config.Main.DrawBlackList, previousMap) then
+                    M.InfoNoLog("离开绘制黑名单区域，MoogleTelegraphs的[敌人范围]已开启。")
+                    MoogleTelegraphs.Settings.DrawEnemyAoE = true
+                end
+            end
+        end
+    end
+
+    local MoogleExCheck = function(previousMap)
+        if MoogleTelegraphs and MoogleTelegraphs.Settings then
+            disableDrawCheck(previousMap)
+            if isDrawBlackListOn()
+                    and not table.contains(M.Config.Main.DrawBlackList, Player.localmapid)
+                    and MoogleTelegraphs and MoogleTelegraphs.Settings
+                    and MoogleTelegraphs.Settings.DrawEnemyAoE == false
+            then
                 MoogleTelegraphs.Settings.DrawEnemyAoE = true
+                M.Info("当前已由MuAiCore管理莫古力敌人范围开关，检测MoogleTelegraphs的[敌人范围]被关闭，已将其恢复到开启状态。")
             end
         end
     end
-end
 
-local MoogleExCheck = function()
-    if MoogleTelegraphs and MoogleTelegraphs.Settings then
-        disableDrawCheck()
-        if isDrawBlackListOn()
-                and not table.contains(MG.Config.Main.DrawBlackList, Player.localmapid)
-                and MoogleTelegraphs and MoogleTelegraphs.Settings
-                and MoogleTelegraphs.Settings.DrawEnemyAoE == false
-        then
-            MoogleTelegraphs.Settings.DrawEnemyAoE = true
-            MG.Info("当前已由MuAiCore管理莫古力敌人范围开关，检测MoogleTelegraphs的[敌人范围]被关闭，已将其恢复到开启状态。")
+    -- 各调用点独立缓存画笔，渐变只使用固定的透明度档位。
+    local function getRangeDrawer(key, color, opacity, width)
+        local r, g, b, a = color.r, color.g, color.b, color.a
+        local shapeDrawer = Argus2.ShapeDrawer
+        local style = rangeStyles[key]
+        if style == nil or style.r ~= r or style.g ~= g or style.b ~= b or style.a ~= a
+                or style.width ~= width or style.factory ~= shapeDrawer.new then
+            style = {
+                r = r, g = g, b = b, a = a, width = width, factory = shapeDrawer.new,
+                fill = GUI:ColorConvertFloat4ToU32(r, g, b, 0), drawers = {},
+            }
+            rangeStyles[key] = style
         end
-    end
-end
-
--- 每个调用点的内外圈独占样式。渐变透明度按原有 U32 颜色复用。
-local function getRangeDrawer(key, color, alpha, width)
-    local r, g, b = color.r, color.g, color.b
-    local shapeDrawer = Argus2.ShapeDrawer
-    local style = rangeStyles[key]
-    if style == nil or style.r ~= r or style.g ~= g or style.b ~= b
-            or style.width ~= width or style.factory ~= shapeDrawer.new then
-        style = {
-            r = r, g = g, b = b, width = width, factory = shapeDrawer.new,
-            fill = GUI:ColorConvertFloat4ToU32(r, g, b, 0), outlines = {},
-        }
-        rangeStyles[key] = style
-    end
-    local outline = GUI:ColorConvertFloat4ToU32(r, g, b, alpha)
-    local drawer = style.outlines[outline]
-    if drawer == nil then
-        drawer = shapeDrawer:new(style.fill, style.fill, style.fill, outline, width)
-        style.outlines[outline] = drawer
-    end
-    return drawer
-end
-
-local attackRangeReMake = function(player)
-    if not MG.Config.Main.AttackRangeReplace
-            or MoogleTelegraphs == nil or MoogleTelegraphs.Settings == nil
-            or player == nil or player.pos == nil
-    then
-        return
-    end
-    local curTarget = TensorCore.mGetTarget()
-    if curTarget == nil or not curTarget.attackable or curTarget.type == 1 then
-        return
-    end
-    MoogleTelegraphs.Settings.DrawAttackRange = false
-    local targetPos = curTarget.pos
-    local hitRange = curTarget.hitRadius or curTarget.hitradius
-    if targetPos == nil or hitRange == nil then return end
-    local curDistance = TensorCore.getDistance2d(player.pos, targetPos)
-    local deltaDistance = curDistance - hitRange
-    local alpha, color
-    local radius
-    local maxRange
-    local job = player.job
-    if not MG.IsTank(job) and not MG.IsMelee(job) then
-        maxRange = 25.5
-    else
-        maxRange = 3.5
-    end
-    radius = hitRange + maxRange
-    local minRange = maxRange - 1.5
-    local inSideColor = MoogleTelegraphs.Settings.outlineRGB.rangeInside
-    local outSideColor = MoogleTelegraphs.Settings.outlineRGB.rangeOutside
-    if MoogleTelegraphs.Settings.AlwaysShowAttackRange then
-        if deltaDistance >= maxRange then
-            alpha = outSideColor.a
-            color = outSideColor
-        else
-            alpha = inSideColor.a
-            color = inSideColor
+        local drawer = style.drawers[opacity]
+        if drawer == nil then
+            local outline = GUI:ColorConvertFloat4ToU32(r, g, b, a * opacity / gradientLevels)
+            drawer = shapeDrawer:new(style.fill, style.fill, style.fill, outline, width)
+            style.drawers[opacity] = drawer
         end
-    else
+        return drawer
+    end
+
+    local function drawAttackRange(insideKey, outsideKey, targetPos, targetRadius, extraRange, distance, maxRange,
+            inside, outside, width, alwaysShow)
+        local deltaDistance = distance - targetRadius + extraRange
+        local minRange = maxRange - 1.5
+        local key, color, opacity
         if deltaDistance >= maxRange then
-            alpha = outSideColor.a
-            color = outSideColor
-        elseif deltaDistance >= minRange then
-            local sub = deltaDistance - minRange
-            if sub < 1 then
-                alpha = inSideColor.a * sub
-            else
-                alpha = inSideColor.a
-            end
-            color = inSideColor
+            key, color, opacity = outsideKey, outside, gradientLevels
+        elseif alwaysShow or deltaDistance >= minRange then
+            key, color = insideKey, inside
+            local ratio = alwaysShow and 1 or math.min(1, deltaDistance - minRange)
+            opacity = math.floor(ratio * gradientLevels + 0.5)
         else
             return
         end
+        if color == nil or type(color.a) ~= 'number' or width == nil then return end
+        local drawer = getRangeDrawer(key, color, opacity, width)
+        drawer:addCircle(targetPos.x, targetPos.y, targetPos.z, targetRadius - extraRange + maxRange)
     end
-    local key = deltaDistance >= maxRange and 'replaceOutside' or 'replaceInside'
-    local drawer = getRangeDrawer(key, color, alpha, MoogleTelegraphs.Settings.outlineThickness.range)
-    drawer:addCircle(targetPos.x, targetPos.y, targetPos.z, radius)
-end
 
-local attackRangeHackHelper = function(player)
-    if not MG.Config.Main.AttackRangeHelper or player == nil or player.pos == nil then
-        return
-    end
-    local hitRadius = player.hitradius or player.hitRadius
-    if hitRadius == nil then return end
-    local addRange = hitRadius - 0.5
-    if math.abs(addRange) <= 0.001 then
-        return
-    end
-    local curTarget = TensorCore.mGetTarget()
-    if curTarget == nil or not curTarget.attackable then
-        return
-    end
-    local targetPos = curTarget.pos
-    local targetRadius = curTarget.hitradius or curTarget.hitRadius
-    if targetPos == nil or targetRadius == nil then return end
-    local curDistance = TensorCore.getDistance2d(player.pos, targetPos)
-    local deltaDistance = curDistance - targetRadius + addRange
-    local alpha, color, radius, maxRange
-    local job = player.job
-    if not MG.IsTank(job) and not MG.IsMelee(job) then
-        maxRange = 25.5
-    else
-        maxRange = 3.5
-    end
-    radius = targetRadius - addRange + maxRange
-    local minRange = maxRange - 1.5
-    if deltaDistance >= maxRange then
-        alpha = MG.Config.Main.OutRangeColor.a
-        color = MG.Config.Main.OutRangeColor
-    elseif deltaDistance >= minRange then
-        local sub = deltaDistance - minRange
-        if sub < 1 then
-            alpha = MG.Config.Main.InRangeColor.a * sub
-        else
-            alpha = MG.Config.Main.InRangeColor.a
+    local function drawAttackRanges(player)
+        if player == nil then return end
+        local main = M.Config.Main
+        local settings = main.AttackRangeReplace and MoogleTelegraphs and MoogleTelegraphs.Settings
+        local colors, thickness
+        if settings then
+            colors, thickness = settings.outlineRGB, settings.outlineThickness
         end
-        color = MG.Config.Main.InRangeColor
-    else
-        return
-    end
-    local key = deltaDistance >= maxRange and 'helperOutside' or 'helperInside'
-    local drawer = getRangeDrawer(key, color, alpha, MG.Config.Main.LineSize)
-    drawer:addCircle(targetPos.x, targetPos.y, targetPos.z, radius)
-end
+        local replace = colors and colors.rangeInside and colors.rangeOutside and thickness and thickness.range
+        local playerRadius = main.AttackRangeHelper and (player.hitradius or player.hitRadius)
+        local extraRange = playerRadius and playerRadius - 0.5
+        local helper = extraRange and math.abs(extraRange) > 0.001
+        if not replace and not helper then return end
+        local playerPos = player.pos
+        if playerPos == nil then return end
 
-local checkHotKeyPress = function()
-    if GUI:IsKeyDown(MG.Config.Main.KeyBindFirst)
-            and GUI:IsKeyPressed(MG.Config.Main.KeyBindSecond)
-    then
-        MG.MainUI.open = not MG.MainUI.open
-    end
-end
+        local target = TensorCore.mGetTarget()
+        if target == nil or not target.attackable then return end
+        local targetPos = target.pos
+        if targetPos == nil then return end
+        local lowerRadius, upperRadius = target.hitradius, target.hitRadius
+        if lowerRadius == nil and upperRadius == nil then return end
+        replace = replace and target.type ~= 1
+        if not replace and not helper then return end
 
-local onMapChange = function()
-    if Player.localmapid ~= nil then
-        finishStageSample('map-change')
-        partyLoadRetry = nil
-        lastBattleTime = 0
-        if MG.RememberParty ~= nil then
-            MG.RememberParty('map-change')
+        local distance = TensorCore.getDistance2d(playerPos, targetPos)
+        local job = player.job
+        local maxRange = (M.IsTank(job) or M.IsMelee(job)) and 3.5 or 25.5
+        if helper then
+            drawAttackRange('helperInside', 'helperOutside', targetPos, lowerRadius or upperRadius, extraRange, distance, maxRange,
+                    main.InRangeColor, main.OutRangeColor, main.LineSize)
         end
-        MG.Party = nil
-        MG.SelfPos = nil
-        checkAndPopMainUI()
-        MG.RaidMapCheck()
-        --MG.MultiGuide.onMapChange()
-        MoogleExCheck()
-        MG.inArr = nil
-        --MuAiGuide.Info("地图发生改变，当前地图为：" .. Player.localmapid)
-    end
-end
-
-local onWipeCheck = function()
-    if TensorReactions_CurrentCombatTimer ~= nil and TensorReactions_CurrentCombatTimer ~= 0 then
-        if lastBattleTime ~= TensorReactions_CurrentCombatTimer then
-            if lastBattleTime == nil
-                    or lastBattleTime == 0
-                    or TensorReactions_CurrentCombatTimer < lastBattleTime
-            then
-                MG.LogSystemInit()
-            end
-            lastBattleTime = TensorReactions_CurrentCombatTimer
+        if replace then
+            settings.DrawAttackRange = false
+            drawAttackRange('replaceInside', 'replaceOutside', targetPos, upperRadius or lowerRadius, 0, distance, maxRange,
+                    colors.rangeInside, colors.rangeOutside, thickness.range, settings.AlwaysShowAttackRange)
         end
-    else
-        if lastBattleTime ~= nil and lastBattleTime ~= 0 then
+    end
+
+    local checkHotKeyPress = function()
+        if GUI:IsKeyDown(M.Config.Main.KeyBindFirst)
+                and GUI:IsKeyPressed(M.Config.Main.KeyBindSecond)
+        then
+            M.MainUI.open = not M.MainUI.open
+        end
+    end
+
+    local onMapChange = function(previousMap)
+        if Player.localmapid ~= nil then
+            finishStageSample('map-change')
+            partyLoadRetry = nil
             lastBattleTime = 0
-            finishStageSample('wipe')
-            MG.Debug('团灭')
-            MG.OnWipe()
+            if M.RememberParty ~= nil then
+                M.RememberParty('map-change')
+            end
+            M.Party = nil
+            M.SelfPos = nil
+            checkAndPopMainUI()
+            M.RaidMapCheck()
+            --M.MultiGuide.onMapChange()
+            MoogleExCheck(previousMap)
+            M.inArr = nil
+            --MuAiGuide.Info("地图发生改变，当前地图为：" .. Player.localmapid)
         end
     end
-end
 
-local onPlayerChangeJob = function()
-    MG.FruMitigation.ChangeJob()
-    MG.DumCfgJobChange()
-end
-
-local onMapChangeCheck = function(player, clearFrame)
-    if not Player then return 0 end
-    -- 稳定帧复用当前快照，切图边界和只有宿主代理的环境走直接观察。
-    if player and player ~= Player and type(IsLoading) == 'function' then
-        local snapshotMap = player.localmapid
-        if snapshotMap and snapshotMap ~= 0 and snapshotMap == lastMap and not IsLoading() then
-            return snapshotMap
+    local onWipeCheck = function()
+        if TensorReactions_CurrentCombatTimer ~= nil and TensorReactions_CurrentCombatTimer ~= 0 then
+            if lastBattleTime ~= TensorReactions_CurrentCombatTimer then
+                if lastBattleTime == nil
+                        or lastBattleTime == 0
+                        or TensorReactions_CurrentCombatTimer < lastBattleTime
+                then
+                    M.LogSystemInit()
+                end
+                lastBattleTime = TensorReactions_CurrentCombatTimer
+            end
+        else
+            if lastBattleTime ~= nil and lastBattleTime ~= 0 then
+                lastBattleTime = 0
+                finishStageSample('wipe')
+                M.Debug('团灭')
+                M.OnWipe()
+                if M.FlushDiagnosticLogs then M.FlushDiagnosticLogs() end
+            end
         end
     end
-    local mapId = Player.localmapid
-    if mapId and mapId ~= 0 and lastMap ~= mapId then
-        clearFrame()
-        onMapChange()
-        lastMap = Player and Player.localmapid
-        return lastMap or 0, true
-    end
-    return mapId or 0
-end
 
-local onJobChangeCheck = function(player)
-    if player == nil then
-        return
+    local onPlayerChangeJob = function()
+        M.FruMitigation.ChangeJob()
+        M.DumCfgJobChange()
     end
-    local job = player.job
-    if job == nil then return end
-    -- 仅在战斗职业下才需要进行该处理
-    if lastJob ~= job and table.contains(MG.JobIds, job) then
-        onPlayerChangeJob()
-        if lastJob ~= nil and lastJob > 0 then
-            MG.Debug('职业切换' .. MG.GetJobFullNameById(lastJob) .. ' -> ' .. MG.GetJobFullNameById(Player.job))
-        end
-        lastJob = Player.job
-    end
-end
 
-local onBotSateChange = function()
-    if not MG.Config.Main.ShowBotState then
-        return
-    end
-    if curState ~= FFXIV_Common_BotRunning then
-        if FFXIV_Common_BotRunning == true then
-            TensorCore.sendParsedChatMessage("/e {color:0,255,0}Minion Bot Start!{resetcolor}")
-        elseif FFXIV_Common_BotRunning == false then
-            TensorCore.sendParsedChatMessage("/e {color:255,0,0}Minion Bot End!{resetcolor}")
+    local onMapChangeCheck = function(player, clearFrame)
+        if not Player then return 0 end
+        -- 稳定帧复用当前快照，切图边界和只有宿主代理的环境走直接观察。
+        if player and player ~= Player and type(IsLoading) == 'function' then
+            local snapshotMap = player.localmapid
+            if snapshotMap and snapshotMap ~= 0 and snapshotMap == lastMap and not IsLoading() then
+                return snapshotMap
+            end
         end
-        curState = FFXIV_Common_BotRunning
+        local mapId = Player.localmapid
+        if mapId and mapId ~= 0 and lastMap ~= mapId then
+            clearFrame()
+            local previousMap = lastMap
+            lastMap = mapId
+            if M.DiagnosticCall then
+                M.DiagnosticCall('Events', '切换地图', function() onMapChange(previousMap) end, { mapId = mapId })
+            else
+                onMapChange(previousMap)
+            end
+            lastMap = Player and Player.localmapid or mapId
+            return lastMap or 0, true
+        end
+        return mapId or 0
     end
-end
----@param M MuAiGuide
-Events.init = function(M)
-    rangeStyles = {}
+
+    local onJobChangeCheck = function(player)
+        if player == nil then
+            return
+        end
+        local job = player.job
+        if job == nil then return end
+        -- 仅在战斗职业下才需要进行该处理
+        if lastJob ~= job and table.contains(M.JobIds, job) then
+            onPlayerChangeJob()
+            if lastJob ~= nil and lastJob > 0 then
+                local previousName, currentName = M.GetJobFullNameById(lastJob), M.GetJobFullNameById(job)
+                M.Debug('职业切换' .. tostring(previousName) .. ' -> ' .. tostring(currentName))
+            end
+            lastJob = job
+        end
+    end
+
+    local onBotSateChange = function()
+        if not M.Config.Main.ShowBotState then
+            return
+        end
+        if curState ~= FFXIV_Common_BotRunning then
+            if FFXIV_Common_BotRunning == true then
+                TensorCore.sendParsedChatMessage("/e {color:0,255,0}Minion Bot Start!{resetcolor}")
+            elseif FFXIV_Common_BotRunning == false then
+                TensorCore.sendParsedChatMessage("/e {color:255,0,0}Minion Bot End!{resetcolor}")
+            end
+            curState = FFXIV_Common_BotRunning
+        end
+    end
     M.FlushPerformanceSummary = finishStageSample
     local frameEntities = {}
     local frameReady, framePlayer, frameMapId
@@ -516,10 +474,17 @@ Events.init = function(M)
         return playerMap == nil or playerMap == frameMapId
     end
 
+    local function cacheFramePlayer(player)
+        if not frameReady or not playerMatchesMap(player) then return end
+        framePlayer = player
+        local id = player.id
+        if type(id) == 'number' and id > 0 and id < math.huge then frameEntities[id] = player end
+    end
+
     M.GetFramePlayer = function()
         if frameReady and framePlayer then return framePlayer end
         local player = TensorCore.mGetPlayer()
-        if frameReady and playerMatchesMap(player) then framePlayer = player end
+        cacheFramePlayer(player)
         return player
     end
 
@@ -551,16 +516,12 @@ Events.init = function(M)
         if MuAiGuide == nil then
             return
         end
-        if MG == nil then
-            MG = MuAiGuide
-        end
         local started, stage, window, raidTiming
-        if stageWindow or MG.CurRaidScript then
+        if stageWindow or M.CurRaidScript then
             started, stage, window, raidTiming = beginStageSample()
         end
-        if MG.NativeCore then MG.NativeCore.update() end
-        MG.CheckMenuMember()
-        MG.CheckArgusRegister()
+        M.CheckMenuMember()
+        M.CheckArgusRegister()
         checkHotKeyPress()
         local player = M.GetFramePlayer()
         local mapId, changed = onMapChangeCheck(player, clearFrame)
@@ -569,22 +530,20 @@ Events.init = function(M)
         if changed then player = TensorCore.mGetPlayer() end
         -- 已知仍属于旧地图的快照不进入缓存，下次查询仍能读到新玩家。
         frameMapId, frameReady = mapId, mapId ~= 0
-        framePlayer = frameReady and playerMatchesMap(player) and player or nil
-        onJobChangeCheck(Player and (player or Player))
+        cacheFramePlayer(player)
+        onJobChangeCheck(framePlayer or Player)
         local beforeRaid = started and PerfClock()
-        MG.OnRaidUpdate(mapId, raidTiming)
+        M.OnRaidUpdate(mapId, raidTiming)
         local afterRaid = started and PerfClock()
-        local rangePlayer = framePlayer or Player
-        attackRangeHackHelper(rangePlayer)
-        attackRangeReMake(rangePlayer)
+        drawAttackRanges(framePlayer or Player)
         onWipeCheck()
         local beforeTarget = started and PerfClock()
-        MG.DrawTargetPos()
+        M.DrawTargetPos()
         local afterTarget = started and PerfClock()
-        MG.DrawAllLink()
-        MG.CheckNeedReload()
+        M.DrawAllLink()
+        M.CheckNeedReload()
         onBotSateChange()
-        if started and stageWindow == window and mapId == window.summary.mapId and MG.CurRaidScript == window.raid then
+        if started and stageWindow == window and mapId == window.summary.mapId and M.CurRaidScript == window.raid then
             local finish = PerfClock()
             local phase, _, pull = window.raid.GetPerformanceStage()
             if phase == window.summary.phase and pull == window.pull then
@@ -595,10 +554,10 @@ Events.init = function(M)
     end
 
     M.Update = function()
-        frameReady = true
         local ok, err = xpcall(update, frameError)
         if not ok then error(err, 0) end
         clearFrame()
+        if M.FlushDiagnosticLogsIfDue then M.FlushDiagnosticLogsIfDue() end
     end
 end
 return Events

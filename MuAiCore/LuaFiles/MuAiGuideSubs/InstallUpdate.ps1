@@ -20,16 +20,96 @@ param(
 
 $ErrorActionPreference = 'Stop'
 # 事务版本独立于发布版本；切换渠道时不退回旧的批量改名安装器。
-$installerTransactionVersion = 4
+$installerTransactionVersion = 5
 $backupRoot = Join-Path $WorkRoot 'Rollback'
 $createdFiles = [System.Collections.Generic.List[string]]::new()
 $changedFiles = [System.Collections.Generic.List[object]]::new()
 $patchedFiles = @{}
-$skipInstaller = $false
+$preservedFiles = @{}
 $transactionStarted = $false
 $removedFiles = [System.Collections.Generic.List[string]]::new()
 $channelsRelative = 'MuAiCore\LuaFiles\MuAiGuideSubs\UpdateChannels.lua'
 $installerRelative = 'MuAiCore\LuaFiles\MuAiGuideSubs\InstallUpdate.ps1'
+$httpRelative = 'MuAiCore\LuaFiles\MuAiGuideSubs\AsyncHttp.lua'
+$workerRelative = 'MuAiCore\LuaFiles\MuAiGuideSubs\HttpRequest.ps1'
+$channelFiles = @($channelsRelative, $installerRelative, $httpRelative)
+
+function Test-WithinPath {
+    param([string]$Path, [string]$Root)
+
+    return $Path.Equals($Root, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $Path.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Resolve-PackagePath([string]$Root, [string]$Relative) {
+    $name = $Relative.Replace('/', '\')
+    $invalidChars = [IO.Path]::GetInvalidFileNameChars()
+    foreach ($part in $name.Split('\')) {
+        if ($part.Length -eq 0 -or $part.IndexOfAny($invalidChars) -ge 0 -or
+            $part -match '[. ]$' -or $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') {
+            throw "Invalid package path: $Relative"
+        }
+    }
+    $destination = [IO.Path]::GetFullPath([IO.Path]::Combine($Root, $name))
+    if ($destination -eq $Root -or -not (Test-WithinPath $destination $Root)) {
+        throw "Package path is outside the destination: $Relative"
+    }
+    return $destination
+}
+
+# 先检查所有条目，再写入全新的解压目录。读取时也核对体积，避免信任虚报的长度。
+function Expand-CheckedArchive([string]$Archive, [string]$Destination, [long]$MaximumExpandedBytes = 256MB) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $root = [IO.Path]::GetFullPath($Destination).TrimEnd([char[]]'\/')
+    if (Test-Path -LiteralPath $root) { throw 'Archive destination already exists.' }
+    $zip = [IO.Compression.ZipFile]::OpenRead($Archive)
+    try {
+        $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $plan = [Collections.Generic.List[object]]::new()
+        $total = [long]0
+        foreach ($entry in $zip.Entries) {
+            $directory = $entry.FullName.EndsWith('/') -or $entry.FullName.EndsWith('\')
+            $relative = if ($directory) { $entry.FullName.Substring(0, $entry.FullName.Length - 1) } else { $entry.FullName }
+            $path = Resolve-PackagePath $root $relative
+            if (-not $paths.Add($path)) { throw "Duplicate ZIP path: $relative" }
+            if ((($entry.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000 -or
+                ($entry.ExternalAttributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Linked ZIP path: $relative"
+            }
+            $length = $entry.Length
+            if ($length -lt 0 -or ($directory -and $length -ne 0)) { throw "Invalid ZIP entry size: $relative" }
+            if ($length -gt $MaximumExpandedBytes - $total) { throw 'ZIP expanded size exceeds the limit.' }
+            $total += $length
+            $plan.Add(@{ Entry = $entry; Path = $path; Directory = $directory })
+        }
+
+        [IO.Directory]::CreateDirectory($root) | Out-Null
+        $buffer = [byte[]]::new(64KB)
+        foreach ($item in $plan) {
+            if ($item.Directory) {
+                [IO.Directory]::CreateDirectory($item.Path) | Out-Null
+                continue
+            }
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($item.Path)) | Out-Null
+            $inputStream = $item.Entry.Open()
+            try {
+                $outputStream = [IO.File]::Open($item.Path, [IO.FileMode]::CreateNew)
+                try {
+                    $remaining = $item.Entry.Length
+                    while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                        if ($read -gt $remaining) { throw "ZIP entry exceeds its stated size: $($item.Entry.FullName)" }
+                        $outputStream.Write($buffer, 0, $read)
+                        $remaining -= $read
+                    }
+                    if ($remaining -ne 0) { throw "ZIP entry is incomplete: $($item.Entry.FullName)" }
+                }
+                finally { $outputStream.Dispose() }
+            }
+            finally { $inputStream.Dispose() }
+        }
+    }
+    finally { $zip.Dispose() }
+}
 
 function Get-UpdateWorkDirectory {
     $work = (Resolve-Path -LiteralPath $WorkRoot).ProviderPath.TrimEnd('\')
@@ -83,13 +163,14 @@ function Invoke-DownloadUpdate {
         $url = if ($UpdateBranch -eq 'String' -or $DownloadSource -eq 'GitHub') {
             "https://codeload.github.com/SuzukazeYuYa/MuAiCore/zip/refs/heads/$UpdateBranch"
         } else { 'https://muai-guide-main-1435131442.cos.ap-shanghai.myqcloud.com/MuAiCore-main.zip' }
-        & curl.exe --fail --silent --show-error --location --connect-timeout 5 --max-time 90 --output $zip $url
+        & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' `
+            --connect-timeout 5 --max-time 90 --output $zip $url
         if ($LASTEXITCODE -ne 0) { throw "Download failed ($LASTEXITCODE)." }
         $size = (Get-Item -LiteralPath $zip).Length
         if ($size -lt 1024 -or $size -gt 209715200) { throw "Invalid ZIP size: $size" }
         [IO.File]::WriteAllText((Join-Path $work 'extracting'), '')
         $unpacked = Join-Path $work 'Extracted'
-        Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -ErrorAction Stop
+        Expand-CheckedArchive $zip $unpacked
         $package = Join-Path $unpacked ('MuAiCore-' + $UpdateBranch)
         if (-not (Test-Path -LiteralPath (Join-Path $package 'MuAiCore\MuAiCore.lua') -PathType Leaf) -or
             -not (Test-Path -LiteralPath (Join-Path $package 'MuAiCore\module.def') -PathType Leaf) -or
@@ -141,13 +222,6 @@ if ($Download) {
     exit 1
 }
 
-function Test-WithinPath {
-    param([string]$Path, [string]$Root)
-
-    return $Path.Equals($Root, [System.StringComparison]::OrdinalIgnoreCase) -or
-        $Path.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)
-}
-
 # 安装和回滚只允许写目标根内的普通文件。已有父目录和文件都要检查。
 function Assert-InstallDestination([string]$Destination) {
     if (-not (Test-WithinPath $Destination $TargetRoot) -or $Destination -eq $TargetRoot) {
@@ -165,6 +239,25 @@ function Assert-InstallDestination([string]$Destination) {
         }
         if ($path -eq $TargetRoot) { break }
         $path = [IO.Path]::GetDirectoryName($path)
+    }
+}
+
+function Assert-UnlinkedSource([string]$Path) {
+    for ($part = $Path; $part; $part = [IO.Path]::GetDirectoryName($part)) {
+        if ([IO.File]::GetAttributes($part) -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Linked source path: $part"
+        }
+    }
+}
+
+function Get-InstallSourceFiles([string]$Directory) {
+    # 逐层遍历，检查目录后才读取其内容。
+    foreach ($item in Get-ChildItem -LiteralPath $Directory) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked source path: $($item.FullName)" }
+        $relative = Get-RelativePath $SourceRoot $item.FullName
+        if ($relative -match '^MuAiCore\\(Configs|Log|Temp)(\\|$)' -or $item.Name -eq '.gitignore') { continue }
+        if ($item.PSIsContainer) { Get-InstallSourceFiles $item.FullName }
+        else { $item }
     }
 }
 
@@ -193,41 +286,58 @@ function Add-ChannelHook {
 
 function Prepare-UpdateChannels {
     $incomingChannels = Test-Path -LiteralPath (Join-Path $SourceRoot $channelsRelative) -PathType Leaf
-    # 不带渠道扩展的包保留已安装模块；带扩展的包可以更新模块及兼容安装器。
+    $keepRunningFiles = $false
+    if ($incomingChannels) {
+        $incomingInstaller = Join-Path $SourceRoot $installerRelative
+        if (-not (Test-Path -LiteralPath $incomingInstaller -PathType Leaf)) {
+            throw "Persistent update asset is missing: $installerRelative"
+        }
+        Assert-UnlinkedSource $incomingInstaller
+        $incomingText = [IO.File]::ReadAllText($incomingInstaller)
+        $incomingVersion = [regex]::Match($incomingText, '(?m)^\$installerTransactionVersion = ([0-9]+)\s*$')
+        $keepRunningFiles = -not $incomingVersion.Success -or [long]$incomingVersion.Groups[1].Value -lt $installerTransactionVersion
+    }
+
+    # 有兼容安装器时随包更新。旧事务包改用正在运行的整套渠道文件，避免混用依赖。
     $assetRoot = if ($incomingChannels) { $SourceRoot } else { $TargetRoot }
-    foreach ($relative in @($channelsRelative, $installerRelative)) {
-        if (-not (Test-Path -LiteralPath (Join-Path $assetRoot $relative) -PathType Leaf)) {
+    $assets = @{}
+    foreach ($relative in $channelFiles + $workerRelative) {
+        $assets[$relative] = if ($relative -eq $installerRelative -and $keepRunningFiles) { $PSCommandPath }
+            elseif ($keepRunningFiles) { Join-Path $PSScriptRoot ([IO.Path]::GetFileName($relative)) }
+            else { Join-Path $assetRoot $relative }
+    }
+    $requiredAssets = @($channelsRelative, $installerRelative)
+    foreach ($relative in $requiredAssets) {
+        if (-not (Test-Path -LiteralPath $assets[$relative] -PathType Leaf)) {
             throw "Persistent update asset is missing: $relative"
         }
+        Assert-UnlinkedSource $assets[$relative]
     }
-    $channelsText = [System.IO.File]::ReadAllText((Join-Path $assetRoot $channelsRelative))
-    # 异步检查需要同时保留传输模块；旧包未引用该依赖时仍可正常安装。
+    $channelsText = [IO.File]::ReadAllText($assets[$channelsRelative])
     if ($channelsText.Contains('AsyncHttp.lua')) {
-        $httpNames = @('AsyncHttp.lua')
-        $httpText = [IO.File]::ReadAllText((Join-Path $assetRoot ('MuAiCore\LuaFiles\MuAiGuideSubs\AsyncHttp.lua')))
-        if ($httpText.Contains('HttpRequest.ps1')) { $httpNames += 'HttpRequest.ps1' }
-        foreach ($name in $httpNames) {
-            $relative = 'MuAiCore\LuaFiles\MuAiGuideSubs\' + $name
-            if (-not (Test-Path -LiteralPath (Join-Path $assetRoot $relative) -PathType Leaf)) {
-                throw "Persistent update asset is missing: $relative"
+        if (-not (Test-Path -LiteralPath $assets[$httpRelative] -PathType Leaf)) {
+            throw "Persistent update asset is missing: $httpRelative"
+        }
+        Assert-UnlinkedSource $assets[$httpRelative]
+        $requiredAssets += $httpRelative
+        if ([IO.File]::ReadAllText($assets[$httpRelative]).Contains('HttpRequest.ps1')) {
+            if (-not (Test-Path -LiteralPath $assets[$workerRelative] -PathType Leaf)) {
+                throw "Persistent update asset is missing: $workerRelative"
             }
+            Assert-UnlinkedSource $assets[$workerRelative]
+            $requiredAssets += $workerRelative
         }
     }
-    $installerText = [System.IO.File]::ReadAllText((Join-Path $assetRoot $installerRelative))
+    $installerText = [IO.File]::ReadAllText($assets[$installerRelative])
     if (-not $channelsText.Contains('UpdateChannels.init = function(M)') -or
         -not $installerText.Contains('[switch]$PreserveUpdateChannels') -or
         -not $installerText.Contains('MUAI_UPDATE_CHANNELS_BOOTSTRAP_BEGIN')) {
         throw 'Persistent update assets are incompatible; installation was not started.'
     }
-    $script:skipInstaller = -not $incomingChannels
-    if ($incomingChannels) {
-        $incomingVersion = [regex]::Match($installerText, '(?m)^\$installerTransactionVersion = ([0-9]+)\s*$')
-        # 旧包仍更新业务源码；首次安装或从外部运行时，也部署当前已修复的安装器。
-        if (-not $incomingVersion.Success -or [long]$incomingVersion.Groups[1].Value -lt $installerTransactionVersion) {
-            $script:patchedFiles[$installerRelative] = $PSCommandPath
-            # 渠道模块与安装器共用事务回执，切回旧包时成对保留。
-            $script:patchedFiles[$channelsRelative] = Join-Path $PSScriptRoot 'UpdateChannels.lua'
-        }
+    if ($keepRunningFiles) {
+        foreach ($relative in $requiredAssets) { $patchedFiles[$relative] = $assets[$relative] }
+    } elseif (-not $incomingChannels) {
+        foreach ($relative in $channelFiles + $requiredAssets) { $preservedFiles[$relative] = $true }
     }
 
     $bootstrapHook = @'
@@ -270,7 +380,11 @@ function Prepare-UpdateChannels {
     $statusHook = $statusHook.Replace("`r`n", "`n") + "`n"
     $oldSettings = $oldSettings.Replace("`r`n", "`n") + "`n"
     $oldLogLink = "io.popen('start https://docs.qq.com/doc/DWnhXRXBxSXJpU0tS?rtkey=07822459d679f67ae55c279c801Xw1&nlc=1')"
-    $newLogLink = "io.popen('start ' .. M.GetUpdateLogUrl())"
+    $oldDynamicLogLink = "io.popen('start ' .. M.GetUpdateLogUrl())"
+    $v4LogLinkMarker = '(?m)^[ \t]*-- MUAI_INSTALLER_V4_LOG_LINK: ' + [regex]::Escape($oldDynamicLogLink) + '[ \t]*$'
+    $newLogLink = @'
+io.popen('start "" "' .. M.GetUpdateLogUrl() .. '"')
+'@
 
     foreach ($relative in @('MuAiCore\LuaFiles\MuAiGuide.lua', 'MuAiCore\LuaFiles\UI\MainUI.lua', 'MuAiCore\LuaFiles\UI\MsgUI.lua')) {
         $sourceFile = Join-Path $SourceRoot $relative
@@ -294,12 +408,13 @@ function Prepare-UpdateChannels {
                 $content = Add-ChannelHook $content "    if M.LatestVer == nil then`n" $statusHook `
                     'MUAI_UPDATE_CHANNELS_STATUS_BEGIN' 'MainUI version status'
             }
-            if (-not $content.Contains($newLogLink)) {
-                $content = Replace-RequiredText $content $oldLogLink $newLogLink 'update log link'
-            }
-            elseif ([regex]::Matches($content, [regex]::Escape($newLogLink)).Count -ne 1 -or $content.Contains($oldLogLink)) {
-                throw "Ambiguous update log link: $relative"
-            }
+            # v4 在文本中查找旧表达式。迁移注释不参与 v5 的实际链接校验。
+            $markerCount = [regex]::Matches($content, $v4LogLinkMarker).Count
+            if ($markerCount -gt 1) { throw "Duplicate v4 update log marker: $relative" }
+            $linkText = [regex]::Replace($content, $v4LogLinkMarker, '')
+            $anchors = @(@($oldLogLink, $oldDynamicLogLink, $newLogLink) | Where-Object { $linkText.Contains($_) })
+            if ($anchors.Count -ne 1) { throw "Unsupported or ambiguous update log link: $relative" }
+            $content = Replace-RequiredText $content $anchors[0] $newLogLink 'update log link'
         }
         $patchedPath = Join-Path (Join-Path $WorkRoot 'Patched') $relative
         [System.IO.Directory]::CreateDirectory((Split-Path -Parent $patchedPath)) | Out-Null
@@ -386,6 +501,7 @@ try {
         (Test-WithinPath $backupRoot $SourceRoot) -or (Test-WithinPath $patchedRoot $SourceRoot)) {
         throw 'Unsafe updater preparation or rollback path.'
     }
+    Assert-UnlinkedSource $SourceRoot
     $requiredFiles = @(
         'MuAiCore\MuAiCore.lua',
         'MuAiCore\module.def'
@@ -398,48 +514,53 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $SourceRoot 'TensorReactions') -PathType Container)) {
         throw 'Required update directory is missing: TensorReactions'
     }
+    $inputFiles = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($topLevel in @('MuAiCore', 'TensorReactions')) {
+        $sourceDirectory = Join-Path $SourceRoot $topLevel
+        Assert-UnlinkedSource $sourceDirectory
+        foreach ($file in Get-InstallSourceFiles $sourceDirectory) {
+            $inputFiles[(Get-RelativePath $SourceRoot $file.FullName)] = $file.FullName
+        }
+    }
+    foreach ($relative in $requiredFiles) { Assert-UnlinkedSource (Join-Path $SourceRoot $relative) }
 
     if ($PreserveUpdateChannels) {
         Prepare-UpdateChannels
     }
 
-    # 清单只允许删除本插件已退役的 Lua 源码，所有路径在开始写入前核验。
-    $removalList = Join-Path $SourceRoot 'MuAiCore\RemovedFiles.txt'
-    if (Test-Path -LiteralPath $removalList -PathType Leaf) {
-        $codeRoot = [System.IO.Path]::GetFullPath((Join-Path $TargetRoot 'MuAiCore\LuaFiles'))
+    # v4 只读 Lua 清单。v5 预检两份清单后，在同一事务中清理。
+    $removalRules = [ordered]@{
+        'RemovedFiles.txt' = '^MuAiCore\\LuaFiles\\[^:]+\.lua$'
+        'RemovedAssets.txt' = '^MuAiCore\\(?:LuaFiles\\MuAiGuideSubs\\StartP5Worker\.ps1|Native\\[^\\]+\.(?:dll|exe|txt))$'
+    }
+    foreach ($manifest in $removalRules.Keys) {
+        $removalList = Join-Path (Join-Path $SourceRoot 'MuAiCore') $manifest
+        if (-not (Test-Path -LiteralPath $removalList -PathType Leaf)) { continue }
+        Assert-UnlinkedSource $removalList
         foreach ($line in [System.IO.File]::ReadAllLines($removalList)) {
             $relative = $line.Trim().Replace('/', '\')
             if ($relative -eq '' -or $relative.StartsWith('#')) { continue }
-            if ($relative -notmatch '^MuAiCore\\LuaFiles\\[^:]+\.lua$' -or $relative -match '(^|\\)\.\.(\\|$)') {
-                throw "Invalid removed-file entry: $relative"
+            if ($relative -notmatch $removalRules[$manifest] -or
+                $relative -match '(?:^|\\)(?:Configs|Log|Temp)(?:\\|$)') {
+                throw "Invalid removed-file entry in ${manifest}: $relative"
             }
-            $destination = [System.IO.Path]::GetFullPath((Join-Path $TargetRoot $relative))
-            if (-not (Test-WithinPath $destination $codeRoot) -or
-                (Test-Path -LiteralPath (Join-Path $SourceRoot $relative))) {
+            $destination = Resolve-PackagePath $TargetRoot $relative
+            if ($PreserveUpdateChannels -and ($relative -in $channelFiles -or $preservedFiles.ContainsKey($relative))) { continue }
+            if (Test-Path -LiteralPath (Join-Path $SourceRoot $relative)) {
                 throw "Conflicting removed-file entry: $relative"
             }
             Assert-InstallDestination $destination
-            if (-not $removedFiles.Contains($relative)) { $removedFiles.Add($relative) }
+            if ($relative -notin $removedFiles) { $removedFiles.Add($relative) }
         }
     }
 
+    foreach ($relative in $patchedFiles.Keys) { $inputFiles[$relative] = $patchedFiles[$relative] }
     $installFiles = [System.Collections.Generic.List[object]]::new()
-    foreach ($topLevel in @('MuAiCore', 'TensorReactions')) {
-        $sourceDirectory = Join-Path $SourceRoot $topLevel
-        Get-ChildItem -LiteralPath $sourceDirectory -File -Recurse | ForEach-Object {
-            $relativePath = Get-RelativePath -Root $SourceRoot -Path $_.FullName
-            if ($relativePath -match '^MuAiCore\\(Configs|Log|Temp)(\\|$)' -or $_.Name -eq '.gitignore') {
-                return
-            }
-            if ($skipInstaller -and $relativePath -eq $installerRelative) {
-                return
-            }
-
-            $destination = Join-Path $TargetRoot $relativePath
-            Assert-InstallDestination $destination
-            $copySource = if ($patchedFiles.ContainsKey($relativePath)) { $patchedFiles[$relativePath] } else { $_.FullName }
-            $installFiles.Add(@{ Relative = $relativePath; Destination = $destination; Source = $copySource })
-        }
+    foreach ($relativePath in $inputFiles.Keys) {
+        if ($preservedFiles.ContainsKey($relativePath)) { continue }
+        $destination = Join-Path $TargetRoot $relativePath
+        Assert-InstallDestination $destination
+        $installFiles.Add(@{ Relative = $relativePath; Destination = $destination; Source = $inputFiles[$relativePath] })
     }
 
     if (Test-Path -LiteralPath $backupRoot) {
@@ -463,6 +584,7 @@ try {
     foreach ($file in $installFiles) {
         $destination, $relativePath, $copySource = $file.Destination, $file.Relative, $file.Source
         Assert-InstallDestination $destination
+        Assert-UnlinkedSource $copySource
         if ((Test-Path -LiteralPath $destination -PathType Leaf) -and
             (Get-FileDigest $copySource) -eq (Get-FileDigest $destination)) {
             continue

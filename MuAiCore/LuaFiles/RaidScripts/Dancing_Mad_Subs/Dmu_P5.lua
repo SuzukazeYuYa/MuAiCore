@@ -1,72 +1,63 @@
-local Dmu_P5 = {}
-Dmu_P5.StateName = "P5"
----@type DancingMad
-local DM
----@type MuAiGuide
-local MG
-local frameDrawers = {}
-
--- OnEntityChannel 到实际结算存在帧级抖动，按实战日志上界保留余量。
+local Dmu_P5 = { StateName = 'P5' }
+local DM, MG, common, dispatch
+local frameDrawers, styles, empty = {}, {}, {}
+local offlineCommon
+local source = debug and debug.getinfo(1, 'S').source
+local sourceDir = source and source:sub(1, 1) == '@' and (source:match('^@(.*[/\\])') or './')
 local chaosVortexDrawDuration = 5200
 
-local Cfg = function()
-    return MG.Config.DmuCfg.P5
-end
-
-local Data = function()
-    if MG.DancingMad == nil then
-        return nil
-    end
-    return MG.DancingMad.P5
-end
-
-local groundFireGuideEnabled = function()
-    if Data().DisChannel ~= 0 then
-        return Cfg().guide and Cfg().groundFireGuide
-                and TimeSince(Data().DisChannel) < chaosVortexDrawDuration - 2000
-    end
-    return Cfg().guide and Cfg().groundFireGuide
-end
-
-local floodPos = {
-    { x = 100, y = 0, z = 98 }, --A
-    { x = 102, y = 0, z = 100 }, --B
-    { x = 100, y = 0, z = 102 }, --C
-    { x = 98, y = 0, z = 100 }, --D
-}
-
-local invincibleIds = {
-    82,
-    1836,
-    409,
-    811,
-    3255,
-}
-
-local invincibleByTank = { [19] = 82, [21] = 409, [37] = 1836 }
+local function Cfg() return MG.Config.DmuCfg.P5 end
+local function Data() return MG.DancingMad and MG.DancingMad.P5 end
+local function finite(value) return type(value) == 'number' and math.abs(value) < math.huge end
+local function validID(id) return finite(id) and id > 0 and id % 1 == 0 end
+local function object(value) return type(value) == 'table' or type(value) == 'userdata' end
+local function validPos(pos) return object(pos) and finite(pos.x) and finite(pos.z) end
+local function canDraw() return Cfg().draw and DM.drawersReady ~= false end
+local function plusEnabled() return ArgusDrawsPlus and ArgusDrawsPlus.getEnabled and ArgusDrawsPlus.getEnabled() end
 
 local function currentEntity(id)
-    return (MG.GetFrameEntity or TensorCore.mGetEntity)(id)
+    local get = MG.GetFrameEntity or (TensorCore and TensorCore.mGetEntity)
+    if validID(id) and get then return get(id) end
 end
 
+local function resetOrchestra() return { FirstHitTimer = 0, FirstHits = {} } end
+local function newGroundFire()
+    return { Info = {}, Lines = {}, PendingByEntity = {}, SeenStarts = {}, LineCount = 0, GroupCount = 0 }
+end
+local function point(x, z) return { x = x, y = 0, z = z } end
+function Dmu_P5.ResetState()
+    return {
+        UltimaRepeater = {}, DisChannel = 0, Blood = { Aoe = {}, AoeOut = {}, GuideData = {}, drawData = {} },
+        MaddeningOrchestra = resetOrchestra(),
+        Celestriad = { groupBuffPos = {}, wave = 0, CastingTowers = {}, Guiding = {}, GuideData = {},
+            GuideDataOut = {}, GuideDataIn = {}, castingCache = {}, CatastrophicChoiceId = 0 },
+        GroundFire = newGroundFire(),
+        Forsaken = { wave = 1, AoeInfos = {}, Guide = {}, hasCast = {} },
+    }
+end
+
+local function groundFireGuideEnabled()
+    local data, cfg = Data(), Cfg()
+    return cfg.guide and cfg.groundFireGuide and (not data.DisChannel or data.DisChannel == 0
+            or TimeSince(data.DisChannel) < chaosVortexDrawDuration - 2000)
+end
+
+local invincibleIds = { 82, 1836, 409, 811, 3255 }
+local invincibleByTank = { [19] = 82, [21] = 409, [37] = 1836 }
 local function hasInvincibleBuff(id, buffId)
     local buff = TensorCore.getBuff(id, buffId)
-    local duration = buff and buff.duration
-    return type(duration) == 'number' and duration > 1.5
+    return buff and finite(buff.duration) and buff.duration > 1.5
 end
 
 local function isTankInvincible(id)
     local mt = currentEntity(id)
     local job = mt and mt.job
-    local buffId = invincibleByTank[job]
-    if buffId then return hasInvincibleBuff(id, buffId) end
+    if invincibleByTank[job] then return hasInvincibleBuff(id, invincibleByTank[job]) end
     if job == 32 then
-        -- 黑骑的无敌会从行尸走肉切换为出死入生，用当前快照确认是哪一个。
-        local buffs = mt.buffs
-        if type(buffs) == 'table' then
-            for _, buff in pairs(buffs) do
-                if (buff.id == 811 or buff.id == 3255)
-                        and type(buff.duration) == 'number' and buff.duration > 1.5 then
+        -- 黑骑的两种无敌用当前快照确认具体状态。
+        if type(mt.buffs) == 'table' then
+            for _, buff in pairs(mt.buffs) do
+                if (buff.id == 811 or buff.id == 3255) and finite(buff.duration) and buff.duration > 1.5 then
                     return hasInvincibleBuff(id, buff.id)
                 end
             end
@@ -80,209 +71,44 @@ local function isTankInvincible(id)
     return false
 end
 
-local function byOrchestraDistance(a, b)
-    if a.distance == b.distance then return a.id < b.id end
-    return a.distance < b.distance
-end
-
-local blueBuffId = 5351 -- 顺手加一个神圣
-local redBuffId = 5350 -- 顺手加一个核爆
-local fireBuffId = 2902
-local iceBuffId = 2903
-local thunderBuffId = 2998
-
--- 究极站位
-local ultimaRepeater = {
-    MT = { x = 100, y = 0, z = 92 },
-    ST = { x = 100, y = 0, z = 92 },
-    H1 = { x = 94.34, y = 0, z = 105.66 },
-    H2 = { x = 94.34, y = 0, z = 105.66 },
-    D1 = { x = 105.66, y = 0, z = 105.66 },
-    D2 = { x = 105.66, y = 0, z = 105.66 },
-    D3 = { x = 105.66, y = 0, z = 105.66 },
-    D4 = { x = 105.66, y = 0, z = 105.66 },
-}
-
-local getBoss = function()
-    if Data().Kefka ~= nil then
-        return
+local function getBoss(data)
+    if data.KefkaID then return currentEntity(data.KefkaID) end
+    if data.Kefka then
+        data.KefkaID = data.Kefka.id
+        return currentEntity(data.KefkaID)
     end
-    for _, ent in pairs(TensorCore.entityList("contentid=7131")) do
-        local model = Argus.getEntityModel(ent.id)
-        if model == 19511 and Argus.isEntityVisible(ent) then
-            Data().Kefka = ent
-            break
+    if not (Argus and Argus.getEntityModel and Argus.isEntityVisible
+            and TensorCore.entityList and type(Now) == 'function') then return end
+    local now = Now()
+    if data.bossSearchTime and now >= data.bossSearchTime and now - data.bossSearchTime < 250 then return end
+    data.bossSearchTime = now
+    for _, entity in pairs(TensorCore.entityList('contentid=7131') or empty) do
+        if object(entity) and validID(entity.id) and entity.alive ~= false
+                and Argus.getEntityModel(entity.id) == 19511 and Argus.isEntityVisible(entity) then
+            data.KefkaID, data.Kefka = entity.id, entity
+            return entity
         end
     end
 end
 
--- 判断某点是否在AOE范围内
-local inBlood = function(aoe, point)
-    local halfWidth = 5
-    local dx = point.x - aoe.x
-    local dz = point.z - aoe.z
-    -- 垂直长条中心线的单位向量
-    local perpX = math.sin(aoe.heading)
-    local perpZ = -math.cos(aoe.heading)
-    -- 点到中心线垂直距离
-    local dist = dx * perpX + dz * perpZ
-    return math.abs(dist) <= halfWidth
+local function frameDrawer(key, ...)
+    if MG.GetFrameDrawer then return MG.GetFrameDrawer(frameDrawers, key, ...) end
 end
 
-local drawCurBlood = function(index1, index2)
-    DM.redDrawer:addRect(Data().Blood.Aoe[index1].x, MG.drawerY, Data().Blood.Aoe[index1].z, 40, 10, Data().Blood.Aoe[index1].heading)
-    DM.redDrawer:addRect(Data().Blood.AoeOut[index1].x, MG.drawerY, Data().Blood.AoeOut[index1].z, 40, 10, Data().Blood.AoeOut[index1].heading)
-    if index2 ~= nil then
-        DM.yellowDrawer:addRect(Data().Blood.Aoe[index2].x, MG.drawerY, Data().Blood.Aoe[index2].z, 40, 10, Data().Blood.Aoe[index2].heading)
-        DM.yellowDrawer:addRect(Data().Blood.AoeOut[index2].x, MG.drawerY, Data().Blood.AoeOut[index2].z, 40, 10, Data().Blood.AoeOut[index2].heading)
+local function styledDrawer(key, gradient, ...)
+    local drawer = frameDrawer(key, ...)
+    if not drawer then return end
+    local main = MG.Config.Main
+    local flags = main and main.DrawerType
+    local style = styles[key]
+    if not style or style.drawer ~= drawer or style.flags ~= flags then
+        if gradient and drawer.setGradient then drawer:setGradient(0, 0.15, 0) end
+        if flags ~= nil and drawer.setRenderFlags then drawer:setRenderFlags(flags) end
+        styles[key] = { drawer = drawer, flags = flags }
     end
+    return drawer
 end
 
-local setDataAndGuide = function(index, pos)
-    if Data().Blood.GuideData[index] == nil then
-        Data().Blood.GuideData[index] = {}
-        for job, _ in pairs(MG.Party) do
-            Data().Blood.GuideData[index][job] = pos
-        end
-    else
-        MG.FrameMultiD(Data().Blood.GuideData[index])
-    end
-end
-
-local function orderTowerGroup(all, group)
-    for _, tower in ipairs(group) do
-        all[#all + 1] = tower
-    end
-    if #group == 3 then
-        table.sort(group, function(a, b) return MG.GetClock(a.pos, b.pos) end)
-    end
-end
-
-local function collectCelestriadTowers(state)
-    local fire, ice, thunder, all = {}, {}, {}, {}
-    local towers = TensorCore.entityList("contentid=2015294;2015295;2015296")
-    for id, tower in pairs(towers or {}) do
-        local content = tower.contentid
-        local pos = tower.pos
-        local x, z = pos and pos.x, pos and pos.z
-        if type(id) == 'number' and id > 0 and tower.id == id
-                and type(x) == 'number' and math.abs(x) < math.huge
-                and type(z) == 'number' and math.abs(z) < math.huge and (x ~= 0 or z ~= 0) then
-            if content == 2015294 then
-                fire[#fire + 1] = tower
-            elseif content == 2015295 then
-                ice[#ice + 1] = tower
-            elseif content == 2015296 then
-                thunder[#thunder + 1] = tower
-            end
-        end
-    end
-    -- 总表仍按火、冰、雷分组，各属性满三座时才按原方向排序。
-    orderTowerGroup(all, fire)
-    orderTowerGroup(all, ice)
-    orderTowerGroup(all, thunder)
-    state.AllTowers, state.TowerFire, state.TowerIce, state.TowerThunder = all, fire, ice, thunder
-end
-
--- 踩塔指路
-local loadGuidePosAndNextStart = function()
-    if not Cfg().guide then
-        return
-    end
-    local wave = Data().Celestriad.wave
-    if Data().Celestriad.GuideData[wave] == nil or table.size(Data().Celestriad.GuideData[wave]) < 8 then
-        Data().Celestriad.GuideData[wave] = {}
-        local casting = Data().Celestriad.CastingTowers[wave]
-        if table.size(casting) < 4 then
-            return
-        end
-        local buffGroupPos = Data().Celestriad.groupBuffPos[wave]
-        --记录哪些塔已经有人了
-        if Data().Celestriad.Guiding[wave] == nil then
-            Data().Celestriad.Guiding[wave] = {}
-        end
-        if wave < 3 and Data().Celestriad.groupBuffPos[wave + 1] == nil then
-            Data().Celestriad.groupBuffPos[wave + 1] = {}
-        end
-        -- 同一次分配中四座激活塔的位置一致，每座塔只向宿主取一次方位。
-        local headings = {}
-        for job, pos in pairs(buffGroupPos) do
-            local curDir = TensorCore.getHeadingToTarget(DM.Center, pos)
-            local guideTower, nextStart
-            if guideTower == nil then
-                -- 先找到自己踩塔去哪
-                local cnt = 0
-                for i = 1, 9 do
-                    local breakFlag
-                    --顺时针开始找下一个激活的塔
-                    local newHeading = curDir - math.pi * 2 / 9 * i
-                    for towerId, towerInfo in pairs(casting) do
-                        local castingDir = headings[towerId]
-                        if castingDir == nil then
-                            castingDir = TensorCore.getHeadingToTarget(DM.Center, towerInfo.Obj.pos)
-                            headings[towerId] = castingDir
-                        end
-                        if MG.IsSameDirection(newHeading, castingDir, 0.1) then
-                            guideTower = towerInfo
-                            cnt = cnt + 1
-                            Data().Celestriad.GuideData[wave][job] = towerInfo.Obj.pos
-                            if not table.contains(Data().Celestriad.Guiding[wave], towerId) then
-                                table.insert(Data().Celestriad.Guiding[wave], towerId)
-                            end
-                            breakFlag = true
-                            break
-                        end
-                    end
-                    if breakFlag then
-                        break
-                    end
-                end
-            end
-            if guideTower ~= nil and wave < 3 then
-                -- 缓存下一波查找起始点
-                if guideTower.Obj.contentid == 2015294 then
-                    nextStart = Data().Celestriad.TowerFire[3]
-                elseif guideTower.Obj.contentid == 2015295 then
-                    nextStart = Data().Celestriad.TowerIce[3]
-                elseif guideTower.Obj.contentid == 2015296 then
-                    nextStart = Data().Celestriad.TowerThunder[3]
-                end
-                Data().Celestriad.groupBuffPos[wave + 1][job] = nextStart.pos
-            end
-        end
-        for towerId, towerInfo in pairs(casting) do
-            if not table.contains(Data().Celestriad.Guiding[wave], towerId) then
-                for _, job in pairs(Data().Celestriad.groupNoBuff) do
-                    Data().Celestriad.GuideData[wave][job] = towerInfo.Obj.pos
-                end
-                break
-            end
-        end
-    end
-    if Data().Celestriad.GuideData[wave] ~= nil and table.size(Data().Celestriad.GuideData[wave]) > 0 then
-        if Data().Celestriad.CatastrophicChoiceId == 0 then
-            MG.FrameMultiD(Data().Celestriad.GuideData[wave])
-        elseif Data().Celestriad.CatastrophicChoiceId == 49742 then
-            if Data().Celestriad.GuideDataOut[wave] == nil then
-                Data().Celestriad.GuideDataOut[wave] = {}
-                for job, pos in pairs(Data().Celestriad.GuideData[wave]) do
-                    Data().Celestriad.GuideDataOut[wave][job] = MG.GetPointAtDistance(DM.Center, pos, 11)
-                end
-            else
-                MG.FrameMultiD(Data().Celestriad.GuideDataOut[wave])
-            end
-        elseif Data().Celestriad.CatastrophicChoiceId == 49743 then
-            if Data().Celestriad.GuideDataIn[wave] == nil then
-                Data().Celestriad.GuideDataIn[wave] = {}
-                for job, pos in pairs(Data().Celestriad.GuideData[wave]) do
-                    Data().Celestriad.GuideDataIn[wave][job] = MG.GetPointAtDistance(DM.Center, pos, 8)
-                end
-            else
-                MG.FrameMultiD(Data().Celestriad.GuideDataIn[wave])
-            end
-        end
-    end
-end
 
 local groundFireStep = math.sqrt(50)
 local groundFireGroupWindow = 200
@@ -303,44 +129,21 @@ local groundFireGuidePos = {
 
 local groundFireGuideRoles = { 'MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4' }
 
-local newGroundFireGuide = function(job, hits, seen)
-    local pos = groundFireGuidePos[job]
-    return {
-        left = pos.left,
-        right = pos.right,
-        x = pos.x,
-        z = pos.z,
-        Seen = seen,
-        Rels = {},
-        Points = {},
-        Hits = hits,
-        PointTriggers = {},
-        CurrentPointIndex = nil,
-    }
-end
-
-local newGroundFireGuides = function()
-    local guides = {}
-    -- 八职能面对同一批爆炸，共享固定几何和结算状态，各自保留路线及当前落点。
-    local hits, seen = {}, {}
+local function newGroundFireGuides()
+    -- 八职能面对同一批爆炸，各自保留路线与落点。
+    local guides, hits, seen = {}, {}, {}
     for _, job in ipairs(groundFireGuideRoles) do
-        guides[job] = newGroundFireGuide(job, hits, seen)
+        local pos = groundFireGuidePos[job]
+        guides[job] = { left = pos.left, right = pos.right, x = pos.x, z = pos.z,
+            Seen = seen, Rels = {}, Points = {}, Hits = hits, PointTriggers = {} }
     end
     return guides
 end
 
-local resetGroundFire = function()
-    Data().GroundFire = {
-        Info = {},
-        Lines = {},
-        PendingByEntity = {},
-        SeenStarts = {},
-        LineCount = 0,
-        GroupCount = 0,
-        LastGroupAt = nil,
-        Guides = newGroundFireGuides(),
-        GuideEnabled = nil,
-    }
+local function resetGroundFire()
+    local state = newGroundFire()
+    state.Guides = newGroundFireGuides()
+    Data().GroundFire = state
 end
 
 local groundFireState = function()
@@ -369,30 +172,14 @@ local groundFireGuideActive = function()
     return enabled, state.Guides
 end
 
-local groundFireDirFromPair = function(a, b)
-    if a == 1 and b == 1 then
-        return 3
-    end
-    if a == 1 and b == 2 then
-        return 0
-    end
-    if a == 2 and b == 1 then
-        return 2
-    end
-    if a == 2 and b == 2 then
-        return 1
-    end
-end
+local groundFireDirs = { { 3, 0 }, { 2, 1 } }
+local function groundFireDirFromPair(a, b) return groundFireDirs[a][b] end
 
-local groundFireCardinalPoints = function(x, z, dir4, clockwise)
-    if dir4 == 0 then
-        return { { x = x, y = 0, z = z - 5 }, clockwise and { x = x + 5, y = 0, z = z } or { x = x - 5, y = 0, z = z }, { x = x, y = 0, z = z + 5 } }
-    elseif dir4 == 1 then
-        return { { x = x - 5, y = 0, z = z }, clockwise and { x = x, y = 0, z = z - 5 } or { x = x, y = 0, z = z + 5 }, { x = x + 5, y = 0, z = z } }
-    elseif dir4 == 2 then
-        return { { x = x, y = 0, z = z + 5 }, clockwise and { x = x - 5, y = 0, z = z } or { x = x + 5, y = 0, z = z }, { x = x, y = 0, z = z - 5 } }
-    end
-    return { { x = x + 5, y = 0, z = z }, clockwise and { x = x, y = 0, z = z + 5 } or { x = x, y = 0, z = z - 5 }, { x = x - 5, y = 0, z = z } }
+local cardinalX, cardinalZ = { 0, -5, 0, 5 }, { -5, 0, 5, 0 }
+local function groundFireCardinalPoints(x, z, dir4, clockwise)
+    local first, second, last = dir4 + 1, (dir4 + (clockwise and 3 or 1)) % 4 + 1, (dir4 + 2) % 4 + 1
+    return { point(x + cardinalX[first], z + cardinalZ[first]),
+        point(x + cardinalX[second], z + cardinalZ[second]), point(x + cardinalX[last], z + cardinalZ[last]) }
 end
 
 local groundFireDiagonalPoint = function(x, z, dirN4)
@@ -407,41 +194,59 @@ local groundFirePointInHit = function(point, hit)
     return dx * dx + dz * dz < hit.radius * hit.radius
 end
 
-local updateGroundFirePointTriggers = function(state)
-    -- 路线点只有在覆盖它的最后一枚地火结算后才前移，避免仅按固定时间提前换点。
-    local nextOrder
-    state.PointTriggers = {}
-    for i = #state.Points, 1, -1 do
-        local triggerOrder
-        for _, hit in ipairs(state.Hits) do
-            if (nextOrder == nil or hit.order < nextOrder)
-                    and groundFirePointInHit(state.Points[i], hit)
-                    and (triggerOrder == nil or hit.order > triggerOrder)
-            then
-                triggerOrder = hit.order
+local updateGroundFirePointTriggers = function(state, index)
+    -- 每个落点只取最大的可用顺序。向前一个落点移动时，只需继续查更早的顺序。
+    -- 地火顺序始终为正数；找不到匹配时记 0，前面的落点也无需再查。
+    local points, triggers = state.Points, {}
+    local orders, byOrder = index.orders, index.byOrder
+    local orderIndex = #orders
+    for i = #points, 1, -1 do
+        local point, triggerOrder = points[i], 0
+        while orderIndex > 0 do
+            local order = orders[orderIndex]
+            orderIndex = orderIndex - 1
+            local hits = byOrder[order]
+            for j = 1, #hits do
+                if groundFirePointInHit(point, hits[j]) then
+                    triggerOrder = order
+                    break
+                end
             end
+            if triggerOrder ~= 0 then break end
         end
-        state.PointTriggers[i] = triggerOrder or 0
-        nextOrder = state.PointTriggers[i]
+        triggers[i] = triggerOrder
     end
+    state.PointTriggers = triggers
 end
 
 -- 每条线连续追加七枚地火。旧版保留的战斗状态也从已有 Hits 建立同一份索引。
 local function groundFireHitIndex(shared)
     local hits = shared.Hits
+    local hitCount = #hits
     local index = shared.HitIndex
-    if not index or index.hits ~= hits or index.count > #hits then
-        index = { hits = hits, count = 0, byOrder = {}, firstByLine = {} }
+    if not index or not index.orders or index.hits ~= hits or index.count > hitCount then
+        index = { hits = hits, count = 0, byOrder = {}, orders = {}, firstByLine = {} }
         shared.HitIndex = index
     end
-    for i = index.count + 1, #hits do
+    local orders, byOrder = index.orders, index.byOrder
+    for i = index.count + 1, hitCount do
         local hit = hits[i]
-        local group = index.byOrder[hit.order]
-        if not group then group = {}; index.byOrder[hit.order] = group end
+        local order = hit.order
+        local group = byOrder[order]
+        if not group then
+            group = {}
+            byOrder[order] = group
+            local pos = #orders + 1
+            while pos > 1 and orders[pos - 1] > order do
+                orders[pos] = orders[pos - 1]
+                pos = pos - 1
+            end
+            orders[pos] = order
+        end
         group[#group + 1] = hit
         if hit.step == 0 then index.firstByLine[hit.lineID] = i end
     end
-    index.count = #hits
+    index.count = hitCount
     return index
 end
 
@@ -477,16 +282,6 @@ local updateGroundFireCurrentPoint = function(state, byOrder)
     state.CurrentPointIndex = pointIndex
 end
 
-local setGroundFireGuideRoute = function(state, points)
-    state.Points = points
-end
-
-local appendGroundFireGuideRoute = function(state, points)
-    for _, point in ipairs(points) do
-        table.insert(state.Points, point)
-    end
-end
-
 local tryBuildGroundFireRoute = function(state)
     local r = state.Rels
     local relCount = #r
@@ -494,18 +289,16 @@ local tryBuildGroundFireRoute = function(state)
         return rel == 1 or rel == 2
     end
     local buildFull = function(dir4, clockwise)
-        if dir4 == nil or state.Done then
-            return
-        end
+        if dir4 == nil or state.Done then return end
         state.Done = true
-        setGroundFireGuideRoute(state, groundFireCardinalPoints(state.x, state.z, dir4, clockwise))
+        state.Points = groundFireCardinalPoints(state.x, state.z, dir4, clockwise)
     end
 
     -- 信息未收齐时先给第一步斜角；收齐 14/25/36 的相对列关系后再补完整路线。
     if relCount <= 3 and isRel(r[relCount]) and not state.InitialDone then
         local dirN4 = relCount == 2 and (r[relCount] == 1 and 2 or 0) or (r[relCount] == 1 and 3 or 1)
         state.InitialDone = true
-        setGroundFireGuideRoute(state, { groundFireDiagonalPoint(state.x, state.z, dirN4) })
+        state.Points = { groundFireDiagonalPoint(state.x, state.z, dirN4) }
     end
 
     if relCount == 2 then
@@ -514,10 +307,8 @@ local tryBuildGroundFireRoute = function(state)
         elseif isRel(r[1]) and r[2] == 0 and not state.HalfDone then
             local dirN4 = r[1] == 1 and 3 or 1
             state.HalfDone = true
-            setGroundFireGuideRoute(state, {
-                groundFireDiagonalPoint(state.x, state.z, dirN4),
-                groundFireDiagonalPoint(state.x, state.z, (dirN4 + 2) % 4),
-            })
+            state.Points = { groundFireDiagonalPoint(state.x, state.z, dirN4),
+                groundFireDiagonalPoint(state.x, state.z, (dirN4 + 2) % 4) }
         end
     elseif relCount == 3 and r[1] == 0 and isRel(r[2]) and isRel(r[3]) then
         buildFull(groundFireDirFromPair(r[3], r[2]), r[2] ~= r[3])
@@ -528,7 +319,8 @@ local tryBuildGroundFireRoute = function(state)
             local points = groundFireCardinalPoints(state.x, state.z,
                     groundFireDirFromPair(r[1], r[4]), r[1] == r[4])
             state.Done = true
-            appendGroundFireGuideRoute(state, { points[2], points[3] })
+            local count = #state.Points
+            state.Points[count + 1], state.Points[count + 2] = points[2], points[3]
         end
     end
 end
@@ -536,9 +328,7 @@ end
 local recordGroundFireGuideRelation = function(state, line)
     -- 每组两条平行线只取靠 3x3 小格一侧的一条做 14/25/36 判定；另一条仍参与真实范围计算。
     local col = (math.floor(((line.pos[1].x - 70) / 5) + 0.5) % 7) + 1
-    if col > 3 then
-        return
-    end
+    if col > 3 then return end
     local candidateCol = line.pos[1].x < 100 and state.left or state.right
     table.insert(state.Rels, (col + 1 - candidateCol) % 3)
     tryBuildGroundFireRoute(state)
@@ -546,9 +336,7 @@ end
 
 local recordGroundFireGuideLine = function(line)
     local enabled, guides = groundFireGuideActive()
-    if not enabled then
-        return
-    end
+    if not enabled then return end
     local shared = guides[groundFireGuideRoles[1]]
     if shared.Seen[line.id] then return end
     shared.Seen[line.id] = true
@@ -563,29 +351,25 @@ local recordGroundFireGuideLine = function(line)
         recordGroundFireGuideRelation(guides[job], line)
     end
     -- 同一事件中先完成全部路线变化，再一次求解；不延迟到下一帧。
-    local solved = MG.NativeCore and MG.NativeCore.groundfireBatch
-            and MG.NativeCore.groundfireBatch(guides, groundFireGuideRoles)
-    local byOrder = groundFireHitIndex(shared).byOrder
+    local index = groundFireHitIndex(shared)
+    local byOrder = index.byOrder
     for _, job in ipairs(groundFireGuideRoles) do
         local state = guides[job]
-        if not solved then updateGroundFirePointTriggers(state) end
+        updateGroundFirePointTriggers(state, index)
         updateGroundFireCurrentPoint(state, byOrder)
     end
 end
 
 ---@param aoeInfo DirectionalAOE
 local startGroundFire = function(aoeInfo)
-    if not Cfg().draw and not groundFireGuideActive() then
-        return
-    end
+    if not (validID(aoeInfo.entityID) and validPos(aoeInfo) and finite(aoeInfo.heading)) then return end
+    if not Cfg().draw and not groundFireGuideActive() then return end
     local state = groundFireState()
     local startKey = tostring(aoeInfo.entityID)
             .. ':' .. tostring(math.floor(aoeInfo.x * 100 + 0.5))
             .. ':' .. tostring(math.floor(aoeInfo.z * 100 + 0.5))
             .. ':' .. tostring(math.floor(aoeInfo.heading * 10000 + 0.5))
-    if state.SeenStarts[startKey] then
-        return
-    end
+    if state.SeenStarts[startKey] then return end
     state.SeenStarts[startKey] = true
     -- 同一批两条平行线在日志中几乎同时出现，按 200ms 窗口归为同一组。
     local now = Now()
@@ -594,21 +378,11 @@ local startGroundFire = function(aoeInfo)
         state.LastGroupAt = now
     end
     state.LineCount = state.LineCount + 1
-    local line = {
-        id = state.LineCount,
-        entityID = aoeInfo.entityID,
-        group = state.GroupCount,
-        radius = tonumber(aoeInfo.aoeLength) or 6,
-        pos = {},
-        resolvedStep = 0,
-        active = false,
-    }
+    local line = { id = state.LineCount, entityID = aoeInfo.entityID, group = state.GroupCount,
+        radius = tonumber(aoeInfo.aoeLength) or 6, pos = {}, resolvedStep = 0, active = false }
+    local dx, dz = math.sin(aoeInfo.heading) * groundFireStep, math.cos(aoeInfo.heading) * groundFireStep
     for step = 0, 6 do
-        line.pos[step + 1] = {
-            x = aoeInfo.x + math.sin(aoeInfo.heading) * groundFireStep * step,
-            y = 0,
-            z = aoeInfo.z + math.cos(aoeInfo.heading) * groundFireStep * step,
-        }
+        line.pos[step + 1] = point(aoeInfo.x + dx * step, aoeInfo.z + dz * step)
     end
     table.insert(state.Lines, line)
     state.PendingByEntity[line.entityID] = line
@@ -616,19 +390,13 @@ local startGroundFire = function(aoeInfo)
 end
 
 local groundFireCastPosition = function(entityID, castPos)
-    if type(castPos) == 'table' and castPos.x ~= nil and castPos.z ~= nil then
-        return castPos
-    end
+    if validPos(castPos) then return castPos end
     local entity = currentEntity(entityID)
-    if entity ~= nil and entity.pos ~= nil and entity.pos.x ~= nil and entity.pos.z ~= nil then
-        return entity.pos
-    end
+    if entity and validPos(entity.pos) then return entity.pos end
 end
 
 local findGroundFireLineForStep = function(pos)
-    if pos == nil then
-        return nil, nil
-    end
+    if not pos then return end
     -- 后续爆炸按实测施法坐标匹配预计算轨迹，并优先较早组，防止并行线路串线。
     local bestLine, bestIndex, bestDistanceSq
     for _, line in ipairs(groundFireState().Lines) do
@@ -655,9 +423,7 @@ end
 
 local markGroundFireGuideResolved = function(line, resolvedIndex)
     local enabled, guides = groundFireGuideActive()
-    if not enabled then
-        return
-    end
+    if not enabled then return end
     local index = groundFireHitIndex(guides[groundFireGuideRoles[1]])
     local first = index.firstByLine[line.id]
     if first then
@@ -678,9 +444,7 @@ local castGroundFire = function(entityID, spellID, castPos)
     else
         line, resolvedIndex = findGroundFireLineForStep(groundFireCastPosition(entityID, castPos))
     end
-    if line == nil or resolvedIndex == nil or resolvedIndex <= line.resolvedStep then
-        return
-    end
+    if line == nil or resolvedIndex == nil or resolvedIndex <= line.resolvedStep then return end
     line.resolvedStep = resolvedIndex
     if not line.active then
         line.active = true
@@ -692,672 +456,653 @@ end
 
 local drawingGroundFireGuide = function()
     local enabled, guides = groundFireGuideActive()
-    if not enabled then
-        return
-    end
+    if not enabled then return end
     -- FrameMultiD 按当前玩家职能取点，因此指导者模式与本人模式使用同一份机制状态。
     local guideData = {}
     for _, job in ipairs(groundFireGuideRoles) do
         local state = guides[job]
-        local pointIndex = state.CurrentPointIndex
-        local point = pointIndex ~= nil and state.Points[pointIndex] or nil
-        if point ~= nil then
-            guideData[job] = point
-        end
+        guideData[job] = state.Points[state.CurrentPointIndex]
     end
-    if next(guideData) ~= nil then
-        MG.FrameMultiD(guideData, 0.45)
-    end
+    if next(guideData) then MG.FrameMultiD(guideData, 0.45) end
 end
 
-local drawingGroudFire = function()
-    if not Cfg().draw or Cfg().groundCnt <= 0 then
-        return
-    end
+local function drawGroundFire()
+    local count = Cfg().groundCnt
+    if not canDraw() or not finite(count) or count <= 0 then return end
     local drawers = { DM.redDrawer, DM.orangeDrawer, DM.yellowDrawer, DM.cyanDrawer, DM.greenDrawer }
     for _, line in ipairs(groundFireState().Info) do
-        for offset = 0, Cfg().groundCnt - 1 do
+        for offset = 0, count - 1 do
             local pos = line.pos[line.resolvedStep + offset + 1]
             if pos ~= nil then
-                local drawer = drawers[math.min(offset + 1, #drawers)]
-                drawer:addCircle(pos.x, MG.drawerY, pos.z, line.radius)
+                local drawer = drawers[math.min(offset + 1, 5)]
+                if drawer then drawer:addCircle(pos.x, MG.drawerY, pos.z, line.radius) end
             end
         end
     end
 end
 
-local drawBloodArrow = function(wave)
-    if not Cfg().draw
-            or DM.OverState('P5Blood3End')
-            or DM.BeLowState('P5BloodStart') then
-        return
+local towerFilter = 'contentid=2015294;2015295;2015296'
+local towerColors, towerBuffs = { 'TowerFire', 'TowerIce', 'TowerThunder' }, { 2902, 2903, 2998 }
+local allowedTowers = { [2015294] = true, [2015295] = true, [2015296] = true }
+local function towersActive() return DM.InState('P5Celestriad') or DM.InState('P5CelestriadGetData') end
+
+local function orderTowerGroup(all, group)
+    for _, tower in ipairs(group) do all[#all + 1] = tower end
+    if #group ~= 3 then return end
+    local center, anchor, angles = DM.Center, group[1], {}
+    for _, tower in ipairs(group) do if tower.id < anchor.id then anchor = tower end end
+    local base = math.atan2(anchor.pos.z - center.z, anchor.pos.x - center.x)
+    -- 同色三塔相邻。用同组塔为极角起点，避免跨过 ±π 时首尾颠倒。
+    for _, tower in ipairs(group) do
+        local angle = math.atan2(tower.pos.z - center.z, tower.pos.x - center.x) - base
+        angles[tower.id] = (angle + math.pi) % (math.pi * 2) - math.pi
     end
-    local data = Data().Blood.drawData
-    if data.first == nil
-            and Data().Blood.Cross34 ~= nil
-            and Data().Blood.Cross14 ~= nil
-    then
-        local dir = TensorCore.getHeadingToTarget(Data().Blood.Cross34, Data().Blood.Cross14)
-        local length = TensorCore.getDistance2d(Data().Blood.Cross34, Data().Blood.Cross14)
-        local startPoint = TensorCore.getPosInDirection(Data().Blood.Cross34, dir, 0.55)
-        data.first = {
-            h = dir,
-            l = length,
-            p = startPoint
-        }
+    table.sort(group, function(a, b)
+        if angles[a.id] == angles[b.id] then return a.id < b.id end
+        return angles[a.id] < angles[b.id]
+    end)
+end
+
+local function collectTowers(state, towers)
+    local groups, all, index = { {}, {}, {} }, {}, {}
+    for id, tower in pairs(towers) do
+        if validID(id) and object(tower) and tower.id == id and allowedTowers[tower.contentid]
+                and tower.alive ~= false and validPos(tower.pos) and (tower.pos.x ~= 0 or tower.pos.z ~= 0) then
+            local group = groups[tower.contentid - 2015293]
+            group[#group + 1], index[id] = tower, tower
+        end
     end
-    if data.second == nil
-            and Data().Blood.Cross14 ~= nil
-            and Data().Blood.Cross12 ~= nil
-    then
-        local dir = TensorCore.getHeadingToTarget(Data().Blood.Cross14, Data().Blood.Cross12)
-        local length = TensorCore.getDistance2d(Data().Blood.Cross14, Data().Blood.Cross12)
-        local startPoint = TensorCore.getPosInDirection(Data().Blood.Cross14, dir, 0.55)
-        data.second = {
-            h = dir,
-            l = length,
-            p = startPoint
-        }
+    for i, name in ipairs(towerColors) do
+        orderTowerGroup(all, groups[i])
+        state[name] = groups[i]
     end
-    if data.first ~= nil and data.second then
-        if wave < 3 then
-            MG.GetFrameDrawer(frameDrawers, 'drawBloodArrow.1', 0, 1, 0, 1, 1):addArrow(data.first.p.x, 0, data.first.p.z, data.first.h, data.first.l - 1.3, 0.1, 0.3, 0.2, true)
-            MG.GetFrameDrawer(frameDrawers, 'drawBloodArrow.2', 0, 1, 0, 1, 1):addArrow(data.second.p.x, 0, data.second.p.z, data.second.h, data.second.l - 1.3, 0.1, 0.3, 0.2, true)
-        else
-            MG.GetFrameDrawer(frameDrawers, 'drawBloodArrow.3', 0, 1, 0, 1, 1):addArrow(data.second.p.x, 0, data.second.p.z, data.second.h, data.second.l - 1.3, 0.1, 0.3, 0.2, true)
+    state.AllTowers, state.towersByID, state.indexedTowers = all, index, all
+end
+
+local function towerByID(state, id)
+    if state.AllTowers ~= state.indexedTowers then
+        state.towersByID = {}
+        for _, tower in ipairs(state.AllTowers or empty) do state.towersByID[tower.id] = tower end
+        state.indexedTowers = state.AllTowers
+    end
+    return state.towersByID and state.towersByID[id]
+end
+
+local function stopResolving(state)
+    if state.resolver then state.resolver.clear() end
+end
+
+local function recordTower(state, tower)
+    if state.wave >= 3 or not validPos(tower.pos) then return end
+    local direction = TensorCore.getHeadingToTarget(DM.Center, tower.pos)
+    if not finite(direction) then return end
+    local cache = state.castingCache
+    cache[tower.id] = { Obj = tower, dir = direction }
+    if table.size(cache) == 4 then
+        state.wave = state.wave + 1
+        state.CastingTowers[state.wave], state.castingCache = cache, {}
+        MG.Info('第' .. state.wave .. '波踩塔。', false, true)
+        if state.wave == 3 then stopResolving(state) end
+    end
+end
+
+local function resolveTowers(state, candidates)
+    if not state.resolver or state.wave >= 3 then return end
+    local resolved = state.resolver.resolve(candidates)
+    for _, tower in pairs(resolved or empty) do recordTower(state, tower) end
+end
+
+local function findNextTower(casting, pos, headings)
+    local heading = TensorCore.getHeadingToTarget(DM.Center, pos)
+    if not finite(heading) then return end
+    for i = 1, 9 do
+        local direction = heading - math.pi * 2 / 9 * i
+        for id, tower in pairs(casting) do
+            local angle = headings[id]
+            if not angle then
+                angle = TensorCore.getHeadingToTarget(DM.Center, tower.Obj.pos)
+                headings[id] = angle
+            end
+            if finite(angle) and MG.IsSameDirection(direction, angle, 0.1) then return id, tower.Obj end
         end
     end
 end
 
---------------------------------------------- event function ---------------------------------------------
---- 初始化
---- @param dm DancingMad
---- @param m MuAiGuide
-Dmu_P5.Init = function(dm, m)
-    frameDrawers = {}
-    DM = dm
-    MG = m
-    -- 副本热重载保留机制进度；旧实例的八份记录值相同，交接时统一共享，保留各自路线和落点。
-    local data = Data()
-    local guides = data and data.GroundFire and data.GroundFire.Guides
-    if guides ~= nil then
-        local shared = guides[groundFireGuideRoles[1]]
-        for _, job in ipairs(groundFireGuideRoles) do
-            guides[job].Hits = shared.Hits
-            guides[job].Seen = shared.Seen
-        end
-    end
-end
-
-Dmu_P5.OnEntityChannel = function(entityID, spellID, _)
-    if spellID == 47936 then
-        if Data().Kefka == nil then
-            local boss = TensorCore.mGetEntity(entityID)
-            Data().Kefka = boss
-        end
-        if DM.InState('P5CelestriadEnd') then
-            DM.ChangeState('P5UltimaRepeater3')
-        end
-    elseif spellID == 49471 then
-        -- 洪水
-        if DM.BeLowState('P5BloodStart') then
-            DM.ChangeState('P5BloodStart')
-        end
-    elseif spellID == 47952 then
-        --癫狂交响曲
-        if DM.BeLowState('P5MaddeningOrchestra') then
-            DM.ChangeState('P5MaddeningOrchestra')
-        end
-        if DM.InState('P5GroundFire') then
-            Data().MaddeningOrchestra = {
-                FirstHitTimer = 0,
-                FirstHits = {},
-                Guide1 = nil,
-                Guide2 = nil,
-                Guide3 = nil,
-                GuideOut = nil,
-                RedBuff = nil,
-                BlueBuff = nil,
-            }
-            DM.ChangeState('P5MaddeningOrchestra2')
-        end
-    elseif spellID == 47938 then
-        -- 三星
-        if DM.BeLowState('P5CelestriadPre') then
-            DM.ChangeState('P5CelestriadPre')
-            --终止对3平A站位指路
-        end
-    elseif spellID == 49742 or spellID == 49743 then
-        Data().Celestriad.CatastrophicChoiceId = spellID
-    elseif spellID == 47931 then
-        if DM.BeLowState('P5GroundFire') then
-            DM.ChangeState('P5GroundFire')
-        end
-    elseif spellID == 47934 or spellID == 47935 then
-        for _, member in pairs(MG.Party) do
-            if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-                MG.CreateDrawer(0.3, 0, 0.3, 0.1, 2, -1):addTimedCircleOnEnt(chaosVortexDrawDuration, member.id, 5)
-            else
-                MG.CreateDrawer(1, 0, 1, 0.1, 2, -1):addTimedCircleOnEnt(chaosVortexDrawDuration, member.id, 5)
+local function guideTowers(state)
+    local wave = state.wave
+    local casting, start = state.CastingTowers[wave], state.groupBuffPos[wave]
+    if not (Cfg().guide and casting and start and state.groupNoBuff) then return end
+    local guide = state.GuideData[wave]
+    if not guide or table.size(guide) < 8 then
+        local nextStart, used, occupied, headings = {}, {}, {}, {}
+        guide = {}
+        for job, pos in pairs(start) do
+            local id, tower = findNextTower(casting, pos, headings)
+            if tower then
+                guide[job] = tower.pos
+                if not used[id] then occupied[#occupied + 1], used[id] = id, true end
+                local group = state[towerColors[tower.contentid - 2015293]]
+                if wave < 3 and group and group[3] then nextStart[job] = group[3].pos end
             end
         end
-        Data().DisChannel = Now()
-    elseif spellID == 47925 then
-        DM.ChangeState('P5Forsaken')
-    elseif spellID == 47930 then
-        --遗弃末点（狂暴）
-        DM.ChangeState('P5BeforeEnd')
-    end
-end
-
-Dmu_P5.OnEntityCast = function(entityID, spellID, castPos)
-    if spellID == 47951 then
-        if DM.OverState('P5BloodStart', true)
-                and DM.BeLowState('P5Blood3End', true) then
-            DM.GoNextSate()
-        end
-    elseif spellID == 47938 then
-        if DM.BeLowState('P5Celestriad') then
-            DM.ChangeState('P5Celestriad')
-        end
-    elseif spellID == 49742 or spellID == 49743 then
-        Data().Celestriad.CatastrophicChoiceId = 0
-    elseif spellID == 47932 or spellID == 47933 then
-        castGroundFire(entityID, spellID, castPos)
-    elseif spellID == 47934 or spellID == 47935 then
-        resetGroundFire()
-    elseif spellID == 47927 then
-        table.insert(Data().Forsaken.hasCast, entityID)
-    end
-end
-
-Dmu_P5.OnAOECreate = function(aoeInfo)
-    -- 洪水
-    if aoeInfo.aoeID == 49539 then
-        -- 锁定场中的4条
-        if aoeInfo.x > 105 and aoeInfo.x < 120 or aoeInfo.x < 95 and aoeInfo.x > 80 then
-            table.insert(Data().Blood.Aoe, aoeInfo)
-        else
-            -- 外部，画图用
-            table.insert(Data().Blood.AoeOut, aoeInfo)
-        end
-    elseif aoeInfo.aoeID == 47932 then
-        startGroundFire(aoeInfo)
-    elseif aoeInfo.aoeID == 47927 then
-        table.insert(Data().Forsaken.AoeInfos, aoeInfo)
-    elseif aoeInfo.aoeID == 47928 then
-        --软狂暴脚下出现黄圈
-        Data().Forsaken.wave = Data().Forsaken.wave + 1
-    end
-end
-
-local tryCommitCelestriadWave = function()
-    local cache = Data().Celestriad.castingCache
-    for entityID, entry in pairs(cache) do
-        if entry.dir == nil then
-            local obj = currentEntity(entityID)
-            if obj ~= nil and obj.pos ~= nil then
-                if obj.contentid == nil or obj.contentid < 2015294 or obj.contentid > 2015296 then
-                    cache[entityID] = nil
-                else
-                    entry.Obj = obj
-                    entry.dir = TensorCore.getHeadingToTarget(DM.Center, obj.pos)
-                end
+        for id, tower in pairs(casting) do
+            if not used[id] then
+                for _, job in ipairs(state.groupNoBuff) do guide[job] = tower.Obj.pos end
+                break
             end
         end
+        state.GuideData[wave], state.Guiding[wave] = guide, occupied
+        if wave < 3 then state.groupBuffPos[wave + 1] = nextStart end
     end
-    if table.size(cache) ~= 4 then
-        return
-    end
-    for _, entry in pairs(cache) do
-        if entry.dir == nil or entry.Obj == nil or entry.Obj.pos == nil then
+    local choice = state.CatastrophicChoiceId
+    if not next(guide) then return end
+    if choice == 0 then MG.FrameMultiD(guide); return end
+    local key = choice == 49742 and 'GuideDataOut' or 'GuideDataIn'
+    local cache = state[key] or {}
+    state[key] = cache
+    if cache[wave] then MG.FrameMultiD(cache[wave]); return end
+    local points, radius = {}, choice == 49742 and 11 or 8
+    for job, pos in pairs(guide) do points[job] = MG.GetPointAtDistance(DM.Center, pos, radius) end
+    cache[wave] = points
+end
+
+local function drawTowerChoice(state, boss)
+    local choice = state.CatastrophicChoiceId
+    if not canDraw() or choice == 0 or not (boss and validPos(boss.pos)) then return end
+    local plus, out = plusEnabled(), choice == 49742
+    local key = 'Dmu_P5.Update.' .. (out and (plus and 7 or 8) or (plus and 9 or 10))
+    local drawer
+    if plus then drawer = styledDrawer(key, true, 0, 0, 0, 1, 2, -1)
+    else drawer = frameDrawer(key, 1, 0, 0, out and 0.3 or 0.4, 2) end
+    if not drawer then return end
+    local x, z = boss.pos.x, boss.pos.z
+    if out then drawer:addCircle(x, MG.drawerY, z, 10)
+    else drawer:addDonut(x, MG.drawerY, z, 10, 25) end
+end
+
+local function updateTowers(data, boss)
+    local state = data.Celestriad
+    resolveTowers(state)
+    drawTowerChoice(state, boss)
+    guideTowers(state)
+end
+
+local function collectTowerFrame(data, boss)
+    local state = data.Celestriad
+    for _, color in ipairs(towerColors) do
+        if not state[color] or #state[color] ~= 3 then
+            local towers = TensorCore.entityList(towerFilter) or empty
+            collectTowers(state, towers)
+            resolveTowers(state, towers)
             return
         end
     end
-    Data().Celestriad.wave = Data().Celestriad.wave + 1
-    MG.Info('第' .. Data().Celestriad.wave .. '波踩塔。', false, true)
-    Data().Celestriad.CastingTowers[Data().Celestriad.wave] = cache
-    Data().Celestriad.castingCache = {}
+    if not state.groupBuffPos[1] or table.size(state.groupBuffPos[1]) < 6 then
+        local starts, unmarked = {}, {}
+        for job, member in pairs(MG.Party or empty) do
+            if validID(member.id) then
+                for i, buff in ipairs(towerBuffs) do
+                    if TensorCore.hasBuff(member.id, buff) then starts[job] = state[towerColors[i]][3].pos; break end
+                end
+                if not starts[job] then unmarked[#unmarked + 1] = job end
+            end
+        end
+        state.groupBuffPos[1], state.groupNoBuff = starts, unmarked
+        resolveTowers(state)
+    else
+        DM.ChangeState('P5CelestriadGetData')
+        updateTowers(data, boss)
+    end
 end
 
-Dmu_P5.OnEventObjectScriptFunc = function(entityID, a1, a2, a3)
-    if a1 == 16 and a2 == 32 then
-        local obj = TensorCore.mGetEntity(entityID)
-        if obj == nil or obj.pos == nil
-                or (obj.contentid ~= nil
-                and 2015294 <= obj.contentid and obj.contentid <= 2015296)
-        then
-            Data().Celestriad.castingCache[entityID] = {
-                dir = obj ~= nil and obj.pos ~= nil
-                        and TensorCore.getHeadingToTarget(DM.Center, obj.pos) or nil,
-                Obj = obj or { id = entityID },
+function Dmu_P5.OnEventObjectScriptFunc(id, a1, a2)
+    local data = Data()
+    if not data or not towersActive() or not validID(id) then return end
+    local state = data.Celestriad
+    if a1 == 16 and a2 == 32 and state.wave < 3 then
+        local tower = towerByID(state, id)
+        if tower then
+            if tower.alive ~= false then recordTower(state, tower) end
+        elseif common and common.createPendingEntityResolver then
+            state.resolver = state.resolver or common.createPendingEntityResolver {
+                filter = towerFilter, timeoutMs = 2000, allowedContentIDs = allowedTowers,
+                validPosition = function(pos) return pos.x ~= 0 or pos.z ~= 0 end,
             }
-            tryCommitCelestriadWave()
+            state.resolver.register(id)
         end
-    elseif a1 == 1 and a2 == 64
-            and Data().Celestriad.wave == 3
-            and Data().Celestriad.CastingTowers[3] ~= nil
-            and Data().Celestriad.CastingTowers[3][entityID] ~= nil
-    then
-        if DM.BeLowState('P5CelestriadEnd') then
-            DM.ChangeState('P5CelestriadEnd')
+    elseif a1 == 1 and a2 == 64 and state.wave == 3
+            and state.CastingTowers[3] and state.CastingTowers[3][id] then
+        stopResolving(state)
+        DM.ChangeState('P5CelestriadEnd')
+    end
+end
+
+local function partyPoint(pos)
+    local guide = {}
+    for job in pairs(MG.Party or empty) do guide[job] = pos end
+    return next(guide) and guide
+end
+
+local floodPos = { point(100, 98), point(102, 100), point(100, 102), point(98, 100) }
+local bloodGuide = { 'Cross34', 'Cross14', 'Cross12', 'Cross12' }
+
+local function inBlood(aoe, pos)
+    if not (validPos(aoe) and validPos(pos) and finite(aoe.heading)) then return false end
+    local dist = (pos.x - aoe.x) * math.cos(aoe.heading) - (pos.z - aoe.z) * math.sin(aoe.heading)
+    return math.abs(dist) <= 5
+end
+
+local function findBloodCross(data, index, cross, opposite)
+    if data[cross] then return end
+    for _, pos in ipairs(floodPos) do
+        if inBlood(data.Aoe[index], pos) and inBlood(data.Aoe[index + 1], pos) then
+            local dis = TensorCore.getDistance2d(DM.Center, pos)
+            local dir = TensorCore.getHeadingToTarget(DM.Center, pos)
+            data[cross], data[opposite] = pos, TensorCore.getPosInDirection(DM.Center, dir + math.pi, dis)
+            return
         end
     end
 end
-Dmu_P5.Update = function()
-    getBoss()
-    drawingGroudFire()
+
+local function drawCurBlood(blood, drawer, wave)
+    local inner, outer = blood.Aoe[wave], blood.AoeOut[wave]
+    if not (drawer and validPos(inner) and validPos(outer) and finite(inner.heading) and finite(outer.heading)) then return end
+    drawer:addRect(inner.x, MG.drawerY, inner.z, 40, 10, inner.heading)
+    drawer:addRect(outer.x, MG.drawerY, outer.z, 40, 10, outer.heading)
+end
+
+local function arrowData(from, to)
+    if not (validPos(from) and validPos(to)) then return end
+    local h = TensorCore.getHeadingToTarget(from, to)
+    local l = TensorCore.getDistance2d(from, to)
+    return { h = h, l = l, p = TensorCore.getPosInDirection(from, h, 0.55) }
+end
+
+local function drawBloodArrow(data, wave)
+    local cache = data.drawData or {}
+    data.drawData = cache
+    cache.first = cache.first or arrowData(data.Cross34, data.Cross14)
+    cache.second = cache.second or arrowData(data.Cross14, data.Cross12)
+    if not (cache.first and cache.second) then return end
+    local start = wave < 3 and 1 or 3
+    for i = start, start == 1 and 2 or 3 do
+        local arrow = i == 1 and cache.first or cache.second
+        local drawer = frameDrawer('drawBloodArrow.' .. i, 0, 1, 0, 1, 1)
+        if drawer and validPos(arrow.p) then
+            drawer:addArrow(arrow.p.x, 0, arrow.p.z, arrow.h, arrow.l - 1.3, 0.1, 0.3, 0.2, true)
+        end
+    end
+end
+
+local function updateBlood(data, _, wave)
+    local blood = data.Blood
+    findBloodCross(blood, 1, 'Cross12', 'Cross34')
+    findBloodCross(blood, 2, 'Cross23', 'Cross14')
+    if canDraw() then
+        drawBloodArrow(blood, wave)
+        local last = math.min(wave + 1, 4)
+        if blood.Aoe[last] and blood.AoeOut[last] then
+            drawCurBlood(blood, DM.redDrawer, wave)
+            if wave < 4 then drawCurBlood(blood, DM.yellowDrawer, last) end
+        end
+    end
+    local pos = blood[bloodGuide[wave]]
+    if Cfg().guide and pos then
+        local index = math.min(wave, 3)
+        local guide = blood.GuideData[index]
+        if guide then MG.FrameMultiD(guide)
+        else blood.GuideData[index] = partyPoint(pos) end
+    end
+end
+
+local ultimaRepeater = {}
+for i, role in ipairs(groundFireGuideRoles) do
+    if i <= 2 then ultimaRepeater[role] = point(100, 92)
+    elseif i <= 4 then ultimaRepeater[role] = point(94.34, 105.66)
+    else ultimaRepeater[role] = point(105.66, 105.66) end
+end
+
+local function updateUltimaRepeater(data)
+    if not Cfg().guide then return end
+    local index = MG.DancingMad.CurrentState
+    if not index then return end
+    local record = data.UltimaRepeater[index]
+    if record and record.StIn then
+        local guide = record.StIn
+        if record.curMt and record.StOut and isTankInvincible(record.curMt.id) then guide = record.StOut end
+        MG.FrameMultiD(guide)
+        return
+    end
+    record = { StIn = ultimaRepeater }
+    data.UltimaRepeater[index] = record
+    local mt = TensorCore.getEntityByGroup('Main Tank', 'Nearest')
+    local party = MG.Party
+    if not (mt and validID(mt.id) and party) then return end
+    record.curMt = { id = mt.id }
+    local stRole = party.MT and party.MT.id == mt.id and 'ST' or 'MT'
+    if party[stRole] then
+        local guide = {}
+        for job, pos in pairs(ultimaRepeater) do guide[job] = pos end
+        guide[stRole], record.StOut = point(106, 94), guide
+    end
+end
+
+local orchestraRed, orchestraBlue = 5350, 5351
+local orchestraOut = { MT = 9, H1 = 14, H2 = 14, D3 = 14, D4 = 14 }
+local orchestraNext = {
+    P5MaddeningOrchestra = 'P5MaddeningOrchestra1End',
+    P5MaddeningOrchestra1End = 'P5MaddeningOrchestra2End',
+    P5MaddeningOrchestra2End = 'P5UltimaRepeater2',
+    P5MaddeningOrchestra2 = 'P5MaddeningOrchestra2_1End',
+    P5MaddeningOrchestra2_1End = 'P5MaddeningOrchestra2_2End',
+    P5MaddeningOrchestra2_2End = 'P5UltimaRepeater4',
+}
+local function isTankRole(job) return job == 'MT' or job == 'ST' end
+local function orchestraCircle(index, pos, radius)
+    if not validPos(pos) then return end
+    local red = index % 2 == 1
+    if index == 3 or index == 4 then red = not red end
+    local drawer = frameDrawer('Dmu_P5.Update.' .. index, red and 1 or 0, 0.5, red and 0 or 1, 0.2, 2)
+    if drawer then drawer:addCircle(pos.x, MG.drawerY, pos.z, radius) end
+end
+
+local function orchestraFirst(data, _, state)
+    local orchestra = data.MaddeningOrchestra
+    local nextState
+    if MG.IsAnyMemberHasBuff(2941) then
+        nextState = orchestraNext[state]
+        DM.ChangeState(nextState)
+        orchestra.FirstHitTimer = Now()
+    end
+    if canDraw() and MG.OnCurrentPartyDo then
+        MG.OnCurrentPartyDo(function(_, member)
+            if member then orchestraCircle(MG.IsTank(member.job) and 1 or 2, member.pos, 5) end
+        end)
+    end
+    if orchestra.Guide1 and table.size(orchestra.Guide1) >= 8 then
+        if Cfg().guide then MG.FrameMultiD(orchestra.Guide1) end
+    else
+        local cfg, guide, out = Cfg(), {}, {}
+        local order = cfg.jobOrder or empty
+        for i = 1, 8 do
+            local job = order[i]
+            if job then
+                local direction = (i - 1) * math.pi / 4 + (cfg.isLeaning and math.pi / 8 or 0)
+                guide[job] = TensorCore.getPosInDirection(DM.Center, direction, isTankRole(job) and 10 or 7.5)
+                out[job] = TensorCore.getPosInDirection(DM.Center, direction, orchestraOut[job] or 11)
+            end
+        end
+        orchestra.Guide1, orchestra.GuideOut = guide, out
+    end
+    return nextState
+end
+
+local function drawOrchestraFirstHit()
+    local mt = MG.Party and MG.Party.MT
+    local mtID, positions, mtPos = mt and mt.id, {}, nil
+    for _, member in ipairs(MG.GetPartyPlayers() or empty) do
+        if validID(member.id) and validPos(member.pos) then
+            local distance = TensorCore.getDistance2d(DM.Center, member.pos)
+            if finite(distance) then
+                positions[#positions + 1] = { id = member.id, pos = member.pos, distance = distance }
+                if member.id == mtID then mtPos = member.pos end
+            end
+        end
+    end
+    table.sort(positions, function(a, b)
+        if a.distance == b.distance then return a.id < b.id end
+        return a.distance < b.distance
+    end)
+    for i = 1, math.min(#positions, 3) do orchestraCircle(3, positions[i].pos, 5) end
+    local currentMT = not mtPos and currentEntity(mtID)
+    orchestraCircle(4, mtPos or currentMT and currentMT.pos, 5)
+end
+
+local function orchestraSecond(data, _, state)
+    local orchestra, party = data.MaddeningOrchestra, MG.Party or empty
+    if canDraw() and MG.GetPartyPlayers then drawOrchestraFirstHit() end
+    local elapsed = TimeSince(orchestra.FirstHitTimer)
+    local first = orchestra.FirstHits or {}
+    orchestra.FirstHits = first
+    if orchestra.Guide2 and table.size(orchestra.Guide2) >= 8 then
+        if Cfg().guide then MG.FrameMultiD(orchestra.Guide2) end
+    elseif elapsed > 500 then
+        local inside, outside = orchestra.Guide1 or empty, orchestra.GuideOut or empty
+        local guide = { MT = point(100, 90), ST = point(100, 90) }
+        for job, member in pairs(party) do
+            if not isTankRole(job) and validID(member.id) then
+                if TensorCore.hasBuff(member.id, 2941) then
+                    if not table.contains(first, job) then first[#first + 1] = job end
+                    guide[job] = outside[job]
+                else guide[job] = inside[job] end
+            end
+        end
+        orchestra.Guide2 = guide
+    end
+    if elapsed > 4200 then
+        for job, member in pairs(party) do
+            if not isTankRole(job) and validID(member.id) and not table.contains(first, job)
+                    and TensorCore.hasBuff(member.id, 2941) then
+                local nextState = orchestraNext[state]
+                DM.ChangeState(nextState)
+                return nextState
+            end
+        end
+    end
+end
+
+local function orchestraThird(data, _, state)
+    local orchestra = data.MaddeningOrchestra
+    if not orchestra.Guide3 or table.size(orchestra.Guide3) < 8 then
+        local guide, red, blue = {}, nil, nil
+        for job, member in pairs(MG.Party or empty) do
+            if not isTankRole(job) then guide[job] = point(100, 111)
+            elseif validID(member.id) then
+                if TensorCore.hasBuff(member.id, orchestraRed) then guide[job], red = point(100, 80.5), member
+                elseif TensorCore.hasBuff(member.id, orchestraBlue) then guide[job], blue = point(100, 92.5), member end
+            end
+        end
+        orchestra.Guide3, orchestra.RedBuff, orchestra.BlueBuff = guide, red, blue
+    end
+    local red, blue = orchestra.RedBuff, orchestra.BlueBuff
+    if not (red and blue and table.size(orchestra.Guide3) >= 8) then return end
+    if canDraw() then
+        local redEntity, blueEntity = currentEntity(red.id), currentEntity(blue.id)
+        orchestraCircle(5, redEntity and redEntity.pos, 26)
+        orchestraCircle(6, blueEntity and blueEntity.pos, 6)
+    end
+    if Cfg().guide then MG.FrameMultiD(orchestra.Guide3) end
+    if not TensorCore.hasBuff(red.id, orchestraRed) and not TensorCore.hasBuff(blue.id, orchestraBlue) then
+        DM.ChangeState(orchestraNext[state])
+    end
+end
+
+local function drawBlackHoles(state)
+    local draw = Cfg().showBlackHole and canDraw()
+    local plus = draw and plusEnabled()
+    local out = plus and 8.1 or 8.1 - 0.035
+    local inner, live = out - (plus and 0.15 or 0.08), 0
+    local infos = state.AoeInfos
+    for i = 1, #infos do
+        local info = infos[i]
+        local elapsed = finite(info.startTime) and TimeSince(info.startTime)
+        local duration = finite(info.duration) and info.duration * 1000
+        if validPos(info) and elapsed and duration and elapsed < duration and not state.hasCast[info.entityID] then
+            live = live + 1
+            infos[live] = info
+            if draw then
+                local stage = elapsed < 2500 and 11 or (elapsed < duration - 500 and 12 or 13)
+                local drawer = styledDrawer('Dmu_P5.Update.' .. stage, false,
+                    stage == 11 and 0 or 1, stage == 13 and 0 or 1, 0, 1, 0, 0)
+                if drawer then drawer:addDonut(info.x, MG.drawerY, info.z, inner, out) end
+            end
+        end
+    end
+    for i = #infos, live + 1, -1 do infos[i] = nil end
+end
+
+local function updateForsaken(data)
+    local state, cfg = data.Forsaken, Cfg()
+    drawBlackHoles(state)
+    if not (cfg.guide and cfg.forsakenType == 1 and finite(cfg.forsakenTypeStart)) then return end
+    local wave = state.wave
+    if state.Guide[wave] then MG.FrameMultiD(state.Guide[wave]); return end
+    local start = -math.pi / 4 + (cfg.forsakenTypeStart - 1) * math.pi / 2
+    local direction = MG.SetHeading2Pi(start - math.pi / 2 * (wave - 1))
+    state.Guide[wave] = partyPoint(TensorCore.getPosInDirection(DM.Center, direction, 9.5))
+end
+
+local function beforeEnd(data, boss)
+    drawBlackHoles(data.Forsaken)
+    local hp = boss and boss.hp and boss.hp.current
+    if not (boss and (boss.alive == false or finite(hp) and hp <= 0)) then return end
+    MG.InfoNoLog('-----------------------------------------------')
+    MG.InfoNoLog('  恭喜通关' .. DM.NameCN .. '!')
+    MG.InfoNoLog('  感谢使用本插件，了解更多信息，')
+    MG.InfoNoLog('  欢迎加入QQ群1106367633。')
+    MG.InfoNoLog('  Powered by MuAi 2026-06')
+    MG.InfoNoLog('-----------------------------------------------')
+    DM.ChangeState('P5End')
+end
+
+local function advanceIfBelow(state)
+    if DM.BeLowState(state) then DM.ChangeState(state) end
+end
+
+local function channelUltima(data, id)
+    if validID(id) and not data.KefkaID then data.KefkaID = id end
+    if DM.InState('P5CelestriadEnd') then DM.ChangeState('P5UltimaRepeater3') end
+end
+
+local function channelOrchestra(data)
+    advanceIfBelow('P5MaddeningOrchestra')
+    if DM.InState('P5GroundFire') then
+        data.MaddeningOrchestra = resetOrchestra()
+        DM.ChangeState('P5MaddeningOrchestra2')
+    end
+end
+
+local function channelVortex(data)
+    data.DisChannel = Now()
+    if not (canDraw() and MG.CreateDrawer) then return end
+    local color = plusEnabled() and 0.3 or 1
+    local drawer = MG.CreateDrawer(color, 0, color, 0.1, 2, -1)
+    if not drawer then return end
+    for _, member in pairs(MG.Party or empty) do
+        if validID(member.id) then drawer:addTimedCircleOnEnt(chaosVortexDrawDuration, member.id, 5) end
+    end
+end
+
+local channelHandlers = {
+    [47936] = channelUltima, [47952] = channelOrchestra,
+    [47934] = channelVortex, [47935] = channelVortex,
+}
+local channelStates = { [49471] = 'P5BloodStart', [47938] = 'P5CelestriadPre', [47931] = 'P5GroundFire' }
+
+function Dmu_P5.OnEntityChannel(id, spell)
+    local data = Data()
+    if not data then return end
+    local handler, state = channelHandlers[spell], channelStates[spell]
+    if handler then handler(data, id)
+    elseif state then advanceIfBelow(state)
+    elseif spell == 49742 or spell == 49743 then data.Celestriad.CatastrophicChoiceId = spell
+    elseif spell == 47925 then DM.ChangeState('P5Forsaken')
+    elseif spell == 47930 then DM.ChangeState('P5BeforeEnd') end
+end
+
+function Dmu_P5.OnEntityCast(id, spell, castPos)
+    local data = Data()
+    if not data then return end
+    if spell == 47951 then
+        if DM.OverState('P5BloodStart', true) and DM.BeLowState('P5Blood3End', true) then DM.GoNextSate() end
+    elseif spell == 47938 then advanceIfBelow('P5Celestriad')
+    elseif spell == 49742 or spell == 49743 then data.Celestriad.CatastrophicChoiceId = 0
+    elseif spell == 47932 or spell == 47933 then castGroundFire(id, spell, castPos)
+    elseif spell == 47934 or spell == 47935 then resetGroundFire(); data.DisChannel = 0
+    elseif spell == 47927 and validID(id) then data.Forsaken.hasCast[id] = true end
+end
+
+function Dmu_P5.OnAOECreate(info)
+    local data = Data()
+    if not data or not object(info) then return end
+    if info.aoeID == 49539 and finite(info.x) then
+        local inside = (info.x > 105 and info.x < 120) or (info.x < 95 and info.x > 80)
+        local aoes = inside and data.Blood.Aoe or data.Blood.AoeOut
+        aoes[#aoes + 1] = info
+    elseif info.aoeID == 47932 then startGroundFire(info)
+    elseif info.aoeID == 47927 then table.insert(data.Forsaken.AoeInfos, info)
+    elseif info.aoeID == 47928 then data.Forsaken.wave = data.Forsaken.wave + 1 end
+end
+
+local handlers = {
+    P5Start = updateUltimaRepeater, P5UltimaRepeater2 = updateUltimaRepeater,
+    P5UltimaRepeater3 = updateUltimaRepeater, P5UltimaRepeater4 = updateUltimaRepeater,
+    P5MaddeningOrchestra = orchestraFirst, P5MaddeningOrchestra2 = orchestraFirst,
+    P5MaddeningOrchestra1End = orchestraSecond, P5MaddeningOrchestra2_1End = orchestraSecond,
+    P5MaddeningOrchestra2End = orchestraThird, P5MaddeningOrchestra2_2End = orchestraThird,
+    P5Celestriad = collectTowerFrame, P5CelestriadGetData = updateTowers,
+    P5Forsaken = updateForsaken, P5BeforeEnd = beforeEnd,
+}
+for i, state in ipairs({ 'P5BloodStart', 'P5Blood1End', 'P5Blood2End', 'P5Blood3End' }) do
+    handlers[state] = function(data, boss) updateBlood(data, boss, i) end
+end
+
+function Dmu_P5.Init(dm, m)
+    DM, MG, frameDrawers, styles = dm, m, {}, {}
+    common = m.RaidCommon or dm.RaidCommon
+    if not common and sourceDir then
+        if not offlineCommon then offlineCommon = assert(loadfile(sourceDir .. '../../MuAiGuideSubs/RaidCommon.lua'))() end
+        common = offlineCommon.new(m)
+    end
+    dispatch = common and common.createStateDispatcher(handlers) or function(state, ...)
+        if handlers[state] then return handlers[state](...) end
+    end
+    local data = Data()
+    if not data then return end
+    -- 热重载时统一旧地火记录的共享表，保留各自路线和落点。
+    local guides = data.GroundFire and data.GroundFire.Guides
+    local shared = guides and guides[groundFireGuideRoles[1]]
+    if shared then
+        for _, job in ipairs(groundFireGuideRoles) do
+            if guides[job] then guides[job].Hits, guides[job].Seen = shared.Hits, shared.Seen end
+        end
+    end
+    if data.Celestriad then
+        for id, entry in pairs(data.Celestriad.castingCache or empty) do
+            if not (finite(entry.dir) and entry.Obj and validPos(entry.Obj.pos)) then
+                data.Celestriad.castingCache[id] = nil
+            end
+        end
+    end
+    local forsaken = data.Forsaken
+    if forsaken then
+        local cast = {}
+        for id, value in pairs(forsaken.hasCast or empty) do
+            if value == true then cast[id] = true
+            elseif validID(value) then cast[value] = true end
+        end
+        forsaken.hasCast, forsaken.AoeInfos = cast, forsaken.AoeInfos or {}
+    end
+end
+
+function Dmu_P5.Update()
+    local data = Data()
+    if not data then return end
+    local boss = getBoss(data)
+    drawGroundFire()
     drawingGroundFireGuide()
-    tryCommitCelestriadWave()
-    if DM.InState('P5Start') --P5UltimaRepeater1
-            or DM.InState('P5UltimaRepeater2')
-            or DM.InState('P5UltimaRepeater3')
-            or DM.InState('P5UltimaRepeater4')
-    then
-        if Cfg().guide then
-            local idx = MG.DancingMad.CurrentState
-            if Data().UltimaRepeater[idx] == nil or Data().UltimaRepeater[idx].StIn == nil then
-                Data().UltimaRepeater[idx] = {}
-                Data().UltimaRepeater[idx].StIn = ultimaRepeater
-                local mt = TensorCore.getEntityByGroup("Main Tank", "Nearest")
-                if mt ~= nil then
-                    Data().UltimaRepeater[idx].curMt = { id = mt.id }
-                    local st, stJob
-                    if mt.id == MG.Party.MT.id then
-                        st = MG.Party.ST
-                        stJob = 'ST'
-                    else
-                        st = MG.Party.MT
-                        stJob = 'MT'
-                    end
-                    if st ~= nil then
-                        local curGuideData = table.deepcopy(ultimaRepeater)
-                        curGuideData[stJob] = { x = 106, y = 0, z = 94 }
-                        Data().UltimaRepeater[idx].StOut = curGuideData
-                    end
-                end
-            else
-                if Data().UltimaRepeater[idx].curMt ~= nil
-                        and Data().UltimaRepeater[idx].StIn ~= nil
-                        and Data().UltimaRepeater[idx].StOut ~= nil
-                then
-                    local mt = Data().UltimaRepeater[idx].curMt
-                    if isTankInvincible(mt.id) then
-                        MG.FrameMultiD(Data().UltimaRepeater[idx].StOut)
-                    else
-                        MG.FrameMultiD(Data().UltimaRepeater[idx].StIn)
-                    end
-                else
-                    MG.FrameMultiD(ultimaRepeater)
-                end
-            end
-        end
+    local state = DM.StateNames and DM.StateNames[MG.DancingMad.CurrentState]
+    if not DM.StateNames then
+        for name in pairs(handlers) do if DM.InState(name) then state = name; break end end
     end
-    -- 洪水阶段，根据当前获得AOE数据来计算4个交叉点
-    -- 移动顺序一定是 34=>14=>12
-    if DM.OverState('P5BloodStart', true)
-            and DM.BeLowState('P5Blood3End', true)
-            and (Data().Blood.Cross12 == nil or Data().Blood.Cross23 == nil)
-    then
-        if Data().Blood.Cross12 == nil and table.size(Data().Blood.Aoe) >= 2 then
-            for _, pos in pairs(floodPos) do
-                if inBlood(Data().Blood.Aoe[1], pos)
-                        and inBlood(Data().Blood.Aoe[2], pos)
-                then
-                    Data().Blood.Cross12 = pos
-                    break
-                end
-            end
-            if Data().Blood.Cross12 ~= nil then
-                local dis = TensorCore.getDistance2d(DM.Center, Data().Blood.Cross12)
-                local dir = TensorCore.getHeadingToTarget(DM.Center, Data().Blood.Cross12)
-                Data().Blood.Cross34 = TensorCore.getPosInDirection(DM.Center, dir + math.pi, dis)
-            end
-        end
-        if Data().Blood.Cross23 == nil and table.size(Data().Blood.Aoe) >= 3 then
-            for _, pos in pairs(floodPos) do
-                if inBlood(Data().Blood.Aoe[2], pos)
-                        and inBlood(Data().Blood.Aoe[3], pos)
-                then
-                    Data().Blood.Cross23 = pos
-                    break
-                end
-            end
-            if Data().Blood.Cross23 ~= nil then
-                local dis = TensorCore.getDistance2d(DM.Center, Data().Blood.Cross23)
-                local dir = TensorCore.getHeadingToTarget(DM.Center, Data().Blood.Cross23)
-                Data().Blood.Cross14 = TensorCore.getPosInDirection(DM.Center, dir + math.pi, dis)
-            end
-        end
+    if data.Celestriad and state ~= 'P5Celestriad' and state ~= 'P5CelestriadGetData' then
+        stopResolving(data.Celestriad)
     end
-
-    if DM.InState('P5BloodStart') then
-        drawBloodArrow(1)
-        if Cfg().draw and table.size(Data().Blood.Aoe) >= 2 and table.size(Data().Blood.AoeOut) >= 2 then
-            drawCurBlood(1, 2)
-        end
-        if Data().Blood.Cross34 ~= nil and Cfg().guide then
-            setDataAndGuide(1, Data().Blood.Cross34)
-        end
-    end
-
-    if DM.InState('P5Blood1End') then
-        drawBloodArrow(2)
-        if Cfg().draw and table.size(Data().Blood.Aoe) >= 3
-                and table.size(Data().Blood.AoeOut) >= 3 then
-            drawCurBlood(2, 3)
-        end
-        if Data().Blood.Cross14 ~= nil and Cfg().guide then
-            setDataAndGuide(2, Data().Blood.Cross14)
-        end
-    end
-
-    if DM.InState('P5Blood2End') then
-        drawBloodArrow(3)
-        if Cfg().draw and table.size(Data().Blood.Aoe) >= 4
-                and table.size(Data().Blood.AoeOut) >= 4 then
-            drawCurBlood(3, 4)
-        end
-        if Data().Blood.Cross12 ~= nil and Cfg().guide then
-            setDataAndGuide(3, Data().Blood.Cross12)
-        end
-    end
-
-    if DM.InState('P5Blood3End') then
-        drawBloodArrow(4)
-        if Cfg().draw and table.size(Data().Blood.Aoe) >= 4
-                and table.size(Data().Blood.AoeOut) >= 4 then
-            drawCurBlood(4)
-        end
-        if Data().Blood.Cross12 ~= nil and Cfg().guide then
-            setDataAndGuide(3, Data().Blood.Cross12)
-        end
-    end
-    if DM.InState('P5MaddeningOrchestra')
-            or DM.InState('P5MaddeningOrchestra2')
-    then
-        if MG.IsAnyMemberHasBuff(2941) then
-            if DM.InState('P5MaddeningOrchestra') then
-                DM.ChangeState('P5MaddeningOrchestra1End')
-            else
-                DM.ChangeState('P5MaddeningOrchestra2_1End')
-            end
-            Data().MaddeningOrchestra.FirstHitTimer = Now()
-        end
-        if Cfg().draw then
-            MG.OnCurrentPartyDo(function(job, member)
-                local drawer
-                if MG.IsTank(member.job) then
-                    drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.1', 1, 0.5, 0, 0.2, 2)
-                else
-                    drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.2', 0, 0.5, 1, 0.2, 2)
-                end
-                drawer:addCircle(member.pos.x, MG.drawerY, member.pos.z, 5)
-            end)
-        end
-        if Data().MaddeningOrchestra.Guide1 == nil or table.size(Data().MaddeningOrchestra.Guide1) < 8 then
-            Data().MaddeningOrchestra.Guide1 = {}
-            Data().MaddeningOrchestra.GuideOut = {}
-            local pos = Cfg().jobOrder
-            for i = 1, 8 do
-                local dir
-                if Cfg().isLeaning then
-                    dir = (i - 1) * math.pi / 4 + math.pi / 8
-                else
-                    dir = (i - 1) * math.pi / 4
-                end
-                if pos[i] == 'MT' or pos[i] == 'ST' then
-                    Data().MaddeningOrchestra.Guide1[pos[i]] = TensorCore.getPosInDirection(DM.Center, dir, 10)
-                else
-                    Data().MaddeningOrchestra.Guide1[pos[i]] = TensorCore.getPosInDirection(DM.Center, dir, 7.5)
-                end
-                local dis = 11
-                if pos[i] == 'MT' then
-                    dis = 9
-                elseif table.contains({ 'H1', 'H2', 'D3', 'D4' }, pos[i]) then
-                    dis = 14
-                end
-                Data().MaddeningOrchestra.GuideOut[pos[i]] = TensorCore.getPosInDirection(DM.Center, dir, dis)
-            end
-        else
-            if Cfg().guide then
-                MG.FrameMultiD(Data().MaddeningOrchestra.Guide1)
-            end
-        end
-    end
-
-    if DM.InState('P5MaddeningOrchestra1End')
-            or DM.InState('P5MaddeningOrchestra2_1End')
-    then
-        if Cfg().draw then
-            local mtId = MG.Party.MT and MG.Party.MT.id
-            local positions, mtPos = {}, nil
-            for _, member in ipairs(MG.GetPartyPlayers()) do
-                local id, pos = member.id, member.pos
-                local x, z = pos and pos.x, pos and pos.z
-                if type(id) == 'number' and type(x) == 'number' and type(z) == 'number' then
-                    local distance = TensorCore.getDistance2d(DM.Center, pos)
-                    if type(distance) == 'number' and distance < math.huge then
-                        local point = { id = id, x = x, z = z, distance = distance }
-                        positions[#positions + 1] = point
-                        if id == mtId then mtPos = point end
-                    end
-                end
-            end
-            table.sort(positions, byOrchestraDistance)
-            for i = 1, math.min(#positions, 3) do
-                local pos = positions[i]
-                MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.3', 0, 0.5, 1, 0.2, 2):addCircle(pos.x, MG.drawerY, pos.z, 5)
-            end
-            if not mtPos and mtId then
-                local mt = currentEntity(mtId)
-                mtPos = mt and mt.pos
-            end
-            if mtPos then
-                MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.4', 1, 0.5, 0, 0.2, 2):addCircle(mtPos.x, MG.drawerY, mtPos.z, 5)
-            end
-        end
-        -- 获取DebuffHD
-        if Data().MaddeningOrchestra.Guide2 == nil or table.size(Data().MaddeningOrchestra.Guide2) < 8 then
-            if TimeSince(Data().MaddeningOrchestra.FirstHitTimer) > 500 then
-                Data().MaddeningOrchestra.Guide2 = {}
-                for job, member in pairs(MG.Party) do
-                    if TensorCore.hasBuff(member.id, 2941) and job ~= 'MT' and job ~= 'ST' then
-                        if not table.contains(Data().MaddeningOrchestra.FirstHits, job) then
-                            table.insert(Data().MaddeningOrchestra.FirstHits, job)
-                        end
-                        Data().MaddeningOrchestra.Guide2[job] = Data().MaddeningOrchestra.GuideOut[job]
-                    else
-                        Data().MaddeningOrchestra.Guide2[job] = Data().MaddeningOrchestra.Guide1[job]
-                    end
-                end
-                Data().MaddeningOrchestra.Guide2.ST = { x = 100, y = 0, z = 90 }
-                Data().MaddeningOrchestra.Guide2.MT = { x = 100, y = 0, z = 90 }
-            end
-        else
-            if Cfg().guide then
-                MG.FrameMultiD(Data().MaddeningOrchestra.Guide2)
-            end
-        end
-        if TimeSince(Data().MaddeningOrchestra.FirstHitTimer) > 4200 then
-            local secondHitFound = false
-            for job, member in pairs(MG.Party) do
-                if job ~= 'MT' and job ~= 'ST'
-                        and TensorCore.hasBuff(member.id, 2941)
-                        and (not table.contains(Data().MaddeningOrchestra.FirstHits, job)) then
-                    secondHitFound = true
-                    break
-                end
-            end
-            if secondHitFound then
-                if DM.InState('P5MaddeningOrchestra1End') then
-                    DM.ChangeState('P5MaddeningOrchestra2End')
-                else
-                    DM.ChangeState('P5MaddeningOrchestra2_2End')
-                end
-            end
-        end
-    end
-
-    if DM.InState('P5MaddeningOrchestra2End')
-            or DM.InState('P5MaddeningOrchestra2_2End')
-    then
-        if Data().MaddeningOrchestra.Guide3 == nil or table.size(Data().MaddeningOrchestra.Guide3) < 8 then
-            Data().MaddeningOrchestra.Guide3 = {}
-            Data().MaddeningOrchestra.RedBuff = nil
-            Data().MaddeningOrchestra.BlueBuff = nil
-            for job, member in pairs(MG.Party) do
-                if job == 'MT' or job == 'ST' then
-                    if TensorCore.hasBuff(member.id, redBuffId) then
-                        Data().MaddeningOrchestra.Guide3[job] = { x = 100, y = 0, z = 80.5 }
-                        Data().MaddeningOrchestra.RedBuff = member
-                    elseif TensorCore.hasBuff(member.id, blueBuffId) then
-                        Data().MaddeningOrchestra.Guide3[job] = { x = 100, y = 0, z = 92.5 }
-                        Data().MaddeningOrchestra.BlueBuff = member
-                    end
-                else
-                    Data().MaddeningOrchestra.Guide3[job] = { x = 100, y = 0, z = 111 }
-                end
-            end
-        end
-        local orchestraReady = table.size(Data().MaddeningOrchestra.Guide3) >= 8
-                and Data().MaddeningOrchestra.RedBuff ~= nil
-                and Data().MaddeningOrchestra.BlueBuff ~= nil
-        if orchestraReady then
-            if Cfg().draw then
-                local curPlayer = currentEntity(Data().MaddeningOrchestra.RedBuff.id)
-                if curPlayer ~= nil and curPlayer.pos ~= nil then
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.5', 1, 0.5, 0, 0.2, 2):addCircle(curPlayer.pos.x, MG.drawerY, curPlayer.pos.z, 26)
-                end
-                curPlayer = currentEntity(Data().MaddeningOrchestra.BlueBuff.id)
-                if curPlayer ~= nil and curPlayer.pos ~= nil then
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.6', 0, 0.5, 1, 0.2, 2):addCircle(curPlayer.pos.x, MG.drawerY, curPlayer.pos.z, 6)
-                end
-            end
-            if Cfg().guide then
-                MG.FrameMultiD(Data().MaddeningOrchestra.Guide3)
-            end
-            if not TensorCore.hasBuff(Data().MaddeningOrchestra.RedBuff.id, redBuffId)
-                    and not TensorCore.hasBuff(Data().MaddeningOrchestra.BlueBuff.id, blueBuffId)
-            then
-                if DM.InState('P5MaddeningOrchestra2End') then
-                    DM.ChangeState('P5UltimaRepeater2')
-                else
-                    DM.ChangeState('P5UltimaRepeater4')
-                end
-            end
-        end
-    end
-    if DM.InState('P5Celestriad') then
-        local towers = Data().Celestriad
-        local towersReady = towers.AllTowers and #towers.AllTowers == 9
-                and towers.TowerFire and #towers.TowerFire == 3
-                and towers.TowerIce and #towers.TowerIce == 3
-                and towers.TowerThunder and #towers.TowerThunder == 3
-        if not towersReady then
-            collectCelestriadTowers(towers)
-        else
-            if Data().Celestriad.groupBuffPos[1] == nil or table.size(Data().Celestriad.groupBuffPos[1]) < 6 then
-                Data().Celestriad.groupBuffPos[1] = {}
-                Data().Celestriad.groupNoBuff = {}
-                for job, member in pairs(MG.Party) do
-                    if TensorCore.hasBuff(member.id, fireBuffId) then
-                        Data().Celestriad.groupBuffPos[1][job] = Data().Celestriad.TowerFire[3].pos
-                    elseif TensorCore.hasBuff(member.id, iceBuffId) then
-                        Data().Celestriad.groupBuffPos[1][job] = Data().Celestriad.TowerIce[3].pos
-                    elseif TensorCore.hasBuff(member.id, thunderBuffId) then
-                        Data().Celestriad.groupBuffPos[1][job] = Data().Celestriad.TowerThunder[3].pos
-                    else
-                        table.insert(Data().Celestriad.groupNoBuff, job)
-                    end
-                end
-            else
-                DM.ChangeState('P5CelestriadGetData')
-            end
-        end
-    end
-    if DM.InState('P5CelestriadGetData') then
-        if Cfg().draw and Data().Celestriad.CatastrophicChoiceId ~= 0 and Data().Kefka ~= nil then
-            if Data().Celestriad.BossOnDraw == nil then
-                Data().Celestriad.BossOnDraw = currentEntity(Data().Kefka.id)
-            else
-                local curBoss = Data().Celestriad.BossOnDraw
-                if Data().Celestriad.CatastrophicChoiceId == 49742 then
-                    if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-                        local drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.7', 0, 0, 0, 1, 2, -1)
-                        drawer:setGradient(0, 0.15, 0)
-                        drawer:setRenderFlags(MG.Config.Main.DrawerType)
-                        drawer:addCircle(curBoss.pos.x, MG.drawerY, curBoss.pos.z, 10)
-                    else
-                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.8', 1, 0, 0, 0.3, 2):addCircle(curBoss.pos.x, MG.drawerY, curBoss.pos.z, 10)
-                    end
-                elseif Data().Celestriad.CatastrophicChoiceId == 49743 then
-                    if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-                        local drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.9', 0, 0, 0, 1, 2, -1)
-                        drawer:setGradient(0, 0.15, 0)
-                        drawer:setRenderFlags(MG.Config.Main.DrawerType)
-                        drawer:addDonut(curBoss.pos.x, MG.drawerY, curBoss.pos.z, 10, 25)
-                    else
-                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.10', 1, 0, 0, 0.4, 2):addDonut(curBoss.pos.x, MG.drawerY, curBoss.pos.z, 10, 25)
-                    end
-                end
-            end
-        end
-        loadGuidePosAndNextStart()
-    end
-
-    if Cfg().showBlackHole and (DM.InState('P5Forsaken') or DM.InState('P5BeforeEnd')) then
-        if Data().Forsaken.AoeInfos ~= nil and table.size(Data().Forsaken.AoeInfos) > 0 then
-            local out = 8.1
-            local inner
-            if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-                inner = out - 0.15
-            else
-                out = out - 0.035
-                inner = out - 0.08
-            end
-            for _, aoeInfo in pairs(Data().Forsaken.AoeInfos) do
-                local drawer
-                local timeSince = TimeSince(aoeInfo.startTime)
-                local endTime = aoeInfo.duration * 1000 - 500
-                if timeSince < 2500 then
-                    drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.11', 0, 1, 0, 1, 0, 0)
-                elseif timeSince < endTime then
-                    drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.12', 1, 1, 0, 1, 0, 0)
-                else
-                    drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P5.Update.13', 1, 0, 0, 1, 0, 0)
-                end
-                drawer:setRenderFlags(MG.Config.Main.DrawerType)
-                drawer:addDonut(aoeInfo.x, MG.drawerY, aoeInfo.z, inner, out)
-            end
-        end
-    end
-    if DM.InState('P5Forsaken') then
-        if Cfg().guide and Cfg().forsakenType == 1 then
-            if Data().Forsaken.Guide[Data().Forsaken.wave] == nil then
-                Data().Forsaken.Guide[Data().Forsaken.wave] = {}
-                local startDir = -math.pi / 4 + (Cfg().forsakenTypeStart - 1) * math.pi / 2
-                local curDir = MG.SetHeading2Pi(startDir - math.pi / 2 * (Data().Forsaken.wave - 1))
-                local guidePos = TensorCore.getPosInDirection(DM.Center, curDir, 9.5)
-                for job, _ in pairs(MG.Party) do
-                    Data().Forsaken.Guide[Data().Forsaken.wave][job] = guidePos
-                end
-            elseif table.size(Data().Forsaken.Guide[Data().Forsaken.wave]) > 0 then
-                MG.FrameMultiD(Data().Forsaken.Guide[Data().Forsaken.wave])
-            end
-        end
-    end
-    if DM.InState('P5BeforeEnd') then
-        local curBoss = Data().Kefka ~= nil and currentEntity(Data().Kefka.id) or nil
-        if curBoss ~= nil and (not curBoss.alive or curBoss.hp.current <= 0) then
-            MG.InfoNoLog('-----------------------------------------------')
-            MG.InfoNoLog('  恭喜通关' .. DM.NameCN .. '!')
-            MG.InfoNoLog('  感谢使用本插件，了解更多信息，')
-            MG.InfoNoLog('  欢迎加入QQ群1106367633。')
-            MG.InfoNoLog('  Powered by MuAi 2026-06')
-            MG.InfoNoLog('-----------------------------------------------')
-            DM.ChangeState('P5End')
-        end
+    -- 乐章转段仍在同一帧画出新一段的提示。
+    for _ = 1, 4 do
+        if not state then break end
+        state = dispatch(state, data, boss, state)
     end
 end
+
 return Dmu_P5

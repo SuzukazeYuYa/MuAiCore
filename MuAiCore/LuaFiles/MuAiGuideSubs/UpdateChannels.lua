@@ -55,6 +55,10 @@ UpdateChannels.init = function(M)
         return formatVersion(M.LatestVer, M.LatestStringRevision)
     end
 
+    local function mainUpdateAvailable()
+        return M.LatestVer ~= nil and (M.STRING_REVISION ~= nil or M.LatestVer > M.VERSION)
+    end
+
     M.GetUpdateLogUrl = function()
         if M.GetUpdateBranch() == 'String' then
             return 'https://github.com/SuzukazeYuYa/MuAiCore/commits/String/'
@@ -135,13 +139,15 @@ UpdateChannels.init = function(M)
             end
             return
         end
-        if resp ~= nil and resp ~= '' then
-            local logsData = M.StringSplit(resp, "|")
+        if type(resp) == 'string' and resp ~= '' then
+            local logsData = M.StringSplit((resp:gsub('^\239\187\191', '')), '|')
             if logsData ~= nil and tonumber(logsData[1]) ~= nil then
                 M.LatestVer = tonumber(logsData[1])
-                local infoTable = { "版本检查完毕（Muai主分支 main）：",
-                                    "Tab|当前版本：" .. M.GetVersionLabel(),
-                                    "Tab|最新版本：" .. tostring(M.LatestVer)
+                local switching = M.STRING_REVISION ~= nil
+                local infoTable = {
+                    '版本检查完毕（Muai主分支 main）：',
+                    (switching and 'Tab|当前安装：String ' or 'Tab|当前版本：') .. M.GetVersionLabel(),
+                    'Tab|主分支在线版本：' .. tostring(M.LatestVer),
                 }
                 table.insert(infoTable, "")
                 table.insert(infoTable, tostring(M.LatestVer) .. "版本更新内容：")
@@ -149,24 +155,25 @@ UpdateChannels.init = function(M)
                     table.insert(infoTable, ("Tab|" .. logsData[i]))
                 end
                 table.insert(infoTable, "")
-                table.insert(infoTable, "是否立刻进行更新？")
+                table.insert(infoTable, switching and '是否切换到 Muai 主分支？' or '是否立刻进行更新？')
                 table.insert(infoTable, "更新在后台完成，安装成功后会重新加载。")
                 M.LogInfo = infoTable
             end
         end
         if not isAuto then
             if M.LatestVer ~= nil then
-                if M.LatestVer == M.VERSION then
+                if mainUpdateAvailable() then
+                    M.ShowMsgUI(2, M.LogInfo)
+                else
                     M.ShowMsgUI(1,
-                            { "版本检查完毕：没有发现新的版本！" },
+                            { M.LatestVer == M.VERSION and '版本检查完毕：没有发现新的版本！'
+                                    or ('当前版本高于主分支在线版本：ver.' .. M.LatestVer) },
                             nil,
                             function()
                                 M.CloseAllUI()
                                 M.ForceUpdate()
                             end,
                             '确认', '强制更新')
-                else
-                    M.ShowMsgUI(2, M.LogInfo)
                 end
             else
                 M.ShowMsgUI(3, { "版本检查失败，请检查网络后重试。" })
@@ -206,6 +213,7 @@ UpdateChannels.init = function(M)
     startup = type(startup) == 'string' and startup ~= '' and startup:gsub('[\\/]+$', '')
     local pid = type(GetCurrentPID) == 'function' and GetCurrentPID()
     local pendingFile = startup and pid and (startup .. '\\MuAiCoreUpdatePending_' .. pid .. '.txt')
+    local lockFile = startup and (startup .. '\\MuAiCoreUpdate.lock')
     local job
     local function readText(path, size)
         local f, err = io.open(path, 'rb')
@@ -266,7 +274,7 @@ UpdateChannels.init = function(M)
     }
     M.UpdateFilesBusy = function()
         return updateNeedReLoad or (job ~= nil and not job.stalled)
-                or (startup and FileExists(startup .. '\\MuAiCoreUpdate.lock')) or false
+                or (lockFile and FileExists(lockFile)) or false
     end
     local function pollInstall()
         if not job then return end
@@ -330,18 +338,21 @@ UpdateChannels.init = function(M)
             nextReloadCheck = Now() + 350
             if (type(IsLoading) == 'function' and IsLoading()) or (Player and Player.incombat)
                     or (type(TensorReactions_CurrentCombatTimer) == 'number' and TensorReactions_CurrentCombatTimer > 0)
-                    or FileExists(startup .. '\\MuAiCoreUpdate.lock') then return end
+                    or (lockFile and FileExists(lockFile)) then return end
             updateNeedReLoad = false
             M.CloseAllUI()
             Reload()
         end
     end
     M.ForceUpdate = function()
-        if job and M.UpdateFilesBusy() then
-            M.ShowMsgUI(3, { progress[job.phase] })
+        if M.UpdateFilesBusy() then
+            if job and not job.stalled then
+                M.ShowMsgUI(3, { progress[job.phase] })
+            elseif lockFile and FileExists(lockFile) then
+                M.ShowMsgUI(3, { failures.busy })
+            end
             return
         end
-        if updateNeedReLoad then return end
         local branch = M.GetUpdateBranch()
         local configured = M.Config.Main.DownLoadSource
         local source = (branch == 'String' or configured == 1) and 'GitHub' or configured == 2 and 'Mirror'
@@ -462,41 +473,49 @@ UpdateChannels.init = function(M)
             return
         end
         GUI:Text('   来源：Muai主分支（main）')
-        if M.STRING_REVISION ~= nil then
-            GUI:Text('   当前安装：ver.' .. M.GetVersionLabel())
+        local switching = M.STRING_REVISION ~= nil
+        if switching then
+            GUI:Text('   当前安装：String ' .. M.GetVersionLabel())
         end
         if M.LatestVer == nil then
             GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
             GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
             GUI:AlignFirstTextHeightToWidgets()
-            GUI:Text('                      ver.' .. M.VERSION .. ' ')
+            if not switching then GUI:Text('                      ver.' .. M.VERSION .. ' ') end
             GUI:SameLine(0, 0)
             GUI:Button('尝试检查版本', 120, 20)
             if GUI:IsItemClicked(0) then
                 M.CheckVersion()
             end
-        else
-            if M.LatestVer > M.VERSION then
+        elseif mainUpdateAvailable() then
+            if switching then
+                GUI:Text('   主分支在线版本：' .. M.LatestVer)
+                GUI:Button('切换到 Muai 主分支', 335, 20)
+            else
                 GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer)
                 GUI:SameLine(0, 20)
                 GUI:TextColored(1, 0, 0, 1, ' 当前版本: ver.' .. M.VERSION .. ' ')
                 GUI:Button('点击此处进行更新', 335, 20)
-                if GUI:IsItemClicked(0) then
-                    if M.LogInfo ~= nil then
-                        M.ShowMsgUI(2, M.LogInfo)
-                    else
-                        M.ForceUpdate()
-                    end
+            end
+            if GUI:IsItemClicked(0) then
+                if M.LogInfo ~= nil then
+                    M.ShowMsgUI(2, M.LogInfo)
+                else
+                    M.ForceUpdate()
                 end
-                GUI:TextColored(1, 1, 0, 1, '提示：如无法正常更新，请点击上方链接手动覆盖！')
-            else
-                GUI:AlignFirstTextHeightToWidgets()
+            end
+            GUI:TextColored(1, 1, 0, 1, '提示：如无法正常更新，请点击上方链接手动覆盖！')
+        else
+            GUI:AlignFirstTextHeightToWidgets()
+            if M.LatestVer == M.VERSION then
                 GUI:TextColored(0, 1, 0, 1, '   当前已是最新版本: ver.' .. M.VERSION .. '   ')
-                GUI:SameLine(0, 0)
-                GUI:Button('检查更新', 100, 20)
-                if GUI:IsItemClicked(0) then
-                    M.CheckVersion()
-                end
+            else
+                GUI:Text('   当前版本高于主分支在线版本：ver.' .. M.LatestVer)
+            end
+            GUI:SameLine(0, 0)
+            GUI:Button('检查更新', 100, 20)
+            if GUI:IsItemClicked(0) then
+                M.CheckVersion()
             end
         end
     end

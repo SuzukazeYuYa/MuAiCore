@@ -5,7 +5,7 @@ local function validString(value)
 end
 
 local function normalizeWindowsPath(path)
-    if not validString(path) then
+    if not validString(path) or path:find('%', 1, true) then
         return nil
     end
     local normalized = path:gsub('/', '\\'):gsub('\\+$', '')
@@ -121,11 +121,12 @@ end
 
 local function drawTabLabel(color)
     local name = displayName(color.name)
-    if color.r > 1 or color.g > 1 or color.b > 1 then
-        GUI:TextColored(GUI:ColorConvertRGBtoHSV(color.r, color.g, color.b), color.a, name)
-    else
-        GUI:TextColored(color.r, color.g, color.b, color.a, name)
+    local red, green, blue, alpha = color.r, color.g, color.b, color.a
+    if red > 1 or green > 1 or blue > 1 then
+        red, green, blue = red / 255, green / 255, blue / 255
     end
+    if alpha > 1 then alpha = alpha / 255 end
+    GUI:TextColored(red, green, blue, alpha, name)
     return name
 end
 
@@ -173,6 +174,8 @@ local function drawTabs(tabControl)
                     otherTab.isselected = false
                 end
             end
+            returnIndex = index
+            returnName = displayName(tab.selected.name)
         end
 
         counter = counter + 1

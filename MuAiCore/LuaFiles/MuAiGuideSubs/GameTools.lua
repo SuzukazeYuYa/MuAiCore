@@ -44,28 +44,14 @@ GameTools.init = function(M)
         Square = 11, Circle = 12, Cross = 13, Triangle = 14,
     }
 
+    local headMarkNames = { [11] = '方块', [12] = '圆圈', [13] = '十字', [14] = '三角' }
     M.GetHeadMarkCN = function(mark)
-        local markType
-        if mark < 5 or mark >= 15 and mark <= 17 then
-            if mark <= 5 then
-                markType = '攻击' .. mark
-            else
-                markType = '攻击' .. (mark - 9)
-            end
-        elseif mark < 9 then
-            markType = '止步' .. (mark - 5)
-        elseif mark < 11 then
-            markType = '禁止' .. (mark - 8)
-        elseif mark == 11 then
-            markType = '方块'
-        elseif mark == 12 then
-            markType = '圆圈'
-        elseif mark == 13 then
-            markType = '十字'
-        elseif mark == 14 then
-            markType = '三角'
-        end
-        return markType
+        if type(mark) ~= 'number' or mark < 1 then return nil end
+        if mark <= 5 then return '攻击' .. mark end
+        if mark <= 8 then return '止步' .. (mark - 5) end
+        if mark <= 10 then return '禁止' .. (mark - 8) end
+        if mark >= 15 and mark <= 17 then return '攻击' .. (mark - 9) end
+        return headMarkNames[mark]
     end
 
     --- 当前职业ID是否是坦克
@@ -124,32 +110,29 @@ GameTools.init = function(M)
     --- 读取小队列表
     M.GetPartyPlayers = function()
         local curPt = TensorCore.getEntityGroupList('Party') or {}
-        local members = {}
-        local checker = {}
-        -- 回放模式或者其他情况
+        local members, seen = {}, {}
+        local player
+        -- 回放时宿主的分组列表可能只有自己。
         if #curPt == 1 then
-            table.insert(members, curPt[1])
-            table.insert(checker, curPt[1].id)
+            members[1] = curPt[1]
+            local id = curPt[1].id
+            if id ~= nil then seen[id] = true end
             curPt = TensorCore.entityList('Party') or {}
-        elseif (#curPt == 3 or #curPt == 7) and Player then
-            local hasSelf = false
-            for _, ent in pairs(curPt) do
-                if ent.id == Player.id then
-                    hasSelf = true
-                    break
-                end
-            end
-            if not hasSelf then
-                table.insert(curPt, Player)
+        elseif #curPt == 3 or #curPt == 7 then
+            player = Player
+        end
+        local playerId = player and player.id
+        for _, ent in pairs(curPt) do
+            local id = ent.id
+            if player and id == playerId then player = nil end
+            if M.IsPlayer(ent) and not seen[id] and ent.name ~= nil and ent.name ~= '' then
+                members[#members + 1] = ent
+                if id ~= nil then seen[id] = true end
             end
         end
-        for _, ent in pairs(curPt) do
-            if M.IsPlayer(ent)
-                    and not table.contains(checker, ent.id)
-                    and ent.name ~= nil and ent.name ~= ''
-            then
-                table.insert(members, ent)
-            end
+        -- 只补到本次结果，宿主的小队列表可能被多个调用方共享。
+        if player and M.IsPlayer(player) and player.name ~= nil and player.name ~= '' then
+            members[#members + 1] = player
         end
         return members
     end
@@ -267,6 +250,16 @@ GameTools.init = function(M)
         return true
     end
 
+    local lightPartySlots = { 'MT', 'H1', 'D1', 'D2' }
+    local preferredLightSlots = {
+        tank = { 'MT' }, healer = { 'H1' },
+        melee = { 'D1', 'D2' }, magic = { 'D1', 'D2' }, range = { 'D2', 'D1' },
+    }
+    local preferredFullSlots = {
+        tank = { 'MT', 'ST' }, healer = { 'H1', 'H2' },
+        melee = { 'D1', 'D2' }, range = { 'D3' }, magic = { 'D4' },
+    }
+
     --- 读取小队信息（初始化模块）
     M.LoadParty = function(forceReset)
         local jobOrder = M.Config.Main.JobOrder
@@ -275,122 +268,44 @@ GameTools.init = function(M)
             return
         end
         M.Party, M.SelfPos = {}, nil
-        table.sort(members, function(p1, p2)
-            return M.IndexOf(jobOrder, p1.job) < M.IndexOf(jobOrder, p2.job)
-        end)
-        if table.size(members) == 4 then
-            for i = 1, 4 do
-                if M.IsTank(members[i].job) then
-                    if M.Party.MT == nil then
-                        M.Party.MT = members[i]
-                    end
-                elseif M.IsHealer(members[i].job) then
-                    if M.Party.H1 == nil then
-                        M.Party.H1 = members[i]
-                    end
-                else
-                    if M.IsMelee(members[i].job) or M.IsMagic(members[i].job) then
-                        -- 近法优先分配近战
-                        if M.Party.D1 == nil then
-                            M.Party.D1 = members[i]
-                        elseif M.Party.D2 == nil then
-                            M.Party.D2 = members[i]
-                        end
-                    elseif M.IsRange(members[i].job) then
-                        --远敏优先分配远程
-                        if M.Party.D2 == nil then
-                            M.Party.D2 = members[i]
-                        elseif M.Party.D1 == nil then
-                            M.Party.D1 = members[i]
-                        end
-                    end
-                end
-            end
-            M.GetSelfPos()
-            M.RememberParty('load')
-            M.MultiGuide.onPartyChange()
-            return
-        end
-        if members == nil or (table.size(members) < 8 and table.size(members) ~= 4) then
+        local count = #members
+        if count < 8 and count ~= 4 then
             M.MultiGuide.onPartyChange()
             M.InfoNoLog('当前没有组队。')
             return
         end
+        table.sort(members, function(p1, p2)
+            return M.IndexOf(jobOrder, p1.job) < M.IndexOf(jobOrder, p2.job)
+        end)
 
-        local memberHasSet = {}
-        for i = 1, 8, 1 do
-            if M.IsTank(members[i].job) then
-                if M.Party.MT == nil then
-                    M.Party.MT = members[i]
-                    table.insert(memberHasSet, members[i])
-                elseif M.Party.ST == nil then
-                    M.Party.ST = members[i]
-                    table.insert(memberHasSet, members[i])
-                end
-            elseif M.IsHealer(members[i].job) then
-                if M.Party.H1 == nil then
-                    M.Party.H1 = members[i]
-                    table.insert(memberHasSet, members[i])
-                elseif M.Party.H2 == nil then
-                    M.Party.H2 = members[i]
-                    table.insert(memberHasSet, members[i])
-                end
-            elseif M.IsMelee(members[i].job) then
-                if M.Party.D1 == nil then
-                    M.Party.D1 = members[i]
-                    table.insert(memberHasSet, members[i])
-                elseif M.Party.D2 == nil then
-                    M.Party.D2 = members[i]
-                    table.insert(memberHasSet, members[i])
-                end
-            elseif M.IsRange(members[i].job) then
-                if M.Party.D3 == nil then
-                    M.Party.D3 = members[i]
-                    table.insert(memberHasSet, members[i])
-                end
-            elseif M.IsMagic(members[i].job) then
-                if M.Party.D4 == nil then
-                    M.Party.D4 = members[i]
-                    table.insert(memberHasSet, members[i])
+        local slots = count == 4 and lightPartySlots or M.JobPosName
+        local preferred = count == 4 and preferredLightSlots or preferredFullSlots
+        local party, assigned = M.Party, {}
+        for i = 1, #slots do
+            local member = members[i]
+            local choices = preferred[jobRoles[member.job]]
+            if choices then
+                for _, slot in ipairs(choices) do
+                    if party[slot] == nil then
+                        party[slot] = member
+                        assigned[member] = true
+                        break
+                    end
                 end
             end
         end
-
-        if #memberHasSet < 8 then
-            for i = 1, #members, 1 do
-                if not table.contains(memberHasSet, members[i]) then
-                    if M.Party.MT == nil then
-                        M.Party.MT = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.ST == nil then
-                        M.Party.ST = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.H1 == nil then
-                        M.Party.H1 = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.H2 == nil then
-                        M.Party.H2 = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.D1 == nil then
-                        M.Party.D1 = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.D2 == nil then
-                        M.Party.D2 = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.D3 == nil then
-                        M.Party.D3 = members[i]
-                        table.insert(memberHasSet, members[i])
-                    elseif M.Party.D4 == nil then
-                        M.Party.D4 = members[i]
-                        table.insert(memberHasSet, members[i])
-                    end
-                end
+        -- 非标准阵容先保留已分配的位置，再按队伍顺序填空位。
+        local nextMember = 1
+        for _, slot in ipairs(slots) do
+            if party[slot] == nil then
+                while assigned[members[nextMember]] do nextMember = nextMember + 1 end
+                party[slot] = members[nextMember]
+                nextMember = nextMember + 1
             end
         end
 
         M.GetSelfPos()
         M.RememberParty('load')
-        -- 小队列表发生改变，应该重置MultiGuide
         M.MultiGuide.onPartyChange()
     end
 
@@ -432,7 +347,7 @@ GameTools.init = function(M)
     --- 获取当前玩家表
     --- @return table | nil player
     M.GetPlayer = function()
-        if M.Party and M.Develop.JobView then
+        if M.Party and M.Develop and M.Develop.JobView then
             local testPlayer = M.Party[M.Develop.ViewedJob]
             if testPlayer then return frameEntity(testPlayer.id) end
         end
@@ -442,6 +357,7 @@ GameTools.init = function(M)
     --- 通过ID来获取其他玩家
     --- @return table | nil player
     M.GetOtherPlayer = function(id)
+        if id == nil or M.Party == nil then return nil end
         for _, member in pairs(M.Party) do
             if member.id == id then
                 return member
@@ -454,24 +370,29 @@ GameTools.init = function(M)
     --- @param entity table 查找到的entity
     --- @return boolean result 是否是自己
     M.IsMe = function(entity)
-        if not entity then
-            return false
-        end
-        return M.GetPlayer().id == entity.id
+        local id = entity and entity.id
+        if not id then return false end
+        local player = M.GetPlayer()
+        return player ~= nil and player.id == id
     end
 
     --- 判断当前物体是否是自己
     --- @param curJosPos string 当前职能
     --- @return boolean result 是否是自己
     M.IsMeByPos = function(curJosPos)
-        if not table.contains(M.JobPosName, curJosPos) or not M.Party then
+        if not M.Party or not table.contains(M.JobPosName, curJosPos) then
             return false
         end
-        local curPlayer = M.Party[curJosPos]
-        if not curPlayer then
-            return false
+        return M.IsMe(M.Party[curJosPos])
+    end
+
+    local function directionIndex(heading)
+        if type(heading) == 'number' then
+            for i = 1, 8 do
+                if M.IsSameDirection(heading, (i - 1) * math.pi / 4) then return i end
+            end
         end
-        return M.GetPlayer().id == curPlayer.id
+        return 0
     end
 
     --- 计算目标点在中心点的相对方位 6点钟（C）逆时针 1~8
@@ -479,17 +400,7 @@ GameTools.init = function(M)
     --- @param target table 物品点的坐标 {x=number, z=number}
     --- @return number 方位 ID（1~8）
     M.GetDirectionIndex = function(center, target)
-        local heading = TensorCore.getHeadingToTarget(center, target);
-        local index = 0
-        -- 请求弧度最接近的值
-        for i = 1, 8 do
-            local curRad = (i - 1) / 4 * math.pi
-            if M.IsSame(heading, curRad) then
-                index = i
-                break
-            end
-        end
-        return index
+        return directionIndex(TensorCore.getHeadingToTarget(center, target))
     end
 
     --- 根据给定的站位表和heading输出8方位置
@@ -497,12 +408,8 @@ GameTools.init = function(M)
     --- @param heading number 方向
     --- @return string 方位名称
     M.GetGamePointByHeading = function(tblStand, heading)
-        for i = 1, 8 do
-            local infoDir = (i - 1) * math.pi / 4
-            if M.IsSame(infoDir, heading) then
-                return tblStand[i]
-            end
-        end
+        local index = directionIndex(heading)
+        if index ~= 0 then return tblStand[index] end
         return nil
     end
 
@@ -538,50 +445,21 @@ GameTools.init = function(M)
         end
     end
 
+    local basePartners = {
+        MT = 'D3', ST = 'D4', H1 = 'D1', H2 = 'D2',
+        D1 = 'H1', D2 = 'H2', D3 = 'MT', D4 = 'ST',
+    }
     M.CalcPartner = function(job)
-        job = job or M.SelfPos
-        local partner
-        if job == 'MT' then
-            partner = 'D3'
-        elseif job == 'ST' then
-            partner = 'D4'
-        elseif job == 'H1' then
-            partner = 'D1'
-        elseif job == 'H2' then
-            partner = 'D2'
-        elseif job == 'D1' then
-            partner = 'H1'
-        elseif job == 'D2' then
-            partner = 'H2'
-        elseif job == 'D3' then
-            partner = 'MT'
-        elseif job == 'D4' then
-            partner = 'ST'
-        end
-        return partner
+        return basePartners[job or M.SelfPos]
     end
 
     --- 计算同为远程/近战搭档
+    local rangeMeleePartners = {
+        MT = 'D1', ST = 'D2', H1 = 'D3', H2 = 'D4',
+        D1 = 'MT', D2 = 'ST', D3 = 'H1', D4 = 'H2',
+    }
     M.GetRMPartner = function()
-        local partner
-        if M.SelfPos == 'MT' then
-            partner = 'D1'
-        elseif M.SelfPos == 'ST' then
-            partner = 'D2'
-        elseif M.SelfPos == 'H1' then
-            partner = 'D3'
-        elseif M.SelfPos == 'H2' then
-            partner = 'D4'
-        elseif M.SelfPos == 'D1' then
-            partner = 'MT'
-        elseif M.SelfPos == 'D2' then
-            partner = 'ST'
-        elseif M.SelfPos == 'D3' then
-            partner = 'H1'
-        elseif M.SelfPos == 'D4' then
-            partner = 'H2'
-        end
-        return partner
+        return rangeMeleePartners[M.SelfPos]
     end
 
     ---查询给定实体或者实体id对应的实体是否有执行类型的线
@@ -605,7 +483,8 @@ GameTools.init = function(M)
     ---@param marker MuAiGuide.HeadMark 标记类型（枚举）
     ---@param entityId number 标记对象
     M.MarkParty = function(marker, entityId)
-        ActionList:Get(12, marker):Cast(entityId)
+        local action = ActionList and ActionList:Get(12, marker)
+        if action ~= nil then action:Cast(entityId) end
     end
 
     --- 判断是否有成员有指定buff
@@ -613,6 +492,7 @@ GameTools.init = function(M)
     ---@param time number buffTime
     ---@return boolean 是否有成员有指定buff
     M.IsAnyMemberHasBuff = function(buffId, time)
+        if M.Party == nil then return false end
         for _, player in pairs(M.Party) do
             local debuff = TensorCore.getBuff(player.id, buffId)
             if debuff ~= nil then
@@ -629,6 +509,7 @@ GameTools.init = function(M)
     --- 当前队伍遍历执行
     --- @param func function(job,curMember) return breakFlg
     M.OnCurrentPartyDo = function(func)
+        if M.Party == nil then return end
         for job, oldMember in pairs(M.Party) do
             local curMember = frameEntity(oldMember.id)
             if curMember ~= nil then
@@ -642,33 +523,27 @@ GameTools.init = function(M)
     --- 获取刷新所有数据后的小队列表
     --- @param divTable table 可空，非空时表示拆分依据
     M.getCurParty = function(divTable)
-        -- 帧外仍复用本次查询已解析的实体，返回的队伍表由各调用方独占。
-        local entities = {}
-        local function current(id)
-            local value = entities[id]
-            if value == nil then
-                value = frameEntity(id)
-                if id ~= nil and value then entities[id] = value end
-            end
-            return value
+        local include, out, selected = {}, nil, nil
+        if divTable ~= nil then
+            out, selected = {}, {}
+            for _, job in pairs(divTable) do selected[job] = true end
         end
-        if divTable == nil then
-            local member = {}
+        if M.Party ~= nil then
+            -- 帧外也复用本次成功的查询。返回表由各调用方独占。
+            local entities = {}
             for job, oldMember in pairs(M.Party) do
-                member[job] = current(oldMember.id)
-            end
-            return member
-        end
-        local include = {}
-        local out = {}
-        for job, oldMember in pairs(M.Party) do
-            local member = current(oldMember.id)
-            if table.contains(divTable, job) then
-                include[job] = member
-            else
-                out[job] = member
+                local id = oldMember.id
+                if id ~= nil then
+                    local member = entities[id] or frameEntity(id)
+                    if member ~= nil then
+                        entities[id] = member
+                        local group = selected and not selected[job] and out or include
+                        group[job] = member
+                    end
+                end
             end
         end
+        if divTable == nil then return include end
         return include, out
     end
 
@@ -680,11 +555,12 @@ GameTools.init = function(M)
     end
 
     M.IsVideo = function()
+        if M.Party == nil or next(M.Party) == nil then return false end
         local jobNameCnt = 0
         if M.inArr == nil then
-            for job, member in pairs(M.Party) do
+            for _, member in pairs(M.Party) do
                 local jobName = M.GetJobFullNameById(member.job)
-                if member.name == jobName then
+                if jobName ~= nil and member.name == jobName then
                     jobNameCnt = jobNameCnt + 1
                 end
             end

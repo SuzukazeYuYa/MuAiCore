@@ -1,854 +1,520 @@
-local Dmu_P2 = {}
-
-Dmu_P2.StateName = "P2"
-
----@type DancingMad
-local DM
----@type MuAiGuide
-local MG
-local frameDrawers = {}
-
--- 时间轴与实战判定点均为读条开始后 4.0 秒，不得由日志到达抖动延长。
+local Dmu_P2 = { StateName = 'P2' }
+local DM, MG
+local frameDrawers, towerFlags, dispatch
+local empty = {}
+local roleOrder = {'MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4'}
+local rolePriority = {}
+for i, job in ipairs(roleOrder) do rolePriority[job] = i end
+local markNames = {[715] = '摊', [716] = '钢', [717] = '扇'}
+local kickRotation = {[47826] = 0, [47827] = math.pi}
+local rallyWave = {[3] = 1, [5] = 2, [7] = 3}
 local farNearDeathDrawDuration = 4000
 
-local Cfg = function()
-    return MG.Config.DmuCfg.P2
-end
-
--- 兼容今天保存的第四项；打开配置界面时迁移为独立子选项。
-local useCompleteConeLeft = function()
-    return Cfg().completeConeLeft == true or Cfg().fixType == 4
-end
-
-local Data = function()
-    if MG.DancingMad == nil then
-        return nil
-    end
-    return MG.DancingMad.P2
-end
-
----打印当前踩塔情况到默语
----@param tbl table
-local loged = {}
-
----输出踩塔日志
-local showOrderLog = function(tbl, infoHead)
-    local log = ''
-    for i = 1, #tbl do
-        local curJob = tbl[i]
-        local mark = Data().Towers.curMarks[curJob]
-        local markName
-        if mark == 715 then
-            markName = '摊'
-        elseif mark == 716 then
-            markName = '钢'
-        elseif mark == 717 then
-            markName = '扇'
-        end
-        log = log .. curJob .. '-' .. markName
-        if i ~= #tbl then
-            log = log .. ','
-        end
-    end
-    MG.Info(infoHead .. log)
-end
-
----所有塔位置定义
-local towerPointByA1 = {
-    [1] = { label = "上", x = 100.000, y = 0.000, z = 92.000 },
-    [2] = { label = "右上", x = 105.657, y = 0.000, z = 94.343 },
-    [3] = { label = "右", x = 108.000, y = 0.000, z = 100.000 },
-    [4] = { label = "右下", x = 105.657, y = 0.000, z = 105.657 },
-    [5] = { label = "下", x = 100.000, y = 0.000, z = 108.000 },
-    [6] = { label = "左下", x = 94.343, y = 0.000, z = 105.657 },
-    [7] = { label = "左", x = 92.000, y = 0.000, z = 100.000 },
-    [8] = { label = "左上", x = 94.343, y = 0.000, z = 94.343 },
-}
-
--- MuAiCore 原站位。
-local legacyStandTemplate = {
-    odd = {
-        doing = {
-            [1] = { isLeft = true, dis = 3.6, dir = -math.pi / 6 },
-            [2] = { isLeft = true, dis = 3.6, dir = math.pi / 4 },
-            [3] = { isLeft = false, dis = 3.6, dir = -math.pi * 3 / 4 },
-            [4] = { isLeft = false, dis = 3.6, dir = math.pi / 4 },
+function Dmu_P2.ResetState()
+    local directions = {}
+    for i = 1, 4 do directions[i] = { finish = false, skill = 0 } end
+    return {
+        Towers = {
+            spawn = {}, temp = {}, guideDir = directions, markCnt = 0, Timer = 0, curMarks = {}, wave = 0,
+            groupA = {}, groupB = {}, groupAStandByOrder = {}, doing = {}, standBy = {}, markCache = {},
+            GuideData = {}, GuideDataCache = {}, groupOrdersLast = {}, groupOrders = {},
+            kickBoss = {}, kickPreSkill = 0, kickTimer = 0, kickDrawing = false, fixFlg = false, marked = {},
+            logged = {},
         },
-        standBy = {
-            [1] = { isLeft = true, dis = 4.4, dir = -math.pi / 4 },
-            [2] = { isLeft = true, dis = 4.4, dir = math.pi * 3 / 10 },
-            [3] = { isLeft = false, dis = 4.4, dir = math.pi / 4 },
-            [4] = { isLeft = false, dis = 4.4, dir = math.pi / 4 },
-        }
-    },
-    even = {
-        doing = {
-            [1] = { isLeft = true, dis = 3.6, dir = -math.pi / 5 },
-            [2] = { isLeft = true, dis = 3.6, dir = 0 },
-            [3] = { isLeft = false, dis = 3.6, dir = -math.pi * 17 / 36 },
-            [4] = { isLeft = false, dis = 3.6, dir = math.pi * 17 / 36 },
-        },
-        standBy = {
-            [1] = { isLeft = true, dis = 12, dir = -math.pi * 17 / 20 },
-            [2] = { isLeft = true, dis = 4.4, dir = -math.pi * 17 / 18 },
-            [3] = { isLeft = false, dis = 11, dir = math.pi * 7 / 9 },
-            [4] = { isLeft = false, dis = 4.4, dir = math.pi * 17 / 18 },
-        }
-    },
-    odd_uptime = {
-        doing = {
-            [1] = { isLeft = true, dis = 1, dir = math.pi },
-            [2] = { isLeft = true, dis = 3, dir = 0 },
-            [3] = { isLeft = false, dis = 3.6, dir = 0 },
-            [4] = { isLeft = false, dis = 3.6, dir = math.pi },
-        },
-        standBy = {
-            [1] = { isLeft = true, dis = 4.4, dir = math.pi },
-            [2] = { isLeft = true, dis = 4.4, dir = 0 },
-            [3] = { isLeft = false, dis = 4.4, dir = math.pi },
-            [4] = { isLeft = false, dis = 4.4, dir = math.pi },
-        }
-    },
-}
-
--- BBY U7b v1.0.1 的 PictoACT 局部坐标。
--- PictoACT 的 Dir8 朝向场内：x 为面向场内时的左右轴（负左正右），y 为塔轴的场外方向。
--- doing 顺序沿用 MuAiCore 的分组顺序，不等同于 BBY 的踩塔 type 顺序。
-local bbyStandTemplate = {
-    odd = {-- 奇数
-        doing = {
-            [1] = { x = -6.30, y = 4.70 }, -- 左塔分摊
-            [2] = { x = -5.66, y = 9.16 }, -- 左塔扇形
-            [3] = { x = 2.20, y = 6.50 }, -- 右塔钢铁
-            [4] = { x = 8.19, y = 3.66 }, -- 右塔分摊
-        },
-        standBy = {
-            [1] = { x = -8.80, y = 2.50 }, -- 左侧分摊
-            [2] = { x = -5.66, y = 11.66 }, -- 扇形引导
-            [3] = { x = 8.70, y = 2.34 }, -- 右侧分摊
-            [4] = { x = 9.59, y = 3.45 }, -- 右侧分摊
-        }
-    },
-    even = { --偶数
-        doing = {
-            [1] = { x = -9.51, y = 6.27 }, -- 左塔靠前扇形
-            [2] = { x = -8.30, y = 8.52 }, -- 左塔靠后扇形
-            [3] = { x = 4.71, y = 7.72 }, -- 右塔靠后钢铁
-            [4] = { x = 8.69, y = 3.22 }, -- 右塔右侧钢铁
-        },
-        standBy = {
-            [1] = { x = -1.90, y = -3.50 }, -- 左前引导分身
-            [2] = { x = -3.20, y = 2.40 }, -- 左塔边引导分身
-            [3] = { x = 3.97, y = -3.55 }, -- 右前引导分身
-            [4] = { x = 3.20, y = 2.40 }, -- 右塔边引导分身
-        }
-    },
-    odd_uptime = {
-        -- 奇数近战优化
-        doing = {
-            [1] = { x = -4.95, y = 4.95 }, -- 左塔分摊
-            [2] = { x = -8.00, y = 8.00 }, -- 左塔扇形
-            [3] = { x = 8.13, y = 8.13 }, -- 右塔钢铁
-            [4] = { x = 5.66, y = 2.16 }, -- 右塔分摊
-        },
-        standBy = {
-            [1] = { x = -2.45, y = 2.45 }, -- 左前分摊
-            [2] = { x = -9.00, y = 9.00 }, -- 扇形引导
-            [3] = { x = 2.25, y = 2.65 }, -- 右前分摊
-            [4] = { x = 2.65, y = 2.25 }, -- 右前分摊
-        }
-    },
-}
-
--- 偶数塔：1/2 扇形在前，3/4 钢铁在后；13 左、24 右。
--- 局部轴同 BBY。按 2026-09-27 实战站位取对称点；闲人 1/3 引导分身，2/4 接扇形。
-local evenConeCircleTemplate = {
-    doing = {
-        { x = -3.60, y = 2.80 },
-        { x = 3.60, y = 2.80 },
-        { x = -7.50, y = 8.50 },
-        { x = 7.50, y = 8.50 },
-    },
-    standBy = {
-        { x = -3.50, y = -4.80 },
-        { x = -9.50, y = 2.30 },
-        { x = 3.50, y = -4.80 },
-        { x = 9.50, y = 2.30 },
-    },
-}
-
----异三角爆炸位置与三角偏移量 data by String
-local trineOffsets = {
-    left = { { x = -5.773, z = 0 }, { x = 2.887, z = -5 }, { x = 2.887, z = 5 } },
-    right = { { x = 5.773, z = 0 }, { x = -2.887, z = -5 }, { x = -2.887, z = 5 } },
-}
-
--- 绘制毁灭之脚
-local drawAllThingEnding = function()
-    if not Cfg().draw
-            or DM.OverState('P2TrineStart', true)
-            or Data().Towers.kickTimer == 0
-            or not Data().Towers.kickDrawing
-            or table.size(Data().Towers.kickBoss) == 0
-    then
-        return
-    end
-    if TimeSince(Data().Towers.kickTimer) < 5500 then
-        for _, id in pairs(Data().Towers.kickBoss) do
-            local preSkill = Data().Towers.kickPreSkill
-            local curCaster = (MG.GetFrameEntity or TensorCore.mGetEntity)(id)
-            if curCaster == nil then
-                return
-            end
-            local dir
-            if preSkill == 47827 then
-                dir = curCaster.pos.h + math.pi
-            elseif preSkill == 47826 then
-                dir = curCaster.pos.h
-            end
-            MG.GetFrameDrawer(frameDrawers, 'drawAllThingEnding.1', 1, 0.5, 0, nil, 2)
-              :addRect(curCaster.pos.x, MG.drawerY, curCaster.pos.z, 25, 50, dir)
-        end
-    else
-        Data().Towers.kickTimer = 0
-        Data().Towers.kickBoss = {}
-        Data().Towers.kickDrawing = false
-    end
+        Trine = { wave = 1, TimerStart = 0, Timer = 0, DrawPos = {}, WingId = 0, WingTimer = 0 },
+        FarNearDeath = { Timer = 0, OnDraw = false },
+    }
 end
 
-local resetKickTimer = function()
-    if DM.OverState('P2TrineStart', true) then
-        return
-    end
-    -- 如果用户没有开启画图，则超时100毫秒后自动重置数据
-    if Data().Towers.kickTimer ~= 0
-            and TimeSince(Data().Towers.kickTimer) > 5600
-    then
-        Data().Towers.kickTimer = 0
-        Data().Towers.kickBoss = {}
-        Data().Towers.kickDrawing = false
-    end
+local function data()
+    local raid = MG and MG.DancingMad
+    return raid and raid.P2
 end
 
--- 初始化AB分组
-local initGroups = function()
-    -- 采取当前流行的2222分组1238 4567
-    if Data().Towers.curMarks.MT == 715 or Data().Towers.curMarks.H1 == 715 then
-        table.insert(Data().Towers.groupA, 'MT')
-        table.insert(Data().Towers.groupA, 'H1')
-        table.insert(Data().Towers.groupB, 'ST')
-        table.insert(Data().Towers.groupB, 'H2')
-    else
-        table.insert(Data().Towers.groupA, 'ST')
-        table.insert(Data().Towers.groupA, 'H2')
-        table.insert(Data().Towers.groupB, 'MT')
-        table.insert(Data().Towers.groupB, 'H1')
-    end
-    if Data().Towers.curMarks.D1 == 715 or Data().Towers.curMarks.D3 == 715 then
-        table.insert(Data().Towers.groupA, 'D1')
-        table.insert(Data().Towers.groupA, 'D3')
-        table.insert(Data().Towers.groupB, 'D2')
-        table.insert(Data().Towers.groupB, 'D4')
-    else
-        table.insert(Data().Towers.groupA, 'D2')
-        table.insert(Data().Towers.groupA, 'D4')
-        table.insert(Data().Towers.groupB, 'D1')
-        table.insert(Data().Towers.groupB, 'D3')
-    end
-
-    -- 两种扇左钢右方案的初始闲人都按点名分侧。
-    if Cfg().fixType == 2 or useCompleteConeLeft() then
-        -- 旧方案换组后仍沿用初始二人组；完全方案另按最近点名计算。
-        if Cfg().fixType == 2 and not useCompleteConeLeft() then
-            local groupA = Data().Towers.groupA
-            local firstPairHasCone = Data().Towers.curMarks[groupA[1]] == 717
-                    or Data().Towers.curMarks[groupA[2]] == 717
-            local secondPairHasCone = Data().Towers.curMarks[groupA[3]] == 717
-                    or Data().Towers.curMarks[groupA[4]] == 717
-            assert(firstPairHasCone ~= secondPairHasCone, '扇左钢右初始分组异常：A组扇形二人组不唯一')
-            if firstPairHasCone then
-                Data().Towers.groupAStandByOrder = { groupA[1], groupA[2], groupA[3], groupA[4] }
-            else
-                Data().Towers.groupAStandByOrder = { groupA[3], groupA[4], groupA[1], groupA[2] }
-            end
-        end
-
-        local group = Data().Towers.groupB
-        local mark1 = Data().Towers.curMarks[group[1]]
-        if mark1 == 717 then
-            Data().Towers.groupB = { group[1], group[2], group[3], group[4] }
-        else
-            Data().Towers.groupB = { group[3], group[4], group[1], group[2] }
-        end
-    end
-
-    if MG.Config.Main.LogToEchoMsg then
-        loged = {}
-        showOrderLog(Data().Towers.groupA, '初始踩塔组：')
-        showOrderLog(Data().Towers.groupB, '初始闲人组：')
-    end
+local function config()
+    local cfg = MG and MG.Config and MG.Config.DmuCfg
+    return cfg and cfg.P2
 end
 
----计算扇左钢右闲人情况
-local calcConeLeft = function(tbl)
-    local last = tbl
-    local mark1 = Data().Towers.curMarks[last[1]]
-    local mark2 = Data().Towers.curMarks[last[2]]
-    local mark3 = Data().Towers.curMarks[last[3]]
-    local mark4 = Data().Towers.curMarks[last[4]]
+local function finite(n)
+    return type(n) == 'number' and math.abs(n) < math.huge
+end
+
+local function validPos(pos)
+    local kind = type(pos)
+    return (kind == 'table' or kind == 'userdata') and finite(pos.x) and finite(pos.z)
+end
+
+local function frameEntity(id)
+    local getEntity = MG.GetFrameEntity or (TensorCore and TensorCore.mGetEntity)
+    if id and getEntity then return getEntity(id) end
+end
+
+local function copy(values)
     local result = {}
-    if mark1 == 717 then
-        if mark2 == 717 then
-            result = { last[1], last[2], last[3], last[4] }
-        elseif mark3 == 717 then
-            result = { last[1], last[3], last[2], last[4] }
-        elseif mark4 == 717 then
-            result = { last[1], last[4], last[2], last[3] }
-        end
-    elseif mark2 == 717 then
-        if mark3 == 717 then
-            result = { last[2], last[3], last[1], last[4] }
-        elseif mark4 == 717 then
-            result = { last[2], last[4], last[1], last[3] }
-        end
-    elseif mark3 == 717 then
-        result = { last[3], last[4], last[1], last[2] }
-    end
+    for k, value in pairs(values or empty) do result[k] = value end
     return result
 end
 
-local bbyLocalToWorld = function(axisOutward, localPos)
-    local axisX = axisOutward.x - DM.Center.x
-    local axisZ = axisOutward.z - DM.Center.z
-    local axisLength = math.sqrt(axisX * axisX + axisZ * axisZ)
-    assert(axisLength > 0.001, '遗弃末世塔轴异常：两塔中点与场中重合')
-
-    axisX = axisX / axisLength
-    axisZ = axisZ / axisLength
-    -- axis 指向场外；PictoACT 的 x 正方向是面向场内时的右侧。
-    local rightX = axisZ
-    local rightZ = -axisX
-
-    return {
-        x = DM.Center.x + localPos.x * rightX + localPos.y * axisX,
-        y = DM.Center.y or 0,
-        z = DM.Center.z + localPos.x * rightZ + localPos.y * axisZ,
-    }
+local function count(values)
+    local n = 0
+    for _ in pairs(values) do n = n + 1 end
+    return n
 end
 
-local calcGuidePos = function(wave, isFix)
-    -- 完全扇左钢右按闲人最近一次点名分侧，不能沿用初始二人组。
-    if useCompleteConeLeft() then
-        local towers = Data().Towers
-        local group = wave == 8 and towers.groupOrders[7] or towers.standBy
-        local seen, cones, circles, stacks = {}, 0, 0, 0
-        local complete = group ~= nil and #group == 4
-        for _, job in ipairs(group or {}) do
-            local mark = towers.curMarks[job]
-            if seen[job] or not table.contains(towers.standBy, job)
-                    or (mark ~= 715 and mark ~= 716 and mark ~= 717) then
-                complete = false
+local function includes(values, value)
+    for _, v in ipairs(values or empty) do if v == value then return true end end
+    return false
+end
+
+local function info(message)
+    if MG.Info then MG.Info(message) end
+end
+
+local function logOnce(category, key, message, details)
+    if MG.LogOnce then MG.LogOnce(category, key, message, details, true) end
+end
+
+local function echoEnabled()
+    local main = MG.Config and MG.Config.Main
+    return main and main.LogToEchoMsg
+end
+
+local function showOrder(t, roles, title)
+    local labels = {}
+    for i, job in ipairs(roles) do
+        labels[i] = job .. '-' .. (markNames[t.curMarks[job]] or '?')
+    end
+    info(title .. table.concat(labels, ','))
+end
+
+local function completeStrategy(cfg)
+    return cfg.completeConeLeft == true or cfg.fixType == 4
+end
+
+local function coneLeft(cfg)
+    return cfg.fixType == 2 or completeStrategy(cfg)
+end
+
+local towerPoints = {
+    { label = '上', x = 100, y = 0, z = 92 },
+    { label = '右上', x = 105.657, y = 0, z = 94.343 },
+    { label = '右', x = 108, y = 0, z = 100 },
+    { label = '右下', x = 105.657, y = 0, z = 105.657 },
+    { label = '下', x = 100, y = 0, z = 108 },
+    { label = '左下', x = 94.343, y = 0, z = 105.657 },
+    { label = '左', x = 92, y = 0, z = 100 },
+    { label = '左上', x = 94.343, y = 0, z = 94.343 },
+}
+
+-- 每行左塔两项、右塔两项。原版以塔为基准，BBY 用场中相对坐标。
+local pi = math.pi
+local legacy = {
+    odd = {
+        {{3.6, -pi / 6}, {3.6, pi / 4}, {3.6, -pi * 3 / 4}, {3.6, pi / 4}},
+        {{4.4, -pi / 4}, {4.4, pi * 3 / 10}, {4.4, pi / 4}, {4.4, pi / 4}},
+    },
+    even = {
+        {{3.6, -pi / 5}, {3.6, 0}, {3.6, -pi * 17 / 36}, {3.6, pi * 17 / 36}},
+        {{12, -pi * 17 / 20}, {4.4, -pi * 17 / 18}, {11, pi * 7 / 9}, {4.4, pi * 17 / 18}},
+    },
+    oddUptime = {
+        {{1, pi}, {3, 0}, {3.6, 0}, {3.6, pi}},
+        {{4.4, pi}, {4.4, 0}, {4.4, pi}, {4.4, pi}},
+    },
+}
+local bby = {
+    odd = {
+        {{-6.30, 4.70}, {-5.66, 9.16}, {2.20, 6.50}, {8.19, 3.66}},
+        {{-8.80, 2.50}, {-5.66, 11.66}, {8.70, 2.34}, {9.59, 3.45}},
+    },
+    even = {
+        {{-9.51, 6.27}, {-8.30, 8.52}, {4.71, 7.72}, {8.69, 3.22}},
+        {{-1.90, -3.50}, {-3.20, 2.40}, {3.97, -3.55}, {3.20, 2.40}},
+    },
+    oddUptime = {
+        {{-4.95, 4.95}, {-8.00, 8.00}, {8.13, 8.13}, {5.66, 2.16}},
+        {{-2.45, 2.45}, {-9.00, 9.00}, {2.25, 2.65}, {2.65, 2.25}},
+    },
+}
+-- 偶数上扇下钢：13 左、24 右，闲人 1/3 近引分身，2/4 接扇。
+local evenConeCircle = {
+    {{-3.60, 2.80}, {3.60, 2.80}, {-7.50, 8.50}, {7.50, 8.50}},
+    {{-3.50, -4.80}, {-9.50, 2.30}, {3.50, -4.80}, {9.50, 2.30}},
+}
+
+local function spawnPair(t, wave)
+    local spawn = t.spawn and t.spawn[wave]
+    if spawn and validPos(spawn.left) and validPos(spawn.right) then return spawn.left, spawn.right end
+end
+
+local function invalidInitial(t, reason)
+    if reason ~= t.initialGroupError then
+        t.initialGroupError = reason
+        if MG.LogError then
+            MG.LogError('P2Tower', '遗弃末世初始分组异常，暂停指路', { reason = reason }, true)
+        end
+    end
+end
+
+local function initGroups(t, cfg)
+    local m = t.curMarks
+    local tankStack, dpsStack = 0, 0
+    for i, job in ipairs(roleOrder) do
+        if not markNames[m[job]] then return invalidInitial(t, '八人点名不完整') end
+        if m[job] == 715 then
+            if i <= 4 then tankStack = tankStack + 1 else dpsStack = dpsStack + 1 end
+        end
+    end
+    if tankStack ~= 1 or dpsStack ~= 1 then return invalidInitial(t, '治疗坦克组与输出组各需一名分摊') end
+    local a, b
+    if m.MT == 715 or m.H1 == 715 then a, b = {'MT', 'H1'}, {'ST', 'H2'}
+    else a, b = {'ST', 'H2'}, {'MT', 'H1'} end
+    if m.D1 == 715 or m.D3 == 715 then a[3], a[4], b[3], b[4] = 'D1', 'D3', 'D2', 'D4'
+    else a[3], a[4], b[3], b[4] = 'D2', 'D4', 'D1', 'D3' end
+    local standbyOrder = t.groupAStandByOrder
+    if coneLeft(cfg) then
+        if not completeStrategy(cfg) then
+            local first = m[a[1]] == 717 or m[a[2]] == 717
+            local second = m[a[3]] == 717 or m[a[4]] == 717
+            if first == second then return invalidInitial(t, 'A 组扇形二人组不唯一') end
+            standbyOrder = first and copy(a) or {a[3], a[4], a[1], a[2]}
+        end
+        if m[b[1]] ~= 717 then b = {b[3], b[4], b[1], b[2]} end
+    end
+    t.groupA, t.groupB, t.groupAStandByOrder, t.initialGroupError = a, b, standbyOrder, nil
+    if echoEnabled() then
+        showOrder(t, a, '初始踩塔组：')
+        showOrder(t, b, '初始闲人组：')
+    end
+end
+
+local function marksInOrder(jobs, marks)
+    if not jobs or #jobs ~= 4 then return end
+    local buckets, seen = {[715] = {}, [716] = {}, [717] = {}}, {}
+    for _, job in ipairs(jobs) do
+        local bucket = buckets[marks[job]]
+        if not bucket or not rolePriority[job] or seen[job] then return end
+        seen[job] = true
+        bucket[#bucket + 1] = job
+    end
+    return buckets[715], buckets[716], buckets[717]
+end
+
+local function twoConesThenCircles(jobs, marks, byRole)
+    if byRole then
+        local ordered = {}
+        for _, job in ipairs(roleOrder) do
+            if includes(jobs, job) then ordered[#ordered + 1] = job end
+        end
+        jobs = ordered
+    end
+    local _, circle, cone = marksInOrder(jobs, marks)
+    if cone and #cone == 2 and #circle == 2 then return {cone[1], cone[2], circle[1], circle[2]} end
+end
+
+local function firstA(group, marks)
+    if #group ~= 4 then return end
+    for i, job in ipairs(group) do
+        if marks[job] == 717 then
+            local base = i <= 2 and 1 or 3
+            local other = 4 - base
+            local steel = marks[group[other]] == 716 and other or other + 1
+            return {group[2 * base + 1 - i], job, group[steel], group[other * 2 + 1 - steel]}
+        end
+    end
+end
+
+local function firstB(group, marks, useConeLeft)
+    if #group ~= 4 then return end
+    local a, b, c, d = unpack(group)
+    if marks[a] ~= 716 then return {a, b, d, c} end
+    if useConeLeft then return {c, d, b, a} end
+    return {d, c, a, b}
+end
+
+local function calcGroupOrder(t, wave, cfg)
+    local prior, cache = t.groupOrdersLast[wave - 1], t.markCache
+    local complete = completeStrategy(cfg)
+    local useEven = not complete and cfg.evenConeCircle == true and wave % 2 == 0
+    local order, eighth
+    if wave == 1 then
+        t.groupOrders[wave] = firstA(t.groupA, t.curMarks)
+        return
+    elseif useEven and wave == 8 then
+        order = twoConesThenCircles(t.groupA, t.curMarks, true)
+    elseif count(cache) >= 4 then
+        if wave == 4 then
+            if useEven then
+                order = twoConesThenCircles(t.groupB, t.curMarks, true)
+                eighth = twoConesThenCircles(t.groupA, cache, true)
+            else
+                order = firstB(t.groupB, t.curMarks, coneLeft(cfg))
+                eighth = twoConesThenCircles(prior, cache, false)
+            end
+            if not eighth then order = nil end
+        elseif wave == 8 and coneLeft(cfg) then
+            order = twoConesThenCircles(t.groupA, t.curMarks, false)
+        elseif wave % 2 == 0 then
+            order = twoConesThenCircles(prior, cache, false)
+        else
+            local stack, circle, cone = marksInOrder(prior, cache)
+            if stack and #stack == 2 and #cone == 1 and #circle == 1 then
+                order = {stack[1], cone[1], circle[1], stack[2]}
+            end
+        end
+    end
+    if order then
+        t.groupOrders[wave] = order
+        if eighth then t.groupOrders[8] = eighth end
+        t.markCache = {}
+    elseif useEven then
+        logOnce('P2Tower', 'even_cone_circle_incomplete_' .. wave,
+            '偶数塔上扇下钢：点名或上轮站位不完整，暂不指路', {wave = wave})
+    end
+end
+
+local function completeStandby(t, wave)
+    local group = wave == 8 and t.groupOrders[7] or t.standBy
+    local valid = group and #group == 4
+    for _, job in ipairs(group or empty) do
+        if not includes(t.standBy, job) then valid = false; break end
+    end
+    if valid and wave == 8 then
+        local m = t.curMarks
+        if m[group[1]] == 715 and m[group[2]] == 717 and m[group[3]] == 716 and m[group[4]] == 715
+                and group[1] ~= group[4] then
+            return copy(group)
+        end
+    elseif valid then
+        local standby = twoConesThenCircles(group, t.curMarks, false)
+        if standby then return standby end
+    end
+    logOnce('P2Tower', 'complete_cone_left_incomplete_' .. wave,
+        '完全扇左钢右：闲人点名或上轮站位不完整，暂不指路', {wave = wave})
+end
+
+local function toWorld(left, right, relative)
+    local center = DM.Center
+    if not validPos(center) then return end
+    if relative then
+        local mid = MG.GetMidPos(left, right)
+        if not validPos(mid) then return end
+        local x, z = mid.x - center.x, mid.z - center.z
+        local length = math.sqrt(x * x + z * z)
+        if not finite(length) or length <= 0.001 then return end
+        x, z = x / length, z / length
+        return function(pos)
+            return {x = center.x + pos[1] * z + pos[2] * x, y = center.y or 0,
+                z = center.z + pos[1] * -x + pos[2] * z}
+        end
+    end
+    local dirL, dirR = TensorCore.getHeadingToTarget(center, left), TensorCore.getHeadingToTarget(center, right)
+    if not finite(dirL) or not finite(dirR) then return end
+    return function(pos, i)
+        if i <= 2 then return TensorCore.getPosInDirection(left, dirL + pos[2], pos[1]) end
+        return TensorCore.getPosInDirection(right, dirR + pos[2], pos[1])
+    end
+end
+
+local function checkStandBy(order, standby)
+    for i, job in ipairs(standby) do if includes(order, job) then return i end end
+end
+
+local function fixStandBy(order, standby, index)
+    if not index or not standby[index] then return end
+    for _, job in ipairs(MG.JobPosName or roleOrder) do
+        if not includes(order, job) and not includes(standby, job) then
+            info('有人站位错误，或者小队列表不正确！踩塔组和闲人组均存在[' .. standby[index] .. ']尝试修复序列。')
+            local updated = copy(standby)
+            updated[index] = job
+            return updated
+        end
+    end
+end
+
+local function solvePoints(t, wave, cfg)
+    local old, order = t.GuideData[wave], t.groupOrders[wave]
+    if old and count(old) == 8 then return old end
+    if not order then calcGroupOrder(t, wave, cfg); return end
+    local left, right = spawnPair(t, wave)
+    if not left then return end
+    local standby = t.standBy
+    local complete = completeStrategy(cfg)
+    if complete then
+        standby = completeStandby(t, wave)
+    elseif cfg.fixType == 2 and wave >= 4 and wave < 8 then
+        standby = t.groupAStandByOrder
+    end
+    if #order ~= 4 or not standby or #standby ~= 4 then return end
+    local index = checkStandBy(order, standby)
+    if index then
+        -- 完全方案以已确认点名分侧，职责冲突时等待完整证据。
+        if complete then return end
+        standby = fixStandBy(order, standby, index)
+        if not standby then return end
+    end
+    local odd = wave % 2 == 1
+    local useEven = not odd and not complete and cfg.evenConeCircle == true
+    local relative = cfg.useBbyPos == true or useEven
+    local style = cfg.useBbyPos == true and bby or legacy
+    local template = useEven and evenConeCircle or odd and (cfg.fixType == 3 and style.oddUptime or style.odd) or style.even
+    local project = toWorld(left, right, relative)
+    if not project then return end
+    local points = {}
+    for i = 1, 4 do
+        local doingPos, standbyPos = project(template[1][i], i), project(template[2][i], i)
+        if not validPos(doingPos) or not validPos(standbyPos) then return end
+        points[order[i]], points[standby[i]] = doingPos, standbyPos
+    end
+    if count(points) ~= 8 then return end
+    t.standBy = standby == t.groupAStandByOrder and copy(standby) or standby
+    t.GuideData[wave], t.fixFlg = points, false
+    return points
+end
+
+local function allAt(pos)
+    if not validPos(pos) or not MG.Party or not next(MG.Party) then return end
+    local points = {}
+    for job in pairs(MG.Party) do points[job] = pos end
+    return points
+end
+
+local function footPositions(t, wave, skill, cfg)
+    if wave == 8 and cfg.endTower == 1 then
+        return {x = 100, y = 0, z = 90}, {x = 100, y = 0, z = 110}
+    end
+    local left, right = spawnPair(t, wave)
+    if not left then return end
+    local mid = MG.GetMidPos(left, right)
+    if not validPos(mid) then return end
+    if wave == 8 then
+        if skill == 47827 then return mid end
+        local heading = TensorCore.getHeadingToTarget(mid, DM.Center)
+        if finite(heading) then return mid, TensorCore.getPosInDirection(DM.Center, heading, 10) end
+    else
+        local heading = TensorCore.getHeadingToTarget(left, right)
+        if not finite(heading) then return end
+        if skill == 47827 then return TensorCore.getPosInDirection(mid, heading - pi / 2, 3) end
+        return TensorCore.getPosInDirection(mid, heading + pi / 2, 15)
+    end
+end
+
+local function guideGatherPoint(t, index, wave, finishPoints, cfg)
+    local current = t.guideDir and t.guideDir[index]
+    if not current then return end
+    local last = wave == 8
+    if current.finish and not last then
+        if finishPoints then MG.FrameMultiD(finishPoints, 0.3) end
+        return
+    end
+    local skill = current.skill
+    if not kickRotation[skill] then return end
+    if not (current.guideData and next(current.guideData)) or last and not (current.backData and next(current.backData)) then
+        local start, far = footPositions(t, wave, skill, cfg)
+        local initial = allAt(start)
+        local back = initial
+        if last and skill == 47826 then back = allAt(far) end
+        if not initial or last and not back then return end
+        current.guideData = initial
+        if last then current.backData = back end
+    end
+    MG.FrameMultiD(last and current.finish and current.backData or current.guideData)
+end
+
+-- 近 U 原版用分摊玩家实时坐标修正扇形点，沿用原两根交点的取舍。
+local function getFarIntersection(heading, pos, radius)
+    local ox, oz = DM.Center.x, DM.Center.z
+    local ch, sh = math.cos(heading), math.sin(heading)
+    local dx, dz = ox - pos.x, oz - pos.z
+    local b, c = 2 * (dx * ch + dz * sh), dx ^ 2 + dz ^ 2 - radius ^ 2
+    local delta = b * b - 4 * c
+    if delta < 0 then return end
+    local root = math.sqrt(delta)
+    local a, other = (-b - root) / 2, (-b + root) / 2
+    local t = math.abs(a) > math.abs(other) and a or other
+    return {x = ox + t * ch, z = oz + t * sh}
+end
+
+local function legacyType3FixPos(t, wave, points)
+    local self = MG.SelfPos
+    if wave % 2 == 0 or not includes(t.doing, self) or t.curMarks[self] ~= 717 then return points end
+    local left = spawnPair(t, wave)
+    if not left then return points end
+    for _, job in ipairs(t.doing) do
+        if t.curMarks[job] == 715 then
+            local member = MG.Party and MG.Party[job]
+            local player = member and frameEntity(member.id)
+            local pos = player and player.pos
+            if validPos(pos) and TensorCore.getDistance2d(pos, left) < 4 then
+                local heading = TensorCore.getHeadingToTarget(DM.Center, left)
+                local point = finite(heading) and getFarIntersection(heading, pos, 4.6)
+                if validPos(point) and TensorCore.getDistance2d(point, left) < 3.8 then
+                    local adjusted = copy(points)
+                    adjusted[self] = point
+                    return adjusted
+                end
                 break
             end
-            seen[job] = true
-            if mark == 717 then cones = cones + 1
-            elseif mark == 716 then circles = circles + 1
-            else stacks = stacks + 1 end
-        end
-        -- 第七轮没有下一批头标。第八轮闲人沿用上一轮左塔两人、右塔两人，
-        -- 其中一扇一钢和两分摊不能被误判为缺失的两扇两钢。
-        if wave == 8 then
-            complete = complete and cones == 1 and circles == 1 and stacks == 2
-                    and towers.curMarks[group[1]] == 715 and towers.curMarks[group[2]] == 717
-                    and towers.curMarks[group[3]] == 716 and towers.curMarks[group[4]] == 715
-        else
-            complete = complete and cones == 2 and circles == 2 and stacks == 0
-        end
-        if not complete then
-            MG.LogOnce('P2Tower', 'complete_cone_left_incomplete_' .. tostring(wave),
-                    '完全扇左钢右：闲人点名或上轮站位不完整，暂不指路', { wave = wave }, true)
-            return nil
-        end
-        towers.standBy = wave == 8 and table.deepcopy(group) or calcConeLeft(group)
-    end
-    local curDoingPos = {}
-    local curTemplate
-    local useBbyPos = Cfg().useBbyPos == true
-    local useEvenConeCircle = not useCompleteConeLeft() and Cfg().evenConeCircle == true and wave % 2 == 0
-    local standTemplate
-    if useBbyPos then
-        standTemplate = bbyStandTemplate
-    else
-        standTemplate = legacyStandTemplate
-    end
-    if wave % 2 ~= 0 then
-        if MG.Config.DmuCfg.P2.fixType == 3 then
-            curTemplate = standTemplate.odd_uptime
-        else
-            curTemplate = standTemplate.odd
-        end
-    elseif useEvenConeCircle then
-        curTemplate = evenConeCircleTemplate
-    else
-        curTemplate = standTemplate.even
-    end
-    local spawn = Data().Towers.spawn[wave]
-    local toWorld
-    if useBbyPos or useEvenConeCircle then
-        local axisOutward = MG.GetMidPos(spawn.left, spawn.right)
-        toWorld = function(localPos)
-            return bbyLocalToWorld(axisOutward, localPos)
-        end
-    else
-        local dirL = TensorCore.getHeadingToTarget(DM.Center, spawn.left)
-        local dirR = TensorCore.getHeadingToTarget(DM.Center, spawn.right)
-        toWorld = function(templatePos)
-            if templatePos.isLeft then
-                return TensorCore.getPosInDirection(spawn.left, dirL + templatePos.dir, templatePos.dis)
-            end
-            return TensorCore.getPosInDirection(spawn.right, dirR + templatePos.dir, templatePos.dis)
         end
     end
-    for i = 1, #curTemplate.doing do
-        curDoingPos[i] = toWorld(curTemplate.doing[i])
-    end
-    local curStbPos = {}
-    for i = 1, #curTemplate.standBy do
-        curStbPos[i] = toWorld(curTemplate.standBy[i])
-    end
-    local guideData = {}
-    if Cfg().fixType == 2 and not useCompleteConeLeft() and wave >= 4 and wave < 8 and not isFix then
-        Data().Towers.standBy = table.deepcopy(Data().Towers.groupAStandByOrder)
-    end
-    for i = 1, 4 do
-        local curDoingJob = Data().Towers.groupOrders[wave][i]
-        if curDoingPos[i] ~= nil then
-            guideData[curDoingJob] = curDoingPos[i]
-        end
-        local curStanByJob = Data().Towers.standBy[i]
-        if curStbPos[i] ~= nil then
-            guideData[curStanByJob] = curStbPos[i]
-        end
-    end
-    return guideData
+    return points
 end
 
-local checkStandBy = function()
-    local wave = Data().Towers.wave
-    local order = Data().Towers.groupOrders[wave]
-    local standBy = Data().Towers.standBy
-    for i = 1, #standBy do
-        if table.contains(order, standBy[i]) then
-            Data().Towers.fixFlg = true
-            return i
+local function drawer(key, r, g, b, a, size, gradient, flags)
+    local value = MG.GetFrameDrawer and MG.GetFrameDrawer(frameDrawers, key, r, g, b, a, size, gradient)
+    if value and flags ~= nil then
+        local previous = towerFlags[key]
+        if not previous or previous.drawer ~= value or previous.flags ~= flags then
+            value:setRenderFlags(flags)
+            towerFlags[key] = {drawer = value, flags = flags}
         end
     end
-    return nil
+    return value
 end
 
-local fixStandBy = function()
-    local allElement = {}
-    local wave = Data().Towers.wave
-    local order = Data().Towers.groupOrders[wave]
-    local standBy = Data().Towers.standBy
-    for _, job in pairs(order) do
-        table.insert(allElement, job)
-    end
-    for _, job in pairs(standBy) do
-        table.insert(allElement, job)
-    end
-    local missJob
-    for _, job in pairs(MG.JobPosName) do
-        if not table.contains(allElement, job) then
-            -- 找到错了的人
-            missJob = job
-            break
-        end
-    end
-    local index = checkStandBy()
-    Data().Towers.standBy[index] = missJob
-    Data().Towers.fixFlg = false
-end
-
-local calcFirstOrderA = function()
-    local group = Data().Towers.groupA
-    local index = 1
-    local mark1 = Data().Towers.curMarks[group[1]]
-    local mark2 = Data().Towers.curMarks[group[2]]
-    local mark3 = Data().Towers.curMarks[group[3]]
-    local mark4 = Data().Towers.curMarks[group[4]]
-    if mark1 == 717 then
-        if mark3 == 716 then
-            Data().Towers.groupOrders[index] = { group[2], group[1], group[3], group[4] }
-        else
-            Data().Towers.groupOrders[index] = { group[2], group[1], group[4], group[3] }
-        end
-    elseif mark2 == 717 then
-        if mark3 == 716 then
-            Data().Towers.groupOrders[index] = { group[1], group[2], group[3], group[4] }
-        else
-            Data().Towers.groupOrders[index] = { group[1], group[2], group[4], group[3] }
-        end
-    elseif mark3 == 717 then
-        if mark1 == 716 then
-            Data().Towers.groupOrders[index] = { group[4], group[3], group[1], group[2] }
-        else
-            Data().Towers.groupOrders[index] = { group[4], group[3], group[2], group[1] }
-        end
-    elseif mark4 == 717 then
-        if mark1 == 716 then
-            Data().Towers.groupOrders[index] = { group[3], group[4], group[1], group[2] }
-        else
-            Data().Towers.groupOrders[index] = { group[3], group[4], group[2], group[1] }
-        end
-    end
-end
-
-local calcFirstOrderB = function()
-    local group = Data().Towers.groupB
-    local index = 4
-    local curOrder = {}
-
-    local firstJob = group[1]
-    local firstMark = Data().Towers.curMarks[firstJob] --这里一定是T
-    if firstMark == 716 then
-        if Cfg().fixType == 2 or useCompleteConeLeft() then
-            --扇左钢右, TH组钢铁 在右边，且面向BOSS H左T右 近左远右
-            curOrder = { group[3], group[4], group[2], group[1] }
-        else
-            --TH组钢铁，MRTH
-            curOrder = { group[4], group[3], group[1], group[2] }
-        end
-    else
-        --DPS组钢铁，THRM, 闲固和扇左钢右一致
-        curOrder = { group[1], group[2], group[4], group[3] }
-    end
-    Data().Towers.groupOrders[index] = curOrder
-end
-
--- 换组轮没有紧邻的踩塔站位可沿用：同类机制按初始职能顺序 T > H > 近战 > 远程分左右。
--- 这里只读游戏机制点名 716/717，不读取或发送队伍攻击/禁止/锁链编号。
-local evenRolePriority = { MT = 1, ST = 2, H1 = 3, H2 = 4, D1 = 5, D2 = 6, D3 = 7, D4 = 8 }
-local calcEvenConeCircleOrder = function(group, marks, roleOrder)
-    if group == nil or #group ~= 4 then
-        return nil
-    end
-    local ordered, seen = {}, {}
-    for _, job in ipairs(group) do
-        if seen[job] or evenRolePriority[job] == nil
-                or (marks[job] ~= 716 and marks[job] ~= 717) then
-            return nil
-        end
-        seen[job] = true
-        table.insert(ordered, job)
-    end
-    if roleOrder then
-        table.sort(ordered, function(a, b)
-            return evenRolePriority[a] < evenRolePriority[b]
-        end)
-    end
-    local cones, circles = {}, {}
-    for _, job in ipairs(ordered) do
-        table.insert(marks[job] == 717 and cones or circles, job)
-    end
-    if #cones ~= 2 or #circles ~= 2 then
-        return nil
-    end
-    return { cones[1], cones[2], circles[1], circles[2] }
-end
-
-local calcGroupOrder = function(wave)
-    if Data().Towers.groupOrders[wave] ~= nil and table.size(Data().Towers.groupOrders) >= 4 then
+local function updateFeet(t, canDraw)
+    if not t or not t.kickTimer or t.kickTimer == 0 or DM.OverState('P2TrineStart', true) then return end
+    local elapsed, bosses = TimeSince(t.kickTimer), t.kickBoss or empty
+    local drawing = canDraw and t.kickDrawing and next(bosses)
+    if elapsed > 5600 or drawing and elapsed >= 5500 then
+        t.kickTimer, t.kickBoss, t.kickDrawing = 0, {}, false
         return
     end
-    if not useCompleteConeLeft() and Cfg().evenConeCircle == true and wave % 2 == 0 then
-        local towers = Data().Towers
-        if wave == 4 then
-            -- 第三轮更新的 A 组点名留到第八轮；B 组首次进塔按职能分侧。
-            if table.size(towers.markCache) < 4 then
-                return
-            end
-            local eighth = calcEvenConeCircleOrder(towers.groupA, towers.markCache, true)
-            local fourth = calcEvenConeCircleOrder(towers.groupB, towers.curMarks, true)
-            if eighth ~= nil and fourth ~= nil then
-                towers.groupOrders[8] = eighth
-                towers.groupOrders[4] = fourth
-                towers.markCache = {}
-            end
-        elseif wave == 8 then
-            -- 正常在第四轮已缓存；只接受 A 组仍保留的完整机制点名。
-            towers.groupOrders[8] = calcEvenConeCircleOrder(towers.groupA, towers.curMarks, true)
-        elseif table.size(towers.markCache) == 4 then
-            -- 上轮从左到右的四个站位中，同类取先左后右。
-            -- 等价于：同塔新点名不同留边，相同则靠后的人换边。
-            local order = calcEvenConeCircleOrder(towers.groupOrdersLast[wave - 1], towers.markCache, false)
-            if order ~= nil then
-                towers.groupOrders[wave] = order
-                towers.markCache = {}
-            end
+    local rotation = kickRotation[t.kickPreSkill]
+    if not drawing or rotation == nil then return end
+    local pen
+    for _, id in ipairs(bosses) do
+        local caster = frameEntity(id)
+        local pos = caster and caster.pos
+        if validPos(pos) and finite(pos.h) then
+            pen = pen or drawer('drawAllThingEnding.1', 1, 0.5, 0, nil, 2)
+            if pen then pen:addRect(pos.x, MG.drawerY, pos.z, 25, 50, pos.h + rotation) end
         end
-        if towers.groupOrders[wave] == nil then
-            MG.LogOnce('P2Tower', 'even_cone_circle_incomplete_' .. tostring(wave),
-                    '偶数塔上扇下钢：点名或上轮站位不完整，暂不指路', { wave = wave }, true)
-        end
-        return
     end
-    if wave == 1 then
-        calcFirstOrderA()
-    else
-        if table.size(Data().Towers.markCache) < 4 then
-            return
-        end
-        --local lstOdr = Data().Towers.groupOrders[wave - 1]
-        local lstOdr = Data().Towers.groupOrdersLast[wave - 1]
-        if wave % 2 == 0 then
-            if (Cfg().fixType == 2 or useCompleteConeLeft()) and wave == 8 then
-                Data().Towers.groupOrders[wave] = calcConeLeft(Data().Towers.groupA)
+end
+
+local function updateWings(trine, canDraw)
+    if not trine or not trine.WingTimer or trine.WingTimer == 0 or not trine.WingId or trine.WingId == 0 then return end
+    if TimeSince(trine.WingTimer) > 5000 then
+        trine.WingId, trine.WingTimer = 0, 0
+    elseif canDraw and DM.purpleDrawer then
+        if not trine.boss then
+            local list, model = TensorCore.entityList, Argus and Argus.getEntityModel
+            if not list or not model then return end
+            for _, ent in pairs(list('contentid=7131') or empty) do
+                if ent.id and model(ent.id) == 19506 then trine.boss = ent.id end
+            end
+        else
+            local id = type(trine.boss) == 'number' and trine.boss or trine.boss.id
+            local boss = frameEntity(id)
+            local pos = boss and boss.pos
+            if validPos(pos) and finite(pos.h) then
+                local heading = pos.h + (trine.WingId == 47821 and pi / 2 or -pi / 2)
+                DM.purpleDrawer:addRect(100, MG.drawerY, 100, 20, 40, heading)
             else
-                local curWave
-                if wave == 4 then
-                    -- 如果是第四波，那么直接使用第三波数据计算第八波
-                    curWave = 8
-                    -- 根据初始点名计算第四波B组踩塔位置
-                    calcFirstOrderB()
-                else
-                    curWave = wave
-                end
-                -- 有4个头标进行了更新
-                local circle = {}
-                local cone = {}
-                for job, markId in pairs(Data().Towers.markCache) do
-                    if markId == 716 then
-                        table.insert(circle, job)
-                    elseif markId == 717 then
-                        table.insert(cone, job)
-                    end
-                end
-                Data().Towers.groupOrders[curWave] = {}
-                if MG.IndexOf(lstOdr, cone[1]) < MG.IndexOf(lstOdr, cone[2]) then
-                    table.insert(Data().Towers.groupOrders[curWave], cone[1])
-                    table.insert(Data().Towers.groupOrders[curWave], cone[2])
-                else
-                    table.insert(Data().Towers.groupOrders[curWave], cone[2])
-                    table.insert(Data().Towers.groupOrders[curWave], cone[1])
-                end
-
-                if MG.IndexOf(lstOdr, circle[1]) < MG.IndexOf(lstOdr, circle[2]) then
-                    table.insert(Data().Towers.groupOrders[curWave], circle[1])
-                    table.insert(Data().Towers.groupOrders[curWave], circle[2])
-                else
-                    table.insert(Data().Towers.groupOrders[curWave], circle[2])
-                    table.insert(Data().Towers.groupOrders[curWave], circle[1])
-                end
+                logOnce('P2Trine', 'missing_wing_boss_' .. tostring(id), '终末双腕绘制跳过：当前帧Boss实体不可用')
             end
-        else
-            local gather = {}
-            local cone, circle
-            for job, markId in pairs(Data().Towers.markCache) do
-                if markId == 716 then
-                    circle = job
-                elseif markId == 717 then
-                    cone = job
-                elseif markId == 715 then
-                    table.insert(gather, job)
-                end
-            end
-            if MG.IndexOf(lstOdr, gather[1]) < MG.IndexOf(lstOdr, gather[2]) then
-                Data().Towers.groupOrders[wave] = { gather[1], cone, circle, gather[2] }
-            else
-                Data().Towers.groupOrders[wave] = { gather[2], cone, circle, gather[1] }
-            end
-        end
-        if table.size(Data().Towers.groupOrders[wave]) == 4 then
-            -- 算完丢弃
-            Data().Towers.markCache = {}
-        end
-    end
-end
-
-local guideGatherPoint = function(idx, wave, finishPoints)
-    local curData = Data().Towers.guideDir[idx]
-    if curData.finish then
-        if Cfg().guide then
-            MG.FrameMultiD(finishPoints, 0.3)
-        end
-    else
-        if curData.guideData == nil then
-            curData.guideData = {}
-            local guidePos
-            local leftTw = Data().Towers.spawn[wave].left
-            local rightTw = Data().Towers.spawn[wave].right
-            local mid = MG.GetMidPos(leftTw, rightTw)
-            local dir = TensorCore.getHeadingToTarget(leftTw, rightTw)
-            if curData.skill == 47827 then
-                guidePos = TensorCore.getPosInDirection(mid, dir - math.pi / 2, 3)
-            elseif curData.skill == 47826 then
-                guidePos = TensorCore.getPosInDirection(mid, dir + math.pi / 2, 15)
-            end
-            for job, _ in pairs(MG.Party) do
-                curData.guideData[job] = guidePos
-            end
-        else
-            if Cfg().guide then
-                MG.FrameMultiD(curData.guideData)
-            end
-        end
-    end
-end
-
-local getFarIntersection = function(h, centerPt, r)
-    local ox = DM.Center.x
-    local oz = DM.Center.z
-    local ch = math.cos(h)
-    local sh = math.sin(h)
-    local dx0 = ox - centerPt.x
-    local dz0 = oz - centerPt.z
-    local b = 2 * (dx0 * ch + dz0 * sh)
-    local c = dx0 ^ 2 + dz0 ^ 2 - r ^ 2
-    local delta = b * b - 4 * c
-    if delta < 0 then
-        return nil
-    end
-
-    local sqrtDelta = math.sqrt(delta)
-    local t1 = (-b - sqrtDelta) / 2
-    local t2 = (-b + sqrtDelta) / 2
-    local tFar
-    if math.abs(t1) > math.abs(t2) then
-        tFar = t1
-    else
-        tFar = t2
-    end
-
-    return {
-        x = ox + tFar * ch,
-        z = oz + tFar * sh,
-    }
-end
-
--- 原近 U 站位会根据分摊玩家的实时位置修正扇形点；BBY 使用固定坐标时不执行。
-local legacyType3FixPos = function(wave)
-    if (wave % 2) == 0
-            or not table.contains(Data().Towers.doing, MG.SelfPos)
-            or Data().Towers.curMarks[MG.SelfPos] ~= 717
-    then
-        return Data().Towers.GuideData[wave]
-    end
-    local leftTower = Data().Towers.spawn[wave].left
-    local curGather
-    for _, job in pairs(Data().Towers.doing) do
-        local player = (MG.GetFrameEntity or TensorCore.mGetEntity)(MG.Party[job].id)
-        if TensorCore.getDistance2d(player.pos, leftTower) < 4 and Data().Towers.curMarks[job] == 715 then
-            curGather = player
-            break
-        end
-    end
-
-    if curGather ~= nil then
-        local leftHeading = TensorCore.getHeadingToTarget(DM.Center, leftTower)
-        local guidePos = getFarIntersection(leftHeading, curGather.pos, 4.6)
-        if guidePos ~= nil and TensorCore.getDistance2d(guidePos, leftTower) < 3.8 then
-            local guideData = table.deepcopy(Data().Towers.GuideData[wave])
-            guideData[MG.SelfPos] = guidePos
-            return guideData
-        end
-    end
-    return Data().Towers.GuideData[wave]
-end
-
----引导过去未来
-local guideFuturePastOrTakeTower = function()
-    local waves = { 3, 5, 7 }
-    local wave = Data().Towers.wave
-    local guideData
-    if Cfg().fixType == 3 and Cfg().useBbyPos ~= true then
-        guideData = legacyType3FixPos(wave)
-    else
-        guideData = Data().Towers.GuideData[wave]
-    end
-
-    if not table.contains(waves, wave) then
-        if Cfg().guide then
-            MG.FrameMultiD(guideData, 0.3)
-        end
-    else
-        local idxMap = { [3] = 1, [5] = 2, [7] = 3, [8] = 4 }
-        local idx = idxMap[wave]
-        guideGatherPoint(idx, wave, guideData)
-    end
-end
-
---- 异三角
-local calcTrinePos = function(object, a1, a2, a3)
-    local appear = (a1 == 16 and a2 == 32) or (a2 == 16 and a3 == 32)
-    if not appear then
-        return
-    end
-    d(object.contentid .. ', ' .. a1 .. ', ' .. a2 .. ', ' .. a3)
-    if Data().Trine.Timer ~= 0 and TimeSince(Data().Trine.Timer) > 500 then
-        Data().Trine.wave = Data().Trine.wave + 1
-    end
-    if Data().Trine.DrawPos[Data().Trine.wave] == nil then
-        Data().Trine.DrawPos[Data().Trine.wave] = {}
-    end
-    if Data().Trine.TimerStart == 0 then
-        Data().Trine.TimerStart = Now()
-    end
-    local offset
-    if object.contentid == 2015155 or object.pos.x < 95 and object.pos.z < 95 then
-        offset = trineOffsets.left
-    else
-        offset = trineOffsets.right
-    end
-    for i = 1, #offset do
-        table.insert(Data().Trine.DrawPos[Data().Trine.wave], MG.VectorXZAdd(object.pos, offset[i]))
-    end
-    Data().Trine.Timer = Now()
-end
-
-local drawTowerHeading = function()
-    if not Cfg().draw
-            or DM.OverState('P2T8End', true)
-            or Data().Towers.wave == 0
-    then
-        return
-    end
-    local wave = Data().Towers.wave
-    local mid = MG.GetMidPos(Data().Towers.spawn[wave].left, Data().Towers.spawn[wave].right)
-    local dir = TensorCore.getHeadingToTarget(DM.Center, mid)
-    local startPos = TensorCore.getPosInDirection(DM.Center, dir, 20)
-    MG.GetFrameDrawer(frameDrawers, 'drawTowerHeading.1', 1, 1, 1, 1, 1):addArrow(startPos.x, 0, startPos.z, dir + math.pi, 39.5, 0.05, 0.5, 0.5, true)
-end
-
-local drawWingsOfDestroy = function()
-    if Cfg().draw and Data().Trine.WingTimer ~= 0 and Data().Trine.WingId ~= 0 then
-        if TimeSince(Data().Trine.WingTimer) > 5000 then
-            Data().Trine.WingId = 0
-            Data().Trine.WingTimer = 0
-            return
-        end
-        if Data().Trine.boss == nil then
-            for _, ent in pairs(TensorCore.entityList("contentid=7131")) do
-                local model = Argus.getEntityModel(ent.id)
-                if model == 19506 then
-                    Data().Trine.boss = ent
-                end
-            end
-        else
-            local curBoss = (MG.GetFrameEntity or TensorCore.mGetEntity)(Data().Trine.boss.id)
-            if curBoss == nil or curBoss.pos == nil then
-                MG.LogOnce('P2Trine', 'missing_wing_boss_' .. tostring(Data().Trine.boss.id),
-                        '终末双腕绘制跳过：当前帧Boss实体不可用')
-                return
-            end
-            local heading
-            if Data().Trine.WingId == 47821 then
-                --打左边
-                heading = curBoss.pos.h + math.pi / 2
-            else
-                heading = curBoss.pos.h - math.pi / 2
-            end
-            DM.purpleDrawer:addRect(100, MG.drawerY, 100, 20, 40, heading)
         end
     end
 end
@@ -858,447 +524,362 @@ local function byCenterDistance(a, b)
     return a.distance < b.distance
 end
 
-local function getSortedPartyPositions(members, getEntity)
-    local positions = {}
-    for _, member in pairs(members or MG.GetPartyPlayers()) do
+local function centerPositions(members, getEntity)
+    local result, center = {}, DM.Center
+    for _, member in pairs(members or empty) do
         local current = member
-        if getEntity then current = getEntity(member.id) end
+        if getEntity then current = member.id and getEntity(member.id) end
         local pos, id = current and current.pos, current and current.id
-        local x, z = pos and pos.x, pos and pos.z
-        if type(id) == 'number' and type(x) == 'number' and type(z) == 'number' then
-            local dx, dz = x - DM.Center.x, z - DM.Center.z
+        if finite(id) and validPos(pos) then
+            local dx, dz = pos.x - center.x, pos.z - center.z
             local distance = dx * dx + dz * dz
-            if distance < math.huge then
-                positions[#positions + 1] = { id = id, x = x, z = z, distance = distance }
-            end
+            if finite(distance) then result[#result + 1] = {id = id, x = pos.x, z = pos.z, distance = distance} end
         end
     end
-    table.sort(positions, byCenterDistance)
-    return positions
+    table.sort(result, byCenterDistance)
+    return result
 end
 
-local drawFarNearDeath = function()
-    if Cfg().draw
-            and Data().FarNearDeath.OnDraw
-            and Data().FarNearDeath.Timer > 0
-    then
-        if TimeSince(Data().FarNearDeath.Timer) < farNearDeathDrawDuration then
-            local curParty = getSortedPartyPositions()
-            if #curParty == 8 then
-                DM.purpleDrawer:addCircle(curParty[1].x, MG.drawerY, curParty[1].z, 6)
-                DM.purpleDrawer:addCircle(curParty[8].x, MG.drawerY, curParty[8].z, 6)
-            else
-                MG.LogOnce('P2FarNearDeath', 'incomplete_party',
-                        '远近死刑绘制跳过：当前队员实体不完整', {
-                            count = #curParty,
-                        }, true)
-            end
+local function drawCircle(pen, pos, radius)
+    if pen then pen:addCircle(pos.x, MG.drawerY, pos.z, radius) end
+end
+
+local function updateFarNear(farNear, canDraw)
+    if not farNear or not farNear.OnDraw or not farNear.Timer or farNear.Timer <= 0 then return end
+    if TimeSince(farNear.Timer) >= farNearDeathDrawDuration then
+        farNear.OnDraw, farNear.Timer = false, 0
+    elseif canDraw and DM.purpleDrawer and MG.GetPartyPlayers then
+        local party = centerPositions(MG.GetPartyPlayers())
+        if #party == 8 then
+            drawCircle(DM.purpleDrawer, party[1], 6)
+            drawCircle(DM.purpleDrawer, party[8], 6)
         else
-            Data().FarNearDeath.OnDraw = false
-            Data().FarNearDeath.Timer = 0
+            logOnce('P2FarNearDeath', 'incomplete_party',
+                '远近死刑绘制跳过：当前队员实体不完整', {count = #party})
         end
     end
 end
---------------------------------------------- event function ---------------------------------------------
---- 初始化
---- @param dm DancingMad
---- @param m MuAiGuide
-Dmu_P2.Init = function(dm, m)
-    frameDrawers = {}
-    DM = dm
-    MG = m
+
+local function drawTowerHeading(t)
+    if not t or t.wave == 0 or DM.OverState('P2T8End', true) then return end
+    local left, right = spawnPair(t, t.wave)
+    if not left then return end
+    local mid = MG.GetMidPos(left, right)
+    local heading = validPos(mid) and TensorCore.getHeadingToTarget(DM.Center, mid)
+    if not finite(heading) then return end
+    local start = TensorCore.getPosInDirection(DM.Center, heading, 20)
+    local pen = validPos(start) and drawer('drawTowerHeading.1', 1, 1, 1, 1, 1)
+    if pen then pen:addArrow(start.x, 0, start.z, heading + pi, 39.5, 0.05, 0.5, 0.5, true) end
 end
 
-Dmu_P2.OnEntityChannel = function(entityID, spellID, _)
-    if spellID == 47804 then
-        -- 终末双腕
-        if DM.BeLowState('P2T8Start') then
-            DM.ChangeState('P2T8Start')
+local function drawPlacedMark(t, job, member, leftDistance, query, flags)
+    local pos, mark = member.pos, t.curMarks[job]
+    if mark == 715 then
+        if job ~= MG.SelfPos then drawCircle(DM.greenDrawer, pos, 5); return end
+        local nearby = 0
+        for otherJob, other in pairs(MG.Party) do
+            if otherJob ~= job then
+                local current = other.id and query(other.id)
+                if current and validPos(current.pos) and TensorCore.getDistance2d(pos, current.pos) < 5.1 then
+                    nearby = nearby + 1
+                end
+            end
         end
-    elseif spellID == 47826 or spellID == 47827 then
-        -- 未来/过去
-        if Data().Towers.wave <= 3 then
-            Data().Towers.guideDir[1].skill = spellID
-        elseif Data().Towers.wave <= 5 then
-            Data().Towers.guideDir[2].skill = spellID
-        elseif Data().Towers.wave <= 7 then
-            Data().Towers.guideDir[3].skill = spellID
+        drawCircle(nearby == 2 and DM.greenDrawer or DM.yellowDrawer, pos, 5)
+        if nearby == 3 and leftDistance < 4 then
+            local lead = t.standBy and MG.Party[t.standBy[2]]
+            local entity = lead and query(lead.id)
+            if entity and validPos(entity.pos) then
+                drawCircle(drawer('Dmu_P2.Update.2', 1, 0, 0, 1, 0, 0, flags), entity.pos, 0.5)
+            end
+        end
+    elseif mark == 716 then
+        drawCircle(DM.redDrawer, pos, 5)
+    elseif mark == 717 then
+        local nearest, distance = nil, 1000
+        for otherJob, other in pairs(MG.Party) do
+            if otherJob ~= job and other.id ~= member.id then
+                local current = other.id and query(other.id)
+                if current and validPos(current.pos) then
+                    local d = TensorCore.getDistance2d(current.pos, pos)
+                    if d < distance then nearest, distance = current.pos, d end
+                end
+            end
+        end
+        local heading = nearest and TensorCore.getHeadingToTarget(pos, nearest)
+        if finite(heading) then
+            local pen = drawer('Dmu_P2.Update.3', 0, 0.6, 1, 0.3, 2, 13)
+            if pen then pen:addCone(pos.x, MG.drawerY, pos.z, 40, pi / 2, heading) end
+        end
+    end
+end
+
+local function drawWave(t, wave, left, right)
+    local query = MG.GetFrameEntity
+    if not query then
+        local entities = {}
+        query = function(id)
+            if id and not entities[id] then entities[id] = frameEntity(id) end
+            return entities[id]
+        end
+    end
+    local main = MG.Config.Main
+    local flags = main and main.DrawerType
+    local pen = drawer('Dmu_P2.Update.1', 1, 0, 0, 1, 0, 0, flags)
+    if pen then
+        local getEnabled = ArgusDrawsPlus and ArgusDrawsPlus.getEnabled
+        local plus = type(getEnabled) == 'function' and getEnabled()
+        local outer = plus and 4 or 4 - 0.035
+        local inner = outer - (plus and 0.12 or 0.05)
+        pen:addDonut(left.x, MG.drawerY, left.z, inner, outer)
+        pen:addDonut(right.x, MG.drawerY, right.z, inner, outer)
+    end
+    for job, member in pairs(MG.Party or empty) do
+        local current = includes(t.doing, job) and member.id and query(member.id)
+        local pos = current and current.pos
+        if validPos(pos) then
+            local distance = TensorCore.getDistance2d(pos, left)
+            if distance < 4 or TensorCore.getDistance2d(pos, right) < 4 then
+                drawPlacedMark(t, job, current, distance, query, flags)
+            end
+        end
+    end
+    if wave % 2 == 0 then
+        local party = centerPositions(MG.Party, query)
+        if #party >= 4 then
+            for i = 1, 4 do drawCircle(DM.purpleDrawer, party[i], 5) end
         else
-            Data().Towers.guideDir[4].skill = spellID
-        end
-    elseif spellID == 47836 or spellID == 47837 then
-        -- 毁灭之脚
-        if Data().Towers.wave <= 3 then
-            Data().Towers.guideDir[1].finish = true
-            Data().Towers.kickPreSkill = Data().Towers.guideDir[1].skill
-        elseif Data().Towers.wave <= 5 then
-            Data().Towers.guideDir[2].finish = true
-            Data().Towers.kickPreSkill = Data().Towers.guideDir[2].skill
-        elseif Data().Towers.wave <= 7 then
-            Data().Towers.guideDir[3].finish = true
-            Data().Towers.kickPreSkill = Data().Towers.guideDir[3].skill
-        else
-            Data().Towers.guideDir[4].finish = true
-            Data().Towers.kickPreSkill = Data().Towers.guideDir[4].skill
-        end
-        table.insert(Data().Towers.kickBoss, entityID)
-        Data().Towers.kickTimer = Now()
-        Data().Towers.kickDrawing = true
-    elseif spellID == 47839 or spellID == 47840 then
-        -- 异三角
-        if DM.BeLowState('P2TrineStart') then
-            DM.ChangeState('P2TrineStart')
-        end
-    elseif spellID == 47821 or spellID == 47822 then
-        -- 破坏之翼（左右刀）
-        Data().Trine.WingId = spellID
-        Data().Trine.WingTimer = Now()
-    elseif spellID == 50311 then
-        Data().FarNearDeath.Timer = Now()
-        Data().FarNearDeath.OnDraw = true
-    end
-end
-
-Dmu_P2.OnEntityCast = function(_, spellID, _)
-    if spellID == 50311 or spellID == 47823 then
-        Data().FarNearDeath.OnDraw = false
-        Data().FarNearDeath.Timer = 0
-    end
-end
-
-Dmu_P2.OnMarkerAdd = function(entityID, markerID)
-    if 715 <= markerID and markerID <= 717 then
-        Data().Towers.markCnt = Data().Towers.markCnt + 1
-        local curMarkJob
-        for job, member in pairs(MG.Party) do
-            if member.id == entityID then
-                curMarkJob = job
-                break
-            end
-        end
-        if curMarkJob ~= nil then
-            Data().Towers.curMarks[curMarkJob] = markerID
-            if Data().Towers.markCnt > 8 then
-                if table.size(Data().Towers.markCache) < 4 then
-                    Data().Towers.markCache[curMarkJob] = markerID
-                end
-            end
-        end
-        if Data().Towers.markCnt == 8 then
-            initGroups()
-            if DM.BeLowState('P2T8InitMark') then
-                DM.ChangeState('P2T8InitMark')
-            end
+            logOnce('P2Tower', 'incomplete_party_wave_' .. wave,
+                '塔绘制跳过：当前队员实体不足四人', {wave = wave, count = #party})
         end
     end
 end
 
-Dmu_P2.OnEventObjectScriptFunc = function(entityID, a1, a2, a3)
-    local object = TensorCore.mGetEntity(entityID)
-    if object == nil then
-        MG.LogOnce('P2Trine', 'missing_event_object_' .. tostring(entityID),
-                '异三角事件物体不可用，跳过本次回调', {
-                    entityID = entityID,
-                }, true)
-        return
+local function towerWave(t, cfg, canDraw)
+    if not t or t.wave == 0 then return end
+    local wave = t.wave
+    local left, right = spawnPair(t, wave)
+    if not left then return end
+    local points = solvePoints(t, wave, cfg)
+    if points and echoEnabled() then
+        t.logged = t.logged or {}
+        if not t.logged[wave] then
+            showOrder(t, t.groupOrders[wave], ' 踩塔顺序：')
+            showOrder(t, t.standBy, ' 闲人顺序：')
+            t.logged[wave] = true
+        end
     end
-    if object.contentid == 2015154 or object.contentid == 2015155 then
-        calcTrinePos(object, a1, a2, a3)
-    end
+    if canDraw then drawWave(t, wave, left, right) end
+    if not cfg.guide or not points then return end
+    if cfg.fixType == 3 and cfg.useBbyPos ~= true then points = legacyType3FixPos(t, wave, points) end
+    local index = rallyWave[wave]
+    if index then guideGatherPoint(t, index, wave, points, cfg)
+    else MG.FrameMultiD(points, 0.3) end
 end
 
-Dmu_P2.OnMapEffect = function(a1, a2, a3)
-    if DM.OverState('P2T8Start', true)
-            and DM.BeLowState('P2T8End')
-            and a2 == 1 and a3 == 2
-            and 1 <= a1 and a1 <= 8
-    then
-        if table.size(Data().Towers.temp) < 2 then
-            table.insert(Data().Towers.temp, towerPointByA1[a1])
-            if table.size(Data().Towers.temp) == 2 then
-                local left, right
-                local tbl = Data().Towers.temp
-                if MG.GetClock(tbl[1], tbl[2]) then
-                    left = tbl[2]
-                    right = tbl[1]
-                else
-                    left = tbl[1]
-                    right = tbl[2]
-                end
-                --记录踩塔玩家相对位置
-                if Data().Towers.wave >= 1 then
-                    local doingPlayers = {}
-                    MG.OnCurrentPartyDo(function(job, member)
-                        if table.contains(Data().Towers.doing, job) then
-                            table.insert(doingPlayers, { pos = member.pos, job = job })
-                            if table.size(doingPlayers) == 4 then
-                                return true
-                            end
-                        end
-                    end)
-                    table.sort(doingPlayers, function(a, b)
-                        return MG.GetClock(a.pos, b.pos, DM.Center) == false
-                    end)
-                    if Data().Towers.groupOrdersLast[Data().Towers.wave] == nil then
-                        Data().Towers.groupOrdersLast[Data().Towers.wave] = {}
-                    end
-                    for i = 1, #doingPlayers do
-                        table.insert(Data().Towers.groupOrdersLast[Data().Towers.wave], doingPlayers[i].job)
-                    end
-                end
-                Data().Towers.wave = Data().Towers.wave + 1
-                MG.Info('第' .. Data().Towers.wave .. '轮：')
-                if Data().Towers.wave == 8 then
-                    Data().Towers.Timer = Now()
-                end
-                Data().Towers.spawn[Data().Towers.wave] = { left = left, right = right }
-                Data().Towers.temp = {}
-            end
-        end
-        --- 1238 4567 其他解法改这里即可
-        if Data().Towers.wave <= 3 or Data().Towers.wave == 8 then
-            Data().Towers.doing = Data().Towers.groupA
-            Data().Towers.standBy = Data().Towers.groupB
-        else
-            Data().Towers.standBy = Data().Towers.groupA
-            Data().Towers.doing = Data().Towers.groupB
+local trineOffsets = {
+    left = {{-5.773, 0}, {2.887, -5}, {2.887, 5}},
+    right = {{5.773, 0}, {-2.887, -5}, {-2.887, 5}},
+}
+local function recordTrine(trine, object, a1, a2, a3)
+    local appear = a1 == 16 and a2 == 32 or a2 == 16 and a3 == 32
+    if not appear or not validPos(object.pos) then return end
+    if trine.Timer ~= 0 and TimeSince(trine.Timer) > 500 then trine.wave = trine.wave + 1 end
+    local points = trine.DrawPos[trine.wave] or {}
+    trine.DrawPos[trine.wave] = points
+    local now = Now()
+    if trine.TimerStart == 0 then trine.TimerStart = now end
+    local pos = object.pos
+    local left = object.contentid == 2015155 or pos.x < 95 and pos.z < 95
+    for _, offset in ipairs(left and trineOffsets.left or trineOffsets.right) do
+        points[#points + 1] = {x = pos.x + offset[1], y = 0, z = pos.z + offset[2]}
+    end
+    trine.Timer = now
+end
+
+local function updateTrine(trine, cfg, canDraw)
+    if not trine or not trine.TimerStart or trine.TimerStart <= 0 then return end
+    local elapsed = TimeSince(trine.TimerStart)
+    if elapsed >= 15000 then DM.ChangeState('P2End'); return end
+    if not canDraw or not trine.DrawPos then return end
+    local index = elapsed < 11000 and 1 or elapsed < 13000 and 2 or 3
+    for _, pos in ipairs(trine.DrawPos[index] or empty) do
+        if validPos(pos) then drawCircle(DM.redDrawer, pos, 6) end
+    end
+    if cfg.trineDrawType == 2 and elapsed > 7000 and index < 3 then
+        for _, pos in ipairs(trine.DrawPos[index + 1] or empty) do
+            if validPos(pos) then drawCircle(DM.yellowDrawer, pos, 6) end
         end
     end
 end
 
-Dmu_P2.Update = function()
-    drawAllThingEnding()
-    resetKickTimer()
-    drawTowerHeading()
-    drawWingsOfDestroy()
-    drawFarNearDeath()
-    if DM.InState('P2T8InitMark') and Data().Towers.wave > 0 then
-        local wave = Data().Towers.wave
-        if Data().Towers.GuideData[wave] == nil or table.size(Data().Towers.GuideData[wave]) < 8 then
-            if Data().Towers.groupOrders[wave] == nil then
-                calcGroupOrder(wave)
-            else
-                Data().Towers.GuideData[wave] = calcGuidePos(wave)
-                local checkIdx = checkStandBy()
-                if checkIdx ~= nil then
-                    MG.Info('有人站位错误，或者小队列表不正确！踩塔组和闲人组均存在[' .. Data().Towers.standBy[checkIdx] .. ']尝试修复序列。')
-                    fixStandBy()
-                    --如果发现序列不正确，重新调整后需要再计算一次位置
-                    Data().Towers.GuideData[wave] = calcGuidePos(wave, true)
-                end
+local function priorOrder(t)
+    if not MG.OnCurrentPartyDo then return end
+    local left, right = spawnPair(t, t.wave)
+    local center = DM.Center
+    if not left or not validPos(center) then return end
+    -- 以已出现的塔轴作为角度切口，避免北塔跨角度零点时翻转左右。
+    local vx, vz = (left.x + right.x) / 2 - center.x, (left.z + right.z) / 2 - center.z
+    if vx == 0 and vz == 0 then return end
+    local players, seen = {}, {}
+    MG.OnCurrentPartyDo(function(job, member)
+        local pos = member and member.pos
+        if not seen[job] and rolePriority[job] and includes(t.doing, job) and validPos(pos) then
+            local x, z = pos.x - center.x, pos.z - center.z
+            local angle = math.atan2(vx * z - vz * x, vx * x + vz * z)
+            if finite(angle) then
+                if angle == -pi then angle = pi end
+                seen[job] = true
+                players[#players + 1] = {angle = angle, job = job}
+                return #players == 4
             end
         end
-        if MG.Config.Main.LogToEchoMsg
-                and Data().Towers.standBy ~= nil
-                and Data().Towers.GuideData[wave] ~= nil
-                and not loged[wave] then
-            showOrderLog(Data().Towers.groupOrders[wave], ' 踩塔顺序：')
-            showOrderLog(Data().Towers.standBy, ' 闲人顺序：')
-            loged[wave] = true
+    end)
+    if #players ~= 4 then return end
+    table.sort(players, function(a, b)
+        if a.angle == b.angle then return a.job < b.job end
+        return a.angle > b.angle
+    end)
+    return {players[1].job, players[2].job, players[3].job, players[4].job}
+end
+
+function Dmu_P2.OnMapEffect(a1, a2, a3)
+    local d = data()
+    local t = d and d.Towers
+    local point = towerPoints[a1]
+    if not t or not point or t.wave >= 8 or a2 ~= 1 or a3 ~= 2
+            or not DM.OverState('P2T8Start', true) or not DM.BeLowState('P2T8End') then return end
+    local first = t.temp[1]
+    if not first then t.temp[1] = point; return end
+    if first == point then return end
+    t.temp[2] = point
+    if #t.temp == 2 then
+        local left, right = first, point
+        if MG.GetClock(first, point) then left, right = point, first end
+        if t.wave > 0 then
+            local order = priorOrder(t)
+            if order then t.groupOrdersLast[t.wave] = order end
         end
-        if Cfg().draw then
-            local left = Data().Towers.spawn[wave].left
-            local right = Data().Towers.spawn[wave].right
-            local getEntity = MG.GetFrameEntity or TensorCore.mGetEntity
-            local out = 4
-            local inner
-            if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-                inner = out - 0.12
-            else
-                out = out - 0.035
-                inner = out - 0.05
+        local wave = t.wave + 1
+        t.wave, t.spawn[wave], t.temp = wave, {left = left, right = right}, {}
+        if wave <= 3 or wave == 8 then t.doing, t.standBy = copy(t.groupA), copy(t.groupB)
+        else t.doing, t.standBy = copy(t.groupB), copy(t.groupA) end
+        if wave == 8 then t.Timer = Now() end
+        info('第' .. wave .. '轮：')
+    end
+end
+
+function Dmu_P2.OnMarkerAdd(entityID, marker)
+    local d = data()
+    local t, cfg = d and d.Towers, config()
+    if not t or not cfg or not markNames[marker] or not entityID then return end
+    for job, member in pairs(MG.Party or empty) do
+        if rolePriority[job] and member.id == entityID then
+            local ready = #t.groupA == 4 and #t.groupB == 4
+            if ready or not t.curMarks[job] then t.markCnt = t.markCnt + 1 end
+            t.curMarks[job] = marker
+            if ready then
+                if t.markCache[job] or count(t.markCache) < 4 then t.markCache[job] = marker end
+            elseif t.markCnt >= 8 then
+                initGroups(t, cfg)
+                if DM.BeLowState('P2T8InitMark') then DM.ChangeState('P2T8InitMark') end
             end
-            local drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P2.Update.1', 1, 0, 0, 1, 0, 0)
-            drawer:setRenderFlags(MG.Config.Main.DrawerType)
-            drawer:addDonut(left.x, MG.drawerY, left.z, inner, out)
-            drawer:addDonut(right.x, MG.drawerY, right.z, inner, out)
-            for job, member in pairs(MG.Party) do
-                if table.contains(Data().Towers.doing, job) then
-                    local curMember = getEntity(member.id)
-                    if curMember ~= nil and curMember.pos ~= nil
-                            and (TensorCore.getDistance2d(curMember.pos, left) < 4
-                            or TensorCore.getDistance2d(curMember.pos, right) < 4)
-                    then
-                        local curMark = Data().Towers.curMarks[job]
-                         if curMark == 715 then
-                            local cirCleDrawer, inRange
-                            -- 分摊
-                            if job == MG.SelfPos then
-                                local cnt = 0
-                                for job2, member2 in pairs(MG.Party) do
-                                    if job2 ~= job then
-                                        local otherMember = getEntity(member2.id)
-                                        if otherMember and otherMember.pos
-                                                and TensorCore.getDistance2d(curMember.pos, otherMember.pos) < 5.1 then
-                                            cnt = cnt + 1
-                                        end
-                                    end
-                                end
-                                if cnt == 2 then
-                                    cirCleDrawer = DM.greenDrawer
-                                else
-                                    cirCleDrawer = DM.yellowDrawer
-                                    if cnt == 3 and TensorCore.getDistance2d(curMember.pos, left) < 4 then
-                                        inRange = true
-                                    end
-                                end
-                            else
-                                cirCleDrawer = DM.greenDrawer
-                            end
-                            cirCleDrawer:addCircle(curMember.pos.x, MG.drawerY, curMember.pos.z, 5)
-                            if inRange then
-                                --如果4个人，那么一定是引导扇形人也在分摊范围
-                                local leadJob = Data().Towers.standBy[2]
-                                if leadJob ~= nil then
-                                    local leadMember = MG.Party[leadJob]
-                                    local leader = leadMember and getEntity(leadMember.id)
-                                    if leader and leader.pos then
-                                        local ldDraw = MG.GetFrameDrawer(frameDrawers, 'Dmu_P2.Update.2', 1, 0, 0, 1, 0, 0)
-                                        ldDraw:setRenderFlags(MG.Config.Main.DrawerType)
-                                        ldDraw:addCircle(leader.pos.x, MG.drawerY, leader.pos.z, 0.5)
-                                    end
-                                end
-                            end
-                        elseif curMark == 716 then
-                            -- 钢铁
-                            DM.redDrawer:addCircle(curMember.pos.x, MG.drawerY, curMember.pos.z, 5)
-                        elseif curMark == 717 then
-                            -- 扇形
-                            local nearest
-                            local dis = 1000
-                            for _, mmb in pairs(MG.Party) do
-                                if mmb.id ~= curMember.id then
-                                    local memberNew = getEntity(mmb.id)
-                                    if memberNew ~= nil and memberNew.pos ~= nil then
-                                        local distance = TensorCore.getDistance2d(memberNew.pos, curMember.pos)
-                                        if distance < dis then
-                                            dis = distance
-                                            nearest = memberNew
-                                        end
-                                    end
-                                end
-                            end
-                            if nearest ~= nil then
-                                local dir = TensorCore.getHeadingToTarget(curMember.pos, nearest.pos)
-                                MG.GetFrameDrawer(frameDrawers, 'Dmu_P2.Update.3', 0, 0.6, 1, 0.3, 2, 13)
-                                  :addCone(curMember.pos.x, MG.drawerY, curMember.pos.z, 40, math.pi / 2, dir)
-                            end
-                        end
-                    end
-                end
-            end
-            if wave % 2 == 0 then
-                local curParty = getSortedPartyPositions(MG.Party, getEntity)
-                if #curParty >= 4 then
-                    for i = 1, 4 do
-                        DM.purpleDrawer:addCircle(curParty[i].x, MG.drawerY, curParty[i].z, 5)
-                    end
-                else
-                    MG.LogOnce('P2Tower', 'incomplete_party_wave_' .. tostring(wave),
-                            '塔绘制跳过：当前队员实体不足四人', {
-                                wave = wave,
-                                count = #curParty,
-                            }, true)
-                end
-            end
-        end
-        if Data().Towers.GuideData[wave] ~= nil and table.size(Data().Towers.GuideData[wave]) > 0 then
-            guideFuturePastOrTakeTower()
+            return
         end
     end
+end
 
-    if Data().Towers.wave == 8
-            and TimeSince(Data().Towers.Timer) > 10000
-            and DM.BeLowState('P2T8End')
-    then
+local function currentDirection(t)
+    if not t or not t.guideDir or not t.wave then return end
+    local wave = t.wave
+    return t.guideDir[wave <= 3 and 1 or wave <= 5 and 2 or wave <= 7 and 3 or 4]
+end
+
+function Dmu_P2.OnEntityChannel(entityID, spell)
+    local d = data()
+    if not d then return end
+    if spell == 47804 or spell == 47839 or spell == 47840 then
+        local state = spell == 47804 and 'P2T8Start' or 'P2TrineStart'
+        if DM.BeLowState(state) then DM.ChangeState(state) end
+    elseif kickRotation[spell] then
+        local direction = currentDirection(d.Towers)
+        if direction then direction.skill = spell end
+    elseif spell == 47836 or spell == 47837 then
+        local t = d.Towers
+        local direction = currentDirection(t)
+        if not direction or not entityID then return end
+        direction.finish, t.kickPreSkill = true, direction.skill
+        if not includes(t.kickBoss, entityID) then t.kickBoss[#t.kickBoss + 1] = entityID end
+        t.kickTimer, t.kickDrawing = Now(), true
+    elseif (spell == 47821 or spell == 47822) and d.Trine then
+        d.Trine.WingId, d.Trine.WingTimer = spell, Now()
+    elseif spell == 50311 and d.FarNearDeath then
+        d.FarNearDeath.OnDraw, d.FarNearDeath.Timer = true, Now()
+    end
+end
+
+function Dmu_P2.OnEntityCast(_, spell)
+    local d = data()
+    if d and d.FarNearDeath and (spell == 50311 or spell == 47823) then
+        d.FarNearDeath.OnDraw, d.FarNearDeath.Timer = false, 0
+    end
+end
+
+function Dmu_P2.OnEventObjectScriptFunc(entityID, a1, a2, a3)
+    local d = data()
+    if not d then return end
+    local object = frameEntity(entityID)
+    if not object then
+        logOnce('P2Trine', 'missing_event_object_' .. tostring(entityID), '异三角事件物体不可用，跳过本次回调', {entityID = entityID})
+    elseif d.Trine and (object.contentid == 2015154 or object.contentid == 2015155) then
+        recordTrine(d.Trine, object, a1, a2, a3)
+    end
+end
+
+local function towerEnd(t, cfg)
+    if not t then return end
+    if cfg.guide then guideGatherPoint(t, 4, 8, nil, cfg) end
+    if t.kickTimer and t.kickTimer > 0 and TimeSince(t.kickTimer) > 5000 then DM.ChangeState('P2T8LastKick') end
+end
+
+local stages = {
+    P2T8InitMark = function(d, cfg, canDraw) towerWave(d.Towers, cfg, canDraw) end,
+    P2T8End = function(d, cfg) towerEnd(d.Towers, cfg) end,
+    P2TrineStart = function(d, cfg, canDraw) updateTrine(d.Trine, cfg, canDraw) end,
+}
+local stageNames = {'P2T8InitMark', 'P2T8End', 'P2TrineStart'}
+
+function Dmu_P2.Init(dm, m)
+    DM, MG = dm, m
+    frameDrawers, towerFlags = {}, {}
+    local common = m.RaidCommon
+    if common and common.createStateDispatcher then
+        dispatch = common.createStateDispatcher(stages)
+    else
+        -- 独立 loadfile 时只分发本模块状态。
+        dispatch = function(state, ...)
+            local handler = stages[state]
+            if handler then return handler(...) end
+        end
+    end
+end
+
+function Dmu_P2.Update()
+    local d, cfg = data(), config()
+    if not d or not cfg then return end
+    local t, canDraw = d.Towers, cfg.draw and DM.drawersReady ~= false
+    updateFeet(t, canDraw)
+    if canDraw then drawTowerHeading(t) end
+    updateWings(d.Trine, canDraw)
+    updateFarNear(d.FarNearDeath, canDraw)
+    if t and t.wave == 8 and t.Timer and TimeSince(t.Timer) > 10000 and DM.BeLowState('P2T8End') then
         DM.ChangeState('P2T8End')
-        if Cfg().towerGuide then
-            for i = 1, 8 do
-                SendTextCommand("/mk clear <" .. i .. ">")
-            end
-        end
+        if cfg.towerGuide and DM.ClearMarks then DM.ClearMarks() end
     end
-    if DM.InState('P2T8End') then
-        local curData = Data().Towers.guideDir[4]
-        if Cfg().guide and curData.skill ~= 0 then
-            if curData.guideData == nil or curData.backData == nil then
-                curData.guideData = {}
-                curData.backData = {}
-                local needCross
-                if curData.skill == 47827 then
-                    needCross = false
-                elseif curData.skill == 47826 then
-                    needCross = true
-                end
-                if Cfg().endTower == 1 then
-                    for job, _ in pairs(MG.Party) do
-                        curData.guideData[job] = { x = 100, y = 0, z = 90 }
-                        if needCross then
-                            curData.backData[job] = { x = 100, y = 0, z = 110 }
-                        else
-                            curData.backData[job] = { x = 100, y = 0, z = 90 }
-                        end
-                    end
-                else
-                    local tower = Data().Towers.spawn[8]
-                    if tower ~= nil then
-                        local mid = MG.GetMidPos(tower.left, tower.right)
-                        local dir = TensorCore.getHeadingToTarget(mid, DM.Center)
-                        local crossPos = TensorCore.getPosInDirection(DM.Center, dir, 10)
-                        for job, _ in pairs(MG.Party) do
-                            curData.guideData[job] = mid
-                            if needCross then
-                                curData.backData[job] = crossPos
-                            else
-                                curData.backData[job] = mid
-                            end
-                        end
-                    end
-                end
-            else
-                if curData.finish then
-                    MG.FrameMultiD(curData.backData)
-                else
-                    MG.FrameMultiD(curData.guideData)
-                end
-            end
-        end
-        if Data().Towers.kickTimer > 0 and TimeSince(Data().Towers.kickTimer) > 5000 then
-            DM.ChangeState('P2T8LastKick')
-        end
-    end
-
-    if DM.InState('P2TrineStart')
-            and table.size(Data().Trine.DrawPos) > 0
-            and Data().Trine.TimerStart > 0
-    then
-        if Cfg().draw then
-            local index, preIndex
-            local timeSince = TimeSince(Data().Trine.TimerStart)
-            if timeSince < 11000 then
-                index = 1
-                if timeSince > 7000 then
-                    preIndex = 2
-                end
-            elseif timeSince < 13000 then
-                index = 2
-                preIndex = 3
-            elseif timeSince < 15000 then
-                index = 3
-            else
-                DM.ChangeState('P2End')
-            end
-            if index ~= nil and Data().Trine.DrawPos[index] ~= nil then
-                for _, drawPos in pairs(Data().Trine.DrawPos[index]) do
-                    DM.redDrawer:addCircle(drawPos.x, MG.drawerY, drawPos.z, 6)
-                end
-            end
-            if Cfg().trineDrawType == 2 and preIndex ~= nil and Data().Trine.DrawPos[preIndex] ~= nil then
-                for _, drawPos in pairs(Data().Trine.DrawPos[preIndex]) do
-                    DM.yellowDrawer:addCircle(drawPos.x, MG.drawerY, drawPos.z, 6)
-                end
-            end
-        end
+    if DM.StateNames then dispatch(DM.StateNames[MG.DancingMad.CurrentState], d, cfg, canDraw); return end
+    for _, state in ipairs(stageNames) do
+        if DM.InState(state) then dispatch(state, d, cfg, canDraw) end
     end
 end
+
 return Dmu_P2

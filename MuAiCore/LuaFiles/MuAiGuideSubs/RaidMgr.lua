@@ -4,7 +4,6 @@ local RaidMgr = {}
     Raid管理器
 ===========================
 ]]
-local raidScript
 -- 旧安装器只覆盖文件；即使首次升级仍残留旧入口，也不能重新加载已退役功能。
 local retiredRaidScripts = {
     ['Occult_Crescent.lua'] = true,
@@ -14,6 +13,17 @@ local retiredRaidScripts = {
 --- 初始化
 ---@param M MuAiGuide
 RaidMgr.init = function(M)
+    local raidScript
+    local releaseRetryAt
+    local function releaseRaidResources()
+        releaseRetryAt = nil
+        local common = M.RaidCommon
+        if common and type(common.ReleaseAll) == 'function' then
+            local ok, released = M.DiagnosticCall('RaidLifecycle', '释放副本面向锁', common.ReleaseAll)
+            if not ok or released == false then releaseRetryAt = Now() end
+        end
+    end
+
     -- 副本切换统一走离开/进入生命周期，避免重载或地图变化时重复触发脚本回调。
     local leaveCurrentRaid = function()
         local current = M.CurRaidScript
@@ -23,8 +33,9 @@ RaidMgr.init = function(M)
         M.Log('Lifecycle', '离开副本：' .. tostring(current.NameCN))
         M.Debug('离开副本：' .. tostring(current.NameCN))
         if type(current.OnLeave) == 'function' then
-            current.OnLeave()
+            M.DiagnosticCall('RaidLifecycle', '离开副本', current.OnLeave, { mapID = current.MapId })
         end
+        releaseRaidResources()
         M.LogSystemLeave()
         M.CurRaidScript = nil
         M.CurRaidBoss = nil
@@ -63,16 +74,19 @@ RaidMgr.init = function(M)
             }, 'folder_list')
             return false
         end
-        for key, fileName in pairs(list) do
-            if retiredRaidScripts[fileName] then list[key] = nil end
+        local files = {}
+        for _, fileName in pairs(list) do
+            if type(fileName) == 'string' and fileName:match('%.lua$') and not retiredRaidScripts[fileName] then
+                files[#files + 1] = fileName
+            end
         end
         M.Diagnostic('INFO', 'RaidLoader', isReload and '开始热重载副本脚本' or '开始加载副本脚本', {
             currentMapID = currentMapId,
-            files = table.size(list),
+            files = #files,
         }, isReload and 'reload_start' or 'initial_start')
         local failedFiles = {}
         local cnter = 0
-        for _, fileName in pairs(list) do
+        for _, fileName in ipairs(files) do
             M.Debug('   加载副本脚本：' .. fileName)
             local filePath = folderPath .. "\\" .. fileName
             local loadOk, script = M.DiagnosticCall('RaidLoader', '加载副本脚本', function()
@@ -120,6 +134,7 @@ RaidMgr.init = function(M)
             local reloadedCurrent = loadedScripts[currentMapId]
             if reloadedCurrent ~= nil then
                 -- 手动热重载只替换函数实现，不触发 OnLeave/OnEnter，保留当前机制进度。
+                releaseRaidResources()
                 M.CurRaidScript = reloadedCurrent
             else
                 -- 当前副本脚本加载失败时继续使用旧实例，便于修正代码后再次重载。
@@ -133,9 +148,9 @@ RaidMgr.init = function(M)
         local allLoaded = #failedFiles == 0
         M.Diagnostic(allLoaded and 'INFO' or 'ERROR', 'RaidLoader',
                 isReload and '副本脚本热重载完成' or '副本脚本加载完成', {
-                    failed = table.size(list) - cnter,
+                    failed = #files - cnter,
                     loaded = cnter,
-                    total = table.size(list),
+                    total = #files,
                 }, isReload and 'reload_complete' or 'initial_complete')
         if isReload then
             if allLoaded then
@@ -147,7 +162,7 @@ RaidMgr.init = function(M)
         return allLoaded, failedFiles
     end
     M.RaidMapCheck = function(mapId)
-        if mapId == nil then mapId = Player.localmapid end
+        if mapId == nil then mapId = Player and Player.localmapid end
         local nextScript = raidScript and raidScript[mapId] or nil
         if M.CurRaidScript == nextScript then
             return
@@ -159,7 +174,9 @@ RaidMgr.init = function(M)
     end
 
     M.OnRaidUpdate = function(mapId, p1Timing)
-        if mapId == nil then mapId = Player.localmapid end
+        if mapId == nil then mapId = Player and Player.localmapid end
+        -- 离本后仍会更新地图；宿主暂时拒绝时继续尝试解除旧锁。
+        if releaseRetryAt and TimeSince(releaseRetryAt) >= 250 then releaseRaidResources() end
         local currentScript = raidScript and raidScript[mapId] or nil
         if M.CurRaidScript ~= currentScript then
             M.RaidMapCheck(mapId)
@@ -173,19 +190,20 @@ RaidMgr.init = function(M)
             end
         end
         -- 小工具扩展
-        if raidScript[-1] ~= nil then
-            raidScript[-1].Update()
+        local tools = raidScript and raidScript[-1]
+        if tools and type(tools.Update) == 'function' then
+            tools.Update()
         end
     end
 
     M.OnWipe = function()
         local currentScript = raidScript and Player and raidScript[Player.localmapid] or nil
-        if currentScript ~= nil and currentScript == M.CurRaidScript then
-            if type(currentScript.OnWipe) == 'function' then
-                currentScript.OnWipe()
-            end
-            M.LogSystemWipe()
+        local current = currentScript ~= nil and currentScript == M.CurRaidScript
+        if current and type(currentScript.OnWipe) == 'function' then
+            M.DiagnosticCall('RaidLifecycle', '处理团灭', currentScript.OnWipe, { mapID = currentScript.MapId })
         end
+        releaseRaidResources()
+        if current then M.LogSystemWipe() end
     end
 end
 return RaidMgr

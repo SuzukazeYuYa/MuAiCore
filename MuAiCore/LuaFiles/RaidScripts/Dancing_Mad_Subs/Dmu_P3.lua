@@ -1,379 +1,317 @@
-local Dmu_P3 = {}
-
-Dmu_P3.StateName = "P3"
-
----@type DancingMad
-local DM
----@type MuAiGuide
-local MG
-local frameDrawers = {}
-
-local function elementCloser(a, b)
-    if a.alive and not b.alive then return true end
-    if not a.alive and b.alive then return false end
-    return a.distance < b.distance
-end
-
--- OnEntityChannel 到实际结算存在帧级抖动，按实战日志上界保留余量。
-local damningEdictDrawDuration = 5200
-local umbraSmashDrawDuration = 5400
-
-local markIndex = {
-    [336] = 1,
-    [337] = 2,
-    [338] = 3,
-    [339] = 4,
-    [437] = 5,
-    [438] = 6,
-    [439] = 7,
-    [440] = 8,
-}
-
--- 死认记号模式
+local Dmu_P3 = { StateName = 'P3' }
+local DM, MG, common, dispatch, holeResolver
+local frameDrawers, towerStyle = {}, {}
+local offlineCommon
+local source = debug and debug.getinfo(1, 'S').source
+local sourceDir = source and source:sub(1, 1) == '@' and (source:match('^@(.*[/\\])') or './')
+local empty = {}
 local catchMarkMap
 
--- 在哪些阶段需要修正
-local needFixState = {
-    'P3BlackHole2_1',
-    'P3BlackHole2_2',
-    'P3BlackHole3_1',
-    'P3BlackHole3_2',
-}
-
-local Cfg = function()
-    return MG.Config.DmuCfg.P3
+local function finite(value)
+    return type(value) == 'number' and math.abs(value) < math.huge
 end
 
-local Data = function()
-    if MG.DancingMad == nil then
-        return nil
-    end
-    return MG.DancingMad.P3
+local function validID(id)
+    return finite(id) and id > 0 and id % 1 == 0
+end
+
+local function posOf(entity)
+    local pos = entity and entity.pos
+    if pos and finite(pos.x) and finite(pos.z) then return pos end
+end
+
+local function Cfg()
+    local cfg = MG.Config and MG.Config.DmuCfg
+    if cfg and cfg.Enable == false then return end
+    local phase = cfg and cfg.P3 or empty
+    if phase.enable ~= false then return phase end
+end
+
+local function Data()
+    return MG and MG.DancingMad and MG.DancingMad.P3
+end
+
+local function canDraw(cfg)
+    return cfg.draw and DM.drawersReady ~= false
+end
+
+local function guideTo(positions)
+    if positions and next(positions) and MG.FrameMultiD then MG.FrameMultiD(positions) end
 end
 
 local function currentEntity(id)
-    return (MG.GetFrameEntity or TensorCore.mGetEntity)(id)
+    local read = MG.GetFrameEntity or TensorCore and TensorCore.mGetEntity
+    if validID(id) and read then return read(id) end
 end
 
 local function currentPlayer()
-    return (MG.GetFramePlayer or TensorCore.mGetPlayer)()
+    local read = MG.GetFramePlayer or TensorCore and TensorCore.mGetPlayer
+    if read then return read() end
 end
 
-local getLiveEntity = function(entityId, eventName, key)
-    if entityId == nil then
-        MG.LogOnce(eventName, key .. '_missing_id', '实体解析跳过：ID不存在')
-        return nil
+local function getLiveEntity(id, event, key)
+    local entity = currentEntity(id)
+    if posOf(entity) then return entity end
+    if not MG.LogOnce then return end
+    if not id then
+        MG.LogOnce(event, key .. '_missing_id', '实体解析跳过：ID不存在')
+    else
+        MG.LogOnce(event, key .. '_' .. tostring(id), '实体解析跳过：当前帧实体不可用', { entityID = id })
     end
-    local entity = currentEntity(entityId)
-    if entity == nil or entity.pos == nil then
-        MG.LogOnce(eventName, key .. '_' .. tostring(entityId),
-                '实体解析跳过：当前帧实体不可用', { entityID = entityId })
-        return nil
-    end
-    return entity
 end
 
---当前踩塔类型
-local takeTowerType = {
-    Left = 1,
-    Right = 2,
-    Mid = 3,
-    LeftNear = 4,
-    RightNear = 5,
+local function stateName()
+    return DM.StateNames and MG.DancingMad and DM.StateNames[MG.DancingMad.CurrentState]
+end
+
+local function drawer(key, ...)
+    if MG.GetFrameDrawer then return MG.GetFrameDrawer(frameDrawers, key, ...) end
+    return common.getFrameDrawer(frameDrawers, key, ...)
+end
+
+local roles = { 'MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4' }
+local supports, roleOrder = {}, {}
+for i, role in ipairs(roles) do
+    roleOrder[role], supports[role] = i, i <= 4
+end
+local function priorityIndices(list)
+    if not list then return roleOrder end
+    local indices = {}
+    for i, job in ipairs(list) do indices[job] = i end
+    return indices
+end
+local markIndex = { [336] = 1, [337] = 2, [338] = 3, [339] = 4, [437] = 5, [438] = 6, [439] = 7, [440] = 8 }
+local markGroups = {
+    { buff = 3004, first = 'Attack1', count = 3, command = 'attack' },
+    { buff = 3005, first = 'Bind1', count = 3, command = 'bind' },
+    { buff = 3006, first = 'Stop1', count = 2, command = 'stop' },
 }
+local markGroup = {}
+for _, group in ipairs(markGroups) do markGroup[group.buff] = group end
+
+local takeTowerType = { Left = 1, Right = 2, Mid = 3, LeftNear = 4, RightNear = 5 }
+local towerByType = { 'Left', 'Right', 'Mid', 'LeftNear', 'RightNear' }
+local nearByType = { [takeTowerType.Left] = takeTowerType.LeftNear, [takeTowerType.Right] = takeTowerType.RightNear }
+
+function Dmu_P3.ResetState()
+    return {
+        Elements = { bigCircleTimer = 0, exCasting = false, LongBuff = 0, ShortBuff = 0,
+            BuffEndTimer = { [1600] = 0, [1601] = 0 }, BuffStart = { [1600] = false, [1601] = false },
+            Buff1End = false, Buff2End = false },
+        Implosion = { skillId = 0, OnDraw = false, Timer = 0 },
+        WacuumWave = { Timer = 0, Start = false }, UmbraSmash = { Timer = 0, Start = false, LeadEnd = false },
+        LockFace = { buffType = 0, enable = false, onDoing = false },
+        UltimaBlaster = { Lines = {}, Markers = {}, fromPos = {}, StartTimer = 0, guideMarked = false },
+        ThunderIII = { Start = false, Timer = 0 },
+        Mark = { Finish = false, SelfType = 0, JobDelayTimer = 0, AnyHasMark = false,
+            MarkCnt = { [3004] = 0, [3005] = 0, [3006] = 0 } },
+        BlackHolds = { seen = {}, closed = {}, wave = 0, Object = {}, JumpTimer = 0, CastCnt = 0,
+            MarkedPlayers = {}, MarkCheckTimer = 0, MarkCheckCnt = 0, allMarkFind = false,
+            CastedEnt = {}, tetherInfo = {}, sourceObject = {}, guideData = {} },
+        SlapHappy = { OnDraw = false, CasterId = 0, Timer = 0, SkillId = 0 },
+        LookUponMe = { OnDraw = false, Timer = 0, CasterId = 0 },
+        DamningEdict = { OnDraw = false, Timer = 0 },
+        TakeTower = { aoeCache = {}, castCache = {}, stampCnt = 0, boomCount = 0, Types = {},
+            GuidePos = {}, gatherProcess = 0 },
+    }
+end
+
+local function elementCloser(a, b)
+    if a.alive ~= b.alive then return a.alive end
+    if a.distance ~= b.distance then return a.distance < b.distance end
+    return a.job < b.job
+end
 
 local elementObjectKeys = { [2015290] = 'Fire', [2015291] = 'Water', [2015292] = 'Wind' }
-
 local function readElementObjects(elements)
-    if elements.Fire and elements.Water and elements.Wind then return end
-
-    local missing = { Fire = not elements.Fire, Water = not elements.Water, Wind = not elements.Wind }
-    for _, ent in pairs(TensorCore.entityList('contentid=2015290;2015291;2015292') or {}) do
-        local field, pos = elementObjectKeys[ent.contentid], ent.pos
-        if pos and missing[field] then
-            -- 场地元素端点固定，只记录该轮机制的几何坐标。
+    if elements.Fire and elements.Water and elements.Wind or not TensorCore.entityList then return end
+    for _, ent in pairs(TensorCore.entityList('contentid=2015290;2015291;2015292') or empty) do
+        local field, pos = elementObjectKeys[ent.contentid], posOf(ent)
+        if field and pos and not elements[field] then
             elements[field] = { pos = { x = pos.x, y = pos.y, z = pos.z } }
         end
     end
 end
 
 local function getElementBuff(reads, entityId, buffId)
+    if not validID(entityId) or not TensorCore.getBuff then return end
     local byEntity = reads[buffId]
-    if byEntity == nil then
-        byEntity = {}
-        reads[buffId] = byEntity
-    end
-    local buff = byEntity[entityId]
-    if buff == nil then
-        buff = TensorCore.getBuff(entityId, buffId) or false
-        byEntity[entityId] = buff
-    end
-    return buff or nil
+    if not byEntity then byEntity = {}; reads[buffId] = byEntity end
+    if byEntity[entityId] == nil then byEntity[entityId] = TensorCore.getBuff(entityId, buffId) or false end
+    return byEntity[entityId] or nil
 end
 
 local function anyHasElementBuff(reads, buffId)
-    for _, member in pairs(MG.Party) do
+    for _, member in pairs(MG.Party or empty) do
         if getElementBuff(reads, member.id, buffId) then return true end
     end
     return false
 end
 
---- 水火画图
-local drawFireWater = function(buffId, buffReads)
-    if not Cfg().draw then
-        return
-    end
+local function elementDiagnostic(message, key, buffId)
+    if not MG.LogOnce then return end
+    MG.LogOnce('P3Elements', key .. tostring(buffId), message, {
+        impact = 'draw_skipped',
+        requestedBuffID = buffId, buffID = buffId,
+        shortBuff = Data().Elements.ShortBuff,
+        longBuff = Data().Elements.LongBuff,
+        state = stateName(),
+        fireEntityAvailable = posOf(Data().Elements.Fire) ~= nil,
+        waterEntityAvailable = posOf(Data().Elements.Water) ~= nil,
+    })
+end
+
+local function drawElementShape(brush, circle, pos)
+    if circle then brush:addCircle(pos.x, MG.drawerY, pos.z, 5)
+    else brush:addDonut(pos.x, MG.drawerY, pos.z, 4, 10) end
+end
+
+local function drawFireWater(elements, buffId, reads)
     if buffId ~= 1600 and buffId ~= 1601 then
-        MG.LogOnce('P3Elements', 'unknown_buff_' .. tostring(buffId),
-                '元素绘制跳过：Buff类型尚未确定', {
-                    impact = 'draw_skipped',
-                    requestedBuffID = buffId,
-                    shortBuff = Data().Elements.ShortBuff,
-                    longBuff = Data().Elements.LongBuff,
-                    state = DM.StateNames[MG.DancingMad.CurrentState],
-                    fireEntityAvailable = Data().Elements.Fire ~= nil and Data().Elements.Fire.pos ~= nil,
-                    waterEntityAvailable = Data().Elements.Water ~= nil and Data().Elements.Water.pos ~= nil,
-                })
+        elementDiagnostic('元素绘制跳过：Buff类型尚未确定', 'unknown_buff_', buffId)
         return
     end
-    ---@type ShapeDrawer
-    local drawer
-    local object
-    if buffId == 1600 then
-        drawer = DM.redDrawer
-        object = Data().Elements.Fire
-    elseif buffId == 1601 then
-        drawer = DM.litBlue
-        object = Data().Elements.Water
-    end
-    if object == nil or object.pos == nil then
-        MG.LogOnce('P3Elements', 'missing_element_' .. tostring(buffId),
-                '元素绘制跳过：场地实体不可用', {
-                    impact = 'draw_skipped',
-                    buffID = buffId,
-                    state = DM.StateNames[MG.DancingMad.CurrentState],
-                    fireEntityAvailable = Data().Elements.Fire ~= nil and Data().Elements.Fire.pos ~= nil,
-                    waterEntityAvailable = Data().Elements.Water ~= nil and Data().Elements.Water.pos ~= nil,
-                })
+    local fire = buffId == 1600
+    local object = fire and elements.Fire or not fire and elements.Water
+    local origin = posOf(object)
+    if not origin then
+        elementDiagnostic('元素绘制跳过：场地实体不可用', 'missing_element_', buffId)
         return
     end
-
-    buffReads = buffReads or {}
-    local anyHasBuff = false
-    for _, member in pairs(MG.Party) do
-        local buff = getElementBuff(buffReads, member.id, buffId)
-        if buff ~= nil then
-            anyHasBuff = true
-            if buff.duration < 7 then
-                local curMember = currentEntity(member.id)
-                if curMember == nil or curMember.pos == nil then
-                    MG.LogOnce('P3Elements', 'missing_buff_member_' .. tostring(member.id) .. '_' .. tostring(buffId),
-                            '元素绘制跳过：Buff持有者实体不可用',
-                            { entityID = member.id, buffID = buffId }, true)
-                elseif buffId == 1600 then
-                    drawer:addCircle(curMember.pos.x, MG.drawerY, curMember.pos.z, 5, 5)
-                elseif buffId == 1601 then
-                    drawer:addDonut(curMember.pos.x, MG.drawerY, curMember.pos.z, 4, 10)
+    local brush = fire and DM.redDrawer or not fire and DM.litBlue
+    if not brush then return end
+    local any, members = false, {}
+    for job, member in pairs(MG.Party or empty) do
+        local buff = getElementBuff(reads, member.id, buffId)
+        if buff then
+            any = true
+            if finite(buff.duration) and buff.duration < 7 then
+                local live = currentEntity(member.id)
+                members[job] = live or false
+                if posOf(live) then
+                    drawElementShape(brush, fire, live.pos)
+                elseif MG.LogOnce then
+                    MG.LogOnce('P3Elements', 'missing_buff_member_' .. tostring(member.id) .. '_' .. buffId,
+                            '元素绘制跳过：Buff持有者实体不可用', { entityID = member.id, buffID = buffId }, true)
                 end
-                if Data().Elements.BuffStart[buffId] == false then
-                    Data().Elements.BuffStart[buffId] = true
-                end
+                elements.BuffStart[buffId] = true
             end
         end
     end
-    if Data().Elements.BuffStart[buffId] then
-        -- 所有人都没BUFF,且没有开始计时
-        if anyHasBuff == false and Data().Elements.BuffEndTimer[buffId] == 0 then
-            Data().Elements.BuffEndTimer[buffId] = Now()
+    if not elements.BuffStart[buffId] then return end
+    local ended = elements.BuffEndTimer[buffId]
+    if not any and not (ended and ended ~= 0) then
+        ended = Now()
+        elements.BuffEndTimer[buffId] = ended
+    end
+    local elapsed = ended and ended ~= 0 and TimeSince(ended)
+    if elapsed and elapsed > 2000 then
+        elements[buffId == elements.ShortBuff and 'Buff1End' or 'Buff2End'] = true
+    end
+    if not any and not (elapsed and elapsed < 2000) then return end
+    local distances = {}
+    for job, member in pairs(MG.Party or empty) do
+        local live = members[job]
+        if live == nil then live = currentEntity(member.id) end
+        local pos = posOf(live)
+        if not pos then
+            if MG.LogOnce then
+                MG.LogOnce('P3Elements', 'missing_sort_member_' .. job .. '_' .. buffId, '元素距离排序跳过：队员实体不可用',
+                        { job = job, entityID = member.id, buffID = buffId }, true)
+            end
+            return
         end
-
-        if Data().Elements.BuffEndTimer[buffId] ~= 0
-                and TimeSince(Data().Elements.BuffEndTimer[buffId]) > 2000 then
-            if buffId == Data().Elements.ShortBuff then
-                Data().Elements.Buff1End = true
-            else
-                Data().Elements.Buff2End = true
-            end
-        end
-        if anyHasBuff or Data().Elements.BuffEndTimer[buffId] ~= 0
-                and TimeSince(Data().Elements.BuffEndTimer[buffId]) < 2000 then
-            local curFramePlayer = {}
-            local origin = object.pos
-            for job, member in pairs(MG.Party) do
-                local curMember = currentEntity(member.id)
-                if curMember == nil or curMember.pos == nil then
-                    MG.LogOnce('P3Elements', 'missing_sort_member_' .. tostring(job) .. '_' .. tostring(buffId),
-                            '元素距离排序跳过：队员实体不可用',
-                            { job = job, entityID = member.id, buffID = buffId }, true)
-                    return
-                end
-                local pos = curMember.pos
-                curFramePlayer[#curFramePlayer + 1] = {
-                    x = pos.x, z = pos.z, alive = curMember.alive,
-                    distance = TensorCore.getDistance2d(origin, pos),
-                }
-            end
-            if #curFramePlayer < 2 then return end
-            table.sort(curFramePlayer, elementCloser)
-            if buffId == 1600 then
-                drawer:addDonut(curFramePlayer[1].x, MG.drawerY, curFramePlayer[1].z, 4, 10)
-                drawer:addDonut(curFramePlayer[2].x, MG.drawerY, curFramePlayer[2].z, 4, 10)
-            elseif buffId == 1601 then
-                drawer:addCircle(curFramePlayer[1].x, MG.drawerY, curFramePlayer[1].z, 5)
-                drawer:addCircle(curFramePlayer[2].x, MG.drawerY, curFramePlayer[2].z, 5)
-            end
+        local distance = TensorCore.getDistance2d(origin, pos)
+        if finite(distance) then
+            distances[#distances + 1] = { pos = pos, alive = live.alive == true, job = job, distance = distance }
         end
     end
+    if #distances < 2 then return end
+    table.sort(distances, elementCloser)
+    for index = 1, 2 do drawElementShape(brush, not fire, distances[index].pos) end
 end
 
---- 画经纬
-local drawImplosion = function()
-    if not Cfg().draw or Data().Implosion.OnDraw == false or Data().Implosion.Timer <= 0 then
-        return
+function Dmu_P3.ReleaseFace(keepPending)
+    local data = Data()
+    local face = data and data.LockFace
+    if not face then return true end
+    local legacy = face.enable and not face.managed
+    if keepPending and not (legacy or face.managed) then return true end
+    if (legacy or face.managed) and not common.unlockFace(legacy == true, legacy == true) then
+        -- 接管之后由 RaidCommon 记住尚未解开的部分，下次只重试它。
+        face.managed, face.releasing = true, true
+        return false
     end
-    local chaos = getLiveEntity(Data().Chaos and Data().Chaos.id, 'P3Implosion', 'chaos')
-    if chaos == nil then
-        return
-    end
-    local pos = chaos.pos
-    local timeSince = TimeSince(Data().Implosion.Timer)
-    local skillId = Data().Implosion.skillId
-    if timeSince < 8000 then
-        if skillId == 47869 then
-            if timeSince < 5500 then
-                --先打前后
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h)
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h + math.pi)
-            else
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h + math.pi / 2)
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h - math.pi / 2)
-            end
-        elseif skillId == 47870 then
-            if timeSince < 5500 then
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h + math.pi / 2)
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h - math.pi / 2)
-            else
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h)
-                DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, pos.h + math.pi)
-            end
-        end
-    else
-        Data().Implosion.Timer = 0
-        Data().Implosion.OnDraw = false
-    end
+    face.enable, face.managed, face.releasing, face.onDoing, face.buffType = false, nil, nil, false, 0
+    return true
 end
 
----检查背对
-local lockFaceCheck = function()
-    if not Cfg().LockFace or not Data().LockFace.onDoing then
+local function lockFaceCheck(data, cfg)
+    local face = data.LockFace
+    if not face then return end
+    if not cfg.LockFace or face.releasing or face.enable and not face.managed or DM.OverState('P3End', true) then
+        Dmu_P3.ReleaseFace(not cfg.LockFace)
         return
     end
+    if not face.onDoing then return end
     local player = currentPlayer()
-    if player == nil or player.pos == nil then
+    if not player or not validID(player.id) or not TensorCore.getBuff then return end
+    if face.buffType == nil or face.buffType == 0 then
+        if TensorCore.getBuff(player.id, 1602) then
+            face.buffType = 1602
+        elseif TensorCore.getBuff(player.id, 1603) then
+            face.buffType = 1603
+        end
         return
     end
-    if Data().LockFace.buffType == 0 then
-        local buff1602 = TensorCore.getBuff(player.id, 1602) --背对buff
-        --local buff1603 = TensorCore.getBuff(player.id, 1603) --正对buff 无需获取
-        if buff1602 ~= nil then
-            Data().LockFace.buffType = 1602
-        else
-            Data().LockFace.buffType = 1603
-        end
-    else
-        local curBoss = getLiveEntity(Data().ExDeath and Data().ExDeath.id, 'P3LockFace', 'exdeath')
-        if curBoss == nil then
-            return
-        end
-        local curBuff = TensorCore.getBuff(player.id, Data().LockFace.buffType)
-        if curBuff ~= nil then
-            local during = 5.5
-            if Cfg().HardLockFace then
-                during = 4.5
-            end
-            -- 真空波读条完成时候，buff剩余4秒（>4 <4.5）所以5秒开始进行背对
-            if curBuff.duration < during and Data().LockFace.enable == false then
-                local heading
-                if Data().LockFace.buffType == 1602 then
-                    heading = TensorCore.getHeadingToTarget(curBoss.pos, player.pos)
-                else
-                    heading = TensorCore.getHeadingToTarget(player.pos, curBoss.pos)
-                end
-                TensorCore.API.TensorACR.setLockFaceHeading(heading)
-                MG.Info('P3锁定面向开始，面向：' .. string.format("%.2f", heading))
-                if Cfg().HardLockFace then
-                    TensorCore.API.TensorACR.setHardLockFace(true)
-                end
-                TensorCore.API.TensorACR.toggleLockFace(true)
-                Data().LockFace.enable = true
-            end
-        else
-            if Data().LockFace.enable then
-                -- buff消失背对结束
-                MG.Info('P3锁定面向结束。')
-                Data().LockFace.onDoing = false
-                Data().LockFace.enable = false
-                if Cfg().HardLockFace then
-                    TensorCore.API.TensorACR.setHardLockFace(false)
-                end
-                TensorCore.API.TensorACR.toggleLockFace(false)
-            end
-        end
-    end
-end
-
-local getBoss = function()
-    if Data().ExDeath == nil then
-        for _, ent in pairs(TensorCore.entityList("contentid=6052")) do
-            Data().ExDeath = ent
-        end
-    end
-    if Data().Chaos == nil then
-        for _, ent in pairs(TensorCore.entityList("contentid=7691")) do
-            Data().Chaos = ent
-        end
-    end
-end
-
---- 绘制暴雷（死刑）
-local drawThunderIII = function()
-    if not Cfg().draw or not Data().ThunderIII.Start then
+    local buff = TensorCore.getBuff(player.id, face.buffType)
+    if not buff and (face.enable or face.managed) then
+        local wasEnabled = face.enable
+        if Dmu_P3.ReleaseFace() and wasEnabled and MG.Info then MG.Info('P3锁定面向结束。') end
         return
     end
-    if TimeSince(Data().ThunderIII.Timer) < 8500 then
-        local curTarget, distance
-        local curEx = getLiveEntity(Data().ExDeath and Data().ExDeath.id, 'P3ThunderIII', 'exdeath')
-        if curEx == nil then
-            return
-        end
-        MG.OnCurrentPartyDo(function(job, member)
-            local dis = TensorCore.getDistance2d(curEx.pos, member.pos)
-            if curTarget == nil or distance == nil or dis < distance then
-                curTarget = member
-                distance = dis
-            end
-        end)
-        if curTarget ~= nil then
-            DM.purpleDrawer:addCircle(curTarget.pos.x, MG.drawerY, curTarget.pos.z, 5)
-        end
-    else
-        Data().ThunderIII.Timer = 0
-        Data().ThunderIII.Start = false
+    local limit = cfg.HardLockFace and 4.5 or 5.5
+    if not buff or not finite(buff.duration) or buff.duration >= limit or face.enable or not posOf(player) then return end
+    local boss = getLiveEntity(data.ExDeath and data.ExDeath.id, 'P3LockFace', 'exdeath')
+    if not boss then return end
+    if face.managed then
+        if not common.unlockFace() then return end
+        face.managed = nil
+    end
+    local first, second = player.pos, boss.pos
+    if face.buffType == 1602 then first, second = second, first end
+    local heading = TensorCore.getHeadingToTarget(first, second)
+    local locked, partial = common.lockFace(heading, cfg.HardLockFace)
+    face.managed = locked or partial or face.managed
+    if locked then
+        face.enable = true
+        if MG.Info then MG.Info('P3锁定面向开始，面向：' .. string.format('%.2f', heading)) end
     end
 end
 
-local getBuffType = function(player)
-    local buff3004 = TensorCore.getBuff(player.id, 3004)
-    if buff3004 ~= nil then
-        return 3004
+local bossFilters = { ExDeath = 'contentid=6052', Chaos = 'contentid=7691', Kefka = 'contentid=7131' }
+local function getBoss(data)
+    if not TensorCore or not TensorCore.entityList then return end
+    for name, filter in pairs(bossFilters) do
+        if not (data[name] and validID(data[name].id)) and (name ~= 'Kefka' or DM.OverState('P3BlackHolePre', true)) then
+            local now = Now and Now() or 0
+            data.bossPollAt = data.bossPollAt or {}
+            local previous = data.bossPollAt[name]
+            if not previous or now < previous or now - previous >= 250 then
+                data.bossPollAt[name] = now
+                for _, ent in pairs(TensorCore.entityList(filter) or empty) do
+                    if ent and validID(ent.id) and ent.alive ~= false then data[name] = ent; break end
+                end
+            end
+        end
     end
-    local buff3005 = TensorCore.getBuff(player.id, 3005)
-    if buff3005 ~= nil then
-        return 3005
-    end
-    local buff3006 = TensorCore.getBuff(player.id, 3006)
-    if buff3006 ~= nil then
-        return 3006
+end
+
+local function getBuffType(player)
+    if player and validID(player.id) and TensorCore.getBuff then
+        for _, group in ipairs(markGroups) do
+            if TensorCore.getBuff(player.id, group.buff) then return group.buff end
+        end
     end
     return 0
 end
@@ -398,11 +336,10 @@ local markSelfFill = function()
         return
     end
     local buffType = getBuffType(player)
-    local first, count, command
-    if buffType == 3004 then first, count, command = MG.HeadMark.Attack1, 3, 'attack'
-    elseif buffType == 3005 then first, count, command = MG.HeadMark.Bind1, 3, 'bind'
-    elseif buffType == 3006 then first, count, command = MG.HeadMark.Stop1, 2, 'stop'
-    else return end
+    local group = markGroup[buffType]
+    local first = group and MG.HeadMark and MG.HeadMark[group.first]
+    if not first or not MG.OnCurrentPartyDo then return end
+    local count, command = group.count, group.command
 
     local seenIDs, usedMarks, peers = {}, {}, {}
     local total, groupCount, selfFound, invalid = 0, 0, false, false
@@ -450,200 +387,170 @@ local markSelfFill = function()
     SendTextCommand('/mk ' .. label .. ' <me>')
 end
 
--- 根据buff，使用手摇宏标记自己
-local markSelfMacro = function()
-    local player = currentPlayer()
-    local buffType = getBuffType(player)
-    if buffType == 3004 then
-        SendTextCommand('/mk attack <me>')
-        Data().Mark.SelfType = 3004
-    elseif buffType == 3005 then
-        SendTextCommand('/mk bind <me>')
-        Data().Mark.SelfType = 3005
-    elseif buffType == 3006 then
-        SendTextCommand('/mk stop <me>')
-        Data().Mark.SelfType = 3006
-    end
+local function markSelfMacro(mark, player)
+    local buff = getBuffType(player)
+    local group = markGroup[buff]
+    if not group then return end
+    SendTextCommand('/mk ' .. group.command .. ' <me>')
+    mark.SelfType, mark.Finish = buff, true
 end
 
---- 响亮亮耳光画图
-local drawSlapHappy = function()
-    if not Cfg().draw or not Data().SlapHappy.OnDraw then
-        return
-    end
-    local r3 = 14
-    local r = 10
-    local distance = { r * 1.414, r, r * 1.414, }
-    local curCaster = getLiveEntity(Data().SlapHappy.CasterId, 'P3SlapHappy', 'caster')
-    if curCaster == nil then
-        return
-    end
-    local curHeading = curCaster.pos.h
-    local headingTable
-    local isRight = false
-    if Data().SlapHappy.SkillId == 47846 then
-        headingTable = {
-            curHeading - math.pi * 3 / 4,
-            curHeading - math.pi * 1 / 2,
-            curHeading - math.pi * 1 / 4,
-        }
-        isRight = true
-    elseif Data().SlapHappy.SkillId == 47847 then
-        headingTable = {
-            curHeading + math.pi * 3 / 4,
-            curHeading + math.pi * 1 / 2,
-            curHeading + math.pi * 1 / 4,
-        }
-        isRight = false
-    end
-    for i = 1, 3 do
-        local h = headingTable[i]
-        local dis = distance[i]
-        local pos = TensorCore.getPosInDirection(DM.Center, h, dis)
-        if i == 1 then
-            pos = TensorCore.getPosInDirection(pos, curCaster.pos.h + math.pi, 6)
-        elseif i == 3 then
-            pos = TensorCore.getPosInDirection(pos, curCaster.pos.h, 4)
+local slapConeRoles = { 'MT', 'H1', 'D1' }
+local function drawSlapHappy(data, cfg)
+    local slap = data.SlapHappy
+    if not slap or not slap.OnDraw then return end
+    if TimeSince(slap.Timer) > 9000 then slap.OnDraw, slap.SkillId = false, 0; return end
+    if not canDraw(cfg) then return end
+    local caster = getLiveEntity(slap.CasterId, 'P3SlapHappy', 'caster')
+    local h = caster and caster.pos.h
+    if not finite(h) then return end
+    local right = slap.SkillId == 47846
+    if not right and slap.SkillId ~= 47847 then return end
+    local brush = drawer('drawSlapHappy.1', 0.9, 0.3, 0, 0.4)
+    if brush then
+        for i = 1, 3 do
+            local heading = h + (right and -1 or 1) * (4 - i) * math.pi / 4
+            local pos = TensorCore.getPosInDirection(DM.Center, heading, i == 2 and 10 or 10 * 1.414)
+            if i ~= 2 then pos = TensorCore.getPosInDirection(pos, i == 1 and h + math.pi or h, i == 1 and 6 or 4) end
+            brush:addCircle(pos.x, MG.drawerY, pos.z, 14)
         end
-        MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.1', 0.9, 0.3, 0, 0.4):addCircle(pos.x, MG.drawerY, pos.z, r3)
     end
-    MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.2', 0.7, 0.1, 0):addCircle(100, MG.drawerY, 100, 6)
-    -- 如果开启范围画图
-    if Cfg().slapHappyDraw then
-        if isRight then
-            local player = currentPlayer()
-            if player == nil or player.pos == nil then
-                return
+    brush = drawer('drawSlapHappy.2', 0.7, 0.1, 0)
+    if brush then brush:addCircle(100, MG.drawerY, 100, 6) end
+    local player
+    if (cfg.slapHappyDraw and right) or (cfg.slapHappyDir and not right) then player = currentPlayer() end
+    if cfg.slapHappyDraw then
+        if right then
+            if posOf(player) and DM.litBlue then
+                DM.litBlue:addCone(100, MG.drawerY, 100, 30, math.pi / 3,
+                        TensorCore.getHeadingToTarget(DM.Center, player.pos))
             end
-            local dir = TensorCore.getHeadingToTarget(DM.Center, player.pos)
-            DM.litBlue:addCone(100, MG.drawerY, 100, 30, math.pi / 3, dir)
         else
-            local curMt = getLiveEntity(MG.Party.MT and MG.Party.MT.id, 'P3SlapHappy', 'mt')
-            local curH1 = getLiveEntity(MG.Party.H1 and MG.Party.H1.id, 'P3SlapHappy', 'h1')
-            local curD1 = getLiveEntity(MG.Party.D1 and MG.Party.D1.id, 'P3SlapHappy', 'd1')
-            if curMt == nil or curH1 == nil or curD1 == nil then
-                return
+            local party, targets = MG.Party or empty, {}
+            for i, job in ipairs(slapConeRoles) do
+                targets[i] = getLiveEntity(party[job] and party[job].id, 'P3SlapHappy', job:lower())
+                if not targets[i] then return end
             end
-            local dirMt = TensorCore.getHeadingToTarget(DM.Center, curMt.pos)
-            local dirH1 = TensorCore.getHeadingToTarget(DM.Center, curH1.pos)
-            local dirD1 = TensorCore.getHeadingToTarget(DM.Center, curD1.pos)
-            if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-                MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.3', 0, 0, 0.2, 0.4):addCone(100, MG.drawerY, 100, 30, math.pi / 3, dirMt)
-                MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.4', 0, 0.2, 0, 0.4):addCone(100, MG.drawerY, 100, 30, math.pi / 3, dirH1)
-                MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.5', 0.2, 0, 0, 0.4):addCone(100, MG.drawerY, 100, 30, math.pi / 3, dirD1)
-            else
-                MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.6', 0, 0, 1, 0.1, 1):addCone(100, MG.drawerY, 100, 30, math.pi / 3, dirMt)
-                MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.7', 0, 1, 0, 0.1, 1):addCone(100, MG.drawerY, 100, 30, math.pi / 3, dirH1)
-                MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.8', 1, 0, 0, 0.1, 1):addCone(100, MG.drawerY, 100, 30, math.pi / 3, dirD1)
+            local plus = ArgusDrawsPlus and ArgusDrawsPlus.getEnabled()
+            local intensity = plus and 0.2 or 1
+            for i, target in ipairs(targets) do
+                brush = drawer('drawSlapHappy.' .. (plus and i + 2 or i + 5),
+                        i == 3 and intensity or 0, i == 2 and intensity or 0, i == 1 and intensity or 0,
+                        plus and 0.4 or 0.1, not plus and 1 or nil)
+                if brush then
+                    brush:addCone(100, MG.drawerY, 100, 30, math.pi / 3,
+                            TensorCore.getHeadingToTarget(DM.Center, target.pos))
+                end
             end
         end
     end
+    if not cfg.slapHappyDir then return end
+    local job = player and player.job
+    local heading
+    if right then
+        brush, heading = drawer('drawSlapHappy.9', 1, 1, 1, 0.6, 0), h + math.pi / 2
+    elseif job and MG.IsTank(job) then
+        brush, heading = drawer('drawSlapHappy.10', 0, 0.8, 1, 0.6, 0), h - math.pi * 5 / 6
+    elseif job and MG.IsHealer(job) then
+        brush, heading = drawer('drawSlapHappy.11', 0, 1, 0, 0.6, 0), h - math.pi / 2
+    elseif job and MG.IsDps(job) then
+        brush, heading = drawer('drawSlapHappy.12', 1, 0, 0, 0.6, 0), h - math.pi / 6
+    end
+    if heading and brush then brush:addArrow(DM.Center.x, 0, DM.Center.z, heading, 10, 0.2, 0.5, 0.3, true) end
+end
 
-    if Cfg().slapHappyDir then
-        if isRight then
-            local dir = curHeading + math.pi / 2
-            MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.9', 1, 1, 1, 0.6, 0)
-              :addArrow(DM.Center.x, 0, DM.Center.z, dir, 10, 0.2, 0.5, 0.3, true)
-        else
-            local player = currentPlayer()
-            local drawer, dir
-            if MG.IsTank(player.job) then
-                drawer = MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.10', 0, 0.8, 1, 0.6, 0)
-                dir = curHeading - math.pi * 5 / 6
-            elseif MG.IsHealer(player.job) then
-                drawer = MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.11', 0, 1, 0, 0.6, 0)
-                dir = curHeading - math.pi / 2
-            elseif MG.IsDps(player.job) then
-                drawer = MG.GetFrameDrawer(frameDrawers, 'drawSlapHappy.12', 1, 0, 0, 0.6, 0)
-                dir = curHeading - math.pi / 6
+local timedShapes = {
+    { state = 'LookUponMe', duration = 5700, color = { 1, 0.1, 0 }, key = 'drawLookUponMe.1' },
+    { state = 'DamningEdict', duration = 5200, color = { 1, 0.5, 0 }, key = 'drawDamningEdict.1' },
+}
+local function drawTimedShapes(data, cfg)
+    for _, entry in ipairs(timedShapes) do
+        local shape = data[entry.state]
+        if shape and shape.OnDraw then
+            if TimeSince(shape.Timer) > entry.duration then
+                shape.OnDraw, shape.CasterId, shape.Timer = false, 0, 0
+            elseif canDraw(cfg) then
+                local curse = entry.state == 'DamningEdict'
+                local casterID = shape.CasterId
+                if curse then casterID = data.Chaos and data.Chaos.id end
+                local caster = getLiveEntity(casterID, 'P3' .. entry.state, curse and 'chaos' or 'caster')
+                local pos = caster and caster.pos
+                if pos and finite(pos.h) then
+                    local brush = drawer(entry.key, unpack(entry.color))
+                    if brush then
+                        if curse then brush:addRect(pos.x, MG.drawerY, pos.z, 50, 50, pos.h)
+                        else brush:addCenteredRect(100, MG.drawerY, 100, 40, 16, pos.h) end
+                    end
+                end
             end
-            if drawer ~= nil then
-                drawer:addArrow(DM.Center.x, 0, DM.Center.z, dir, 10, 0.2, 0.5, 0.3, true)
+        end
+    end
+end
+
+local function drawImplosion(data, cfg)
+    local implosion = data.Implosion
+    if not implosion or not implosion.OnDraw or not implosion.Timer or implosion.Timer <= 0 then return end
+    local elapsed = TimeSince(implosion.Timer)
+    if elapsed >= 8000 then implosion.Timer, implosion.OnDraw = 0, false; return end
+    if not canDraw(cfg) or not DM.redDrawer then return end
+    local chaos = getLiveEntity(data.Chaos and data.Chaos.id, 'P3Implosion', 'chaos')
+    if not chaos or not finite(chaos.pos.h) then return end
+    local pos = chaos.pos
+    local frontFirst = implosion.skillId == 47869
+    if not frontFirst and implosion.skillId ~= 47870 then return end
+    local front = (elapsed < 5500) == frontFirst
+    local first = front and pos.h or pos.h + math.pi / 2
+    local second = front and pos.h + math.pi or pos.h - math.pi / 2
+    DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, first)
+    DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, second)
+end
+
+local function drawThunderIII(data, cfg)
+    local thunder = data.ThunderIII
+    if not thunder or not thunder.Start then return end
+    if TimeSince(thunder.Timer) >= 8500 then thunder.Timer, thunder.Start = 0, false; return end
+    if not canDraw(cfg) or not DM.purpleDrawer or not MG.OnCurrentPartyDo then return end
+    local boss = getLiveEntity(data.ExDeath and data.ExDeath.id, 'P3ThunderIII', 'exdeath')
+    if not boss then return end
+    local target, distance
+    MG.OnCurrentPartyDo(function(_, member)
+        local pos = posOf(member)
+        local dis = pos and TensorCore.getDistance2d(boss.pos, pos)
+        if finite(dis) and (distance == nil or dis < distance) then target, distance = pos, dis end
+    end)
+    if target then DM.purpleDrawer:addCircle(target.x, MG.drawerY, target.z, 5) end
+end
+
+local function farthestFromChaos(data)
+    local chaos = getLiveEntity(data.Chaos and data.Chaos.id, 'P3UmbraSmash', 'chaos')
+    if not chaos then return end
+    local farthest, distance
+    for job, member in pairs(MG.Party or empty) do
+        local live = currentEntity(member.id)
+        local pos = posOf(live)
+        if not pos then
+            if MG.LogOnce then
+                MG.LogOnce('P3UmbraSmash', 'missing_member_' .. job, '超级跳远离计算跳过：队员实体不可用',
+                        { job = job, entityID = member.id }, true)
             end
+            return
         end
+        local dis = TensorCore.getDistance2d(chaos.pos, pos)
+        if finite(dis) and (distance == nil or dis > distance) then farthest, distance = live, dis end
     end
-
-    if TimeSince(Data().SlapHappy.Timer) > 9000 then
-        Data().SlapHappy.OnDraw = false
-        Data().SlapHappy.SkillId = 0
-    end
+    return farthest
 end
 
----本色出演得的我画图
-local drawLookUponMe = function()
-    if not Cfg().draw or not Data().LookUponMe.OnDraw then
-        return
-    end
-    local curCaster = getLiveEntity(Data().LookUponMe.CasterId, 'P3LookUponMe', 'caster')
-    if curCaster == nil then
-        return
-    end
-    local curHeading = curCaster.pos.h
-    MG.GetFrameDrawer(frameDrawers, 'drawLookUponMe.1', 1, 0.1, 0):addCenteredRect(100, MG.drawerY, 100, 40, 16, curHeading)
-    if TimeSince(Data().LookUponMe.Timer) > 5700 then
-        Data().LookUponMe.OnDraw = false
-        Data().LookUponMe.CasterId = 0
-        Data().LookUponMe.Timer = 0
-    end
-end
-
--- 画卡奥斯诅咒赦令
-local drawDamningEdict = function()
-    if not Cfg().draw or not Data().DamningEdict.OnDraw then
-        return
-    end
-    local curCaster = getLiveEntity(Data().Chaos and Data().Chaos.id, 'P3DamningEdict', 'chaos')
-    if curCaster == nil then
-        return
-    end
-    local curHeading = curCaster.pos.h
-    MG.GetFrameDrawer(frameDrawers, 'drawDamningEdict.1', 1, 0.5, 0):addRect(curCaster.pos.x, MG.drawerY, curCaster.pos.z, 50, 50, curHeading)
-    if TimeSince(Data().DamningEdict.Timer) > damningEdictDrawDuration then
-        Data().DamningEdict.OnDraw = false
-        Data().DamningEdict.CasterId = 0
-        Data().DamningEdict.Timer = 0
-    end
-end
-
-local getFarestFromChaos = function()
-    local curChaos = getLiveEntity(Data().Chaos and Data().Chaos.id, 'P3UmbraSmash', 'chaos')
-    if curChaos == nil then
-        return nil
-    end
-    local distance = 0
-    local farest = nil
-    for job, member in pairs(MG.Party) do
-        local curMember = currentEntity(member.id)
-        if curMember == nil or curMember.pos == nil then
-            MG.LogOnce('P3UmbraSmash', 'missing_member_' .. tostring(job),
-                    '超级跳远离计算跳过：队员实体不可用',
-                    { job = job, entityID = member.id }, true)
-            return nil
-        end
-        local dis = TensorCore.getDistance2d(curChaos.pos, curMember.pos)
-        if farest == nil or dis > distance then
-            distance = dis
-            farest = curMember
-        end
-    end
-    return farest
-end
-
--- 实战四轮黑洞均为 ContentID 8343、ModelID 19512，同轮生成间隔不足 0.1 秒。
--- 只在同一次 Update、同一轮 ID 集合内复用核验结果。
-local function currentBlackHoles(ids, frame)
+-- 同轮只接受事件提供的黑洞 ID，用实体列表和 Argus ModelID 一次核验。
+local function currentBlackHoles(ids, frame, deadline)
     if frame and frame.ids == ids then return frame end
-    local holes, count = {}, 0
-    for _, entity in pairs(TensorCore.entityList('contentid=8343') or {}) do
-        local id, pos = entity.id, entity.pos
-        if ids[id] and entity.contentid == 8343 and entity.alive and pos
-                and type(pos.x) == 'number' and math.abs(pos.x) < math.huge
-                and type(pos.z) == 'number' and math.abs(pos.z) < math.huge
-                and (pos.x ~= 0 or pos.z ~= 0)
-                and Argus.getEntityModel(id) == 19512 and not holes[id] then
-            holes[id], count = entity, count + 1
-        end
-    end
+    if not ids then return { holes = empty, count = 0 } end
+    holeResolver.clear()
+    for id in pairs(ids) do holeResolver.register(id, 8343, deadline, 19512) end
+    local holes = holeResolver.resolve() or empty
+    holeResolver.clear()
+    local count = 0
+    for _ in pairs(holes) do count = count + 1 end
     return { ids = ids, holes = holes, count = count }
 end
 
@@ -651,1411 +558,909 @@ local function blackHoleTethers(frame)
     if frame.tethers then return frame.tethers end
     local result = {}
     frame.tethers = result
-    local allTethers = Argus.getCurrentTethers()
-    if allTethers == nil then return result end
-    for sourceId, tethers in pairs(allTethers) do
-        for _, tether in pairs(tethers) do
-            if tether.type == 84 and frame.holes[sourceId] then
-                table.insert(result, {
-                    sourceid = sourceId,
-                    targetid = tether.targetid,
-                    type = tether.type,
-                    flags = tether.flags
-                })
+    local allTethers = Argus and Argus.getCurrentTethers and Argus.getCurrentTethers()
+    for sourceID, tethers in pairs(allTethers or empty) do
+        if frame.holes[sourceID] then
+            for _, tether in pairs(tethers) do
+                if tether.type == 84 then result[#result + 1] = { sourceid = sourceID, targetid = tether.targetid } end
             end
         end
     end
     return result
 end
 
--- 绘制黑洞（防撞）
-local drawBlackHole = function(frame)
-    local curWave = Data().BlackHolds.wave
-    if not Cfg().draw or curWave == 0 then
-        return frame
+local lastHoleDrawStages = { 'P3BlackHole1_1', 'P3BlackHole2_2', 'P3BlackHole3_2', 'P3BlackHole4_1' }
+local function drawBlackHole(frame)
+    local data, cfg = Data(), Cfg()
+    local black = data and data.BlackHolds
+    local wave = black and black.wave
+    if not cfg or not canDraw(cfg) or not lastHoleDrawStages[wave] or not black.Object
+            or not DM.OverState('P3BlackHoleAppear' .. wave, true)
+            or not DM.BeLowState(lastHoleDrawStages[wave], true) then return frame end
+    frame = currentBlackHoles(black.Object[wave], frame)
+    if frame.count == 0 then return frame end
+    local brush = drawer('drawBlackHole.1', 1, 0, 0, 0.4, 1)
+    if brush then
+        for _, hole in pairs(frame.holes) do brush:addCircle(hole.pos.x, MG.drawerY, hole.pos.z, 2) end
     end
-    local endCnt
-    if curWave == 1 or curWave == 4 then
-        endCnt = 1
-    else
-        endCnt = 2
-    end
-    local startState = 'P3BlackHoleAppear' .. tostring(curWave)
-    local endState = 'P3BlackHole' .. tostring(curWave) .. '_' .. tostring(endCnt)
-    if DM.OverState(startState, true) and DM.BeLowState(endState, true) then
-        frame = currentBlackHoles(Data().BlackHolds.Object[curWave], frame)
-        local holes = frame.holes
-        for _, hole in pairs(holes) do
-            MG.GetFrameDrawer(frameDrawers, 'drawBlackHole.1', 1, 0, 0, 0.4, 1):addCircle(hole.pos.x, MG.drawerY, hole.pos.z, 2)
-        end
-        local tethers = blackHoleTethers(frame)
-        for _, tether in pairs(tethers) do
-            local object = holes[tether.sourceid]
-            local target = getLiveEntity(tether.targetid, 'P3BlackHole', 'target')
-            if object ~= nil and target ~= nil then
-                local dir = TensorCore.getHeadingToTarget(object.pos, target.pos)
-                MG.GetFrameDrawer(frameDrawers, 'drawBlackHole.2', 0, 0.5, 1, 0.3, 2, 1)
-                  :addRect(object.pos.x, MG.drawerY, object.pos.z, 40, 6, dir)
-            end
+    for _, tether in ipairs(blackHoleTethers(frame)) do
+        local source = frame.holes[tether.sourceid]
+        local target = getLiveEntity(tether.targetid, 'P3BlackHole', 'target')
+        if source and target then
+            brush = drawer('drawBlackHole.2', 0, 0.5, 1, 0.3, 2, 1)
+            local pos = source.pos
+            if brush then brush:addRect(pos.x, MG.drawerY, pos.z, 40, 6, TensorCore.getHeadingToTarget(pos, target.pos)) end
         end
     end
     return frame
 end
 
-local isMarkAllRight = function(markTable)
-    -- 检查是否合法
-    local cnts = {}
-    --重复性和存在性检查 
-    for markId, job in pairs(markTable) do
-        if cnts[job] == nil then
-            cnts[job] = 1
-        else
-            cnts[job] = cnts[job] + 1
-        end
-        if cnts[job] > 1 then
-            return false
-        end
-        if markId == 4 or markId == 5 or markId > 10 then
-            return false
-        end
+local function isMarkAllRight(marks)
+    local seen, count = {}, 0
+    for id, job in pairs(marks) do
+        if not roleOrder[job] or not validID(id) or id == 4 or id == 5 or id > 10 or seen[job] then return false end
+        seen[job], count = true, count + 1
     end
-    return true
+    return count == 8
 end
 
---- 持续查找玩家标记，直到全部找到为止
-local loadMarkPlayer = function()
-    if Data().BlackHolds.allMarkFind
-            or DM.BeLowState('P3BlackHoleStart')
-            or DM.OverState('P3BlackHole4_2')
-    then
+local function loadMarkPlayer(black)
+    if not black or black.allMarkFind or not black.MarkedPlayers or not MG.OnCurrentPartyDo
+            or DM.BeLowState('P3BlackHoleStart') or DM.OverState('P3BlackHole4_2') then return end
+    local checks, previous = black.MarkCheckCnt or 0, black.MarkCheckTimer
+    if previous and previous ~= 0 and TimeSince(previous) <= 2000 then return end
+    local marks = checks == 0 and black.MarkedPlayers or {}
+    MG.OnCurrentPartyDo(function(job, member)
+        if validID(member.marker) then marks[member.marker] = job end
+    end)
+    if not isMarkAllRight(marks) then
+        if checks == 0 and table.size(marks) >= 8 then black.MarkedPlayers = {} end
         return
     end
-    if Data().BlackHolds.MarkCheckTimer == nil or
-            Data().BlackHolds.MarkCheckTimer == 0
-            or TimeSince(Data().BlackHolds.MarkCheckTimer) > 2000 then
-        if table.size(Data().BlackHolds.MarkedPlayers) < 8 then
-            MG.OnCurrentPartyDo(function(job, member)
-                if member.marker ~= nil and member.marker > 0 then
-                    Data().BlackHolds.MarkedPlayers[member.marker] = job
-                end
-            end)
-        else
-            if table.size(Data().BlackHolds.MarkedPlayers) >= 8 then
-                local checkTable
-                if Data().BlackHolds.MarkCheckCnt == 0 then
-                    local isAllOk = isMarkAllRight(Data().BlackHolds.MarkedPlayers)
-                    if isAllOk then
-                        Data().BlackHolds.MarkCheckTimer = Now()
-                        Data().BlackHolds.MarkCheckCnt = Data().BlackHolds.MarkCheckCnt + 1
-                        MG.Info('第' .. Data().BlackHolds.MarkCheckCnt .. '次头标检测完成', false, true)
-                    else
-                        Data().BlackHolds.MarkedPlayers = {}
-                    end
-                elseif Data().BlackHolds.MarkCheckTimer ~= nil and Data().BlackHolds.MarkCheckTimer ~= 0
-                        and TimeSince(Data().BlackHolds.MarkCheckTimer) > 2000 then
-                    checkTable = {}
-                    MG.OnCurrentPartyDo(function(job, member)
-                        if member.marker ~= nil and member.marker > 0 then
-                            checkTable[member.marker] = job
-                        end
-                    end)
-                    local newTableIsOK = isMarkAllRight(checkTable)
-                    if newTableIsOK then
-                        -- 如果新的表也是合法的，那么对比2个表
-                        local isChanged = false
-                        for id, job in pairs(checkTable) do
-                            if Data().BlackHolds.MarkedPlayers[id] ~= job then
-                                isChanged = true
-                                break
-                            end
-                        end
-                        Data().BlackHolds.MarkCheckCnt = Data().BlackHolds.MarkCheckCnt + 1
-                        if isChanged then
-                            Data().BlackHolds.MarkedPlayers = checkTable
-                            MG.Info('第' .. Data().BlackHolds.MarkCheckCnt .. '次头标检测完成，发现变更，已更新头标表格！', false, true)
-                        else
-                            MG.Info('第' .. Data().BlackHolds.MarkCheckCnt .. '次头标检测完成，未发现变更，维持表格不变！', false, true)
-                        end
-                        Data().BlackHolds.MarkCheckTimer = Now()
-                    end
-                end
-                if Data().BlackHolds.MarkCheckCnt >= 3 then
-                    MG.Info('3次检测完成, 终止检测！', false, true)
-                    Data().BlackHolds.allMarkFind = true
+    local changed
+    if checks > 0 then
+        for id, job in pairs(marks) do
+            if black.MarkedPlayers[id] ~= job then changed = true; break end
+        end
+        if changed then black.MarkedPlayers = marks end
+    end
+    checks = checks + 1
+    black.MarkCheckCnt, black.MarkCheckTimer = checks, Now()
+    if MG.Info then
+        local status = checks == 1 and '' or (changed and '，发现变更，已更新头标表格！' or '，未发现变更，维持表格不变！')
+        MG.Info('第' .. checks .. '次头标检测完成' .. status, false, true)
+    end
+    if checks >= 3 then
+        black.allMarkFind = true
+        if MG.Info then MG.Info('3次检测完成, 终止检测！', false, true) end
+    end
+end
+
+local function lineSources(frame, kefka, count)
+    local tethers = blackHoleTethers(frame)
+    if #tethers < count then return end
+    local sources, seen = {}, {}
+    local dir = kefka.pos.h + math.pi
+    for i = 1, 8 do
+        local angle = MG.SetHeading2Pi(dir - (i - 1) * math.pi / 4)
+        for _, tether in ipairs(tethers) do
+            local hole = frame.holes[tether.sourceid]
+            if not seen[hole.id] then
+                local heading = TensorCore.getHeadingToTarget(DM.Center, hole.pos)
+                if MG.IsSameDirection(MG.SetHeading2Pi(heading), angle, 0.1) then
+                    sources[#sources + 1], seen[hole.id] = hole, true
                 end
             end
         end
     end
+    if #sources >= count then return sources end
 end
-local guideTakeLine = function(frame, curStateGuide, curCnt, isDouble)
-    local data = Data().BlackHolds
-    -- 当前阶段ID
-    local curState = MG.DancingMad.CurrentState
-    if data.sourceObject[curState] == nil or table.size(data.sourceObject[curState]) < curCnt then
-        --获取场上所有连线
-        local wave = tonumber((DM.StateNames[curState]:match('^P3BlackHoleAppear(%d)') or
-                DM.StateNames[curState]:match('^P3BlackHole(%d)_')))
-        local ids = data.Object[wave]
-        if not ids then return end
-        frame = currentBlackHoles(ids, frame)
-        local holes = frame.holes
-        local tethers = blackHoleTethers(frame)
-        if #tethers >= curCnt then
-            --当前场内线数量保证充足
-            --初始化表格
-            data.sourceObject[curState] = {}
-            -- 获取当前BOSS面向
-            local bigKfk = getLiveEntity(Data().Kefka and Data().Kefka.id, 'P3Line', 'kefka')
-            if bigKfk == nil then
+
+local function lineTarget(hole)
+    local tethers = Argus and Argus.getTethersOnEnt and Argus.getTethersOnEnt(hole.id)
+    for _, tether in pairs(tethers or empty) do
+        if tether.type == 84 then return currentEntity(tether.partnerid) end
+    end
+end
+
+local function doubleLineGuide(kefka, positions, player)
+    local mid = MG.GetMidPos(positions[1], positions[2])
+    if TensorCore.getDistance2d(DM.Center, mid) >= 2 then return mid end
+    if not kefka or not finite(kefka.pos.h) or not player then return end
+    local left = TensorCore.getPosInDirection(DM.Center, kefka.pos.h + math.pi / 2, 12)
+    local right = TensorCore.getPosInDirection(DM.Center, kefka.pos.h - math.pi / 2, 12)
+    if TensorCore.getDistance2d(player.pos, left) < TensorCore.getDistance2d(player.pos, right) then return left end
+    return right
+end
+
+local function guideTakeLine(data, frame, route, name)
+    local black, kefkaID = data.BlackHolds, data.Kefka and data.Kefka.id
+    local party = MG.Party
+    local wave = tonumber(name:match('^P3BlackHoleAppear(%d)') or name:match('^P3BlackHole(%d)_'))
+    local ids = black and black.Object and black.Object[wave]
+    if not ids or not party then return end
+    frame = currentBlackHoles(ids, frame)
+    local slot = MG.DancingMad.CurrentState or name
+    local marks = black.MarkedPlayers or empty
+    local head, tail, fix, isDouble = route.marks, name == 'P3BlackHole4_1', route.fix, route.double
+    local sources = black.sourceObject[slot]
+    if not sources or #sources < #head then
+        local boss = getLiveEntity(kefkaID, 'P3Line', 'kefka')
+        if boss and finite(boss.pos.h) then black.sourceObject[slot] = lineSources(frame, boss, #head) end
+        return
+    end
+    local guide, pickup, doublePos = {}, {}, {}
+    local doubleJob, doublePlayer
+    for i, key in ipairs(head) do
+        local marker = MG.HeadMark[key]
+        local job = marks[marker]
+        if job then
+            local hole = sources[i] and frame.holes[sources[i].id]
+            if not hole then
+                if MG.LogOnce then MG.LogOnce('P3Line', 'missing_source_' .. tostring(slot) .. '_' .. i, '接线指路等待：黑洞实体不完整') end
                 return
             end
-            -- 实际计算的12点是BOSS面向的反方向
-            local dir = bigKfk.pos.h + math.pi
-            -- 从12点开始正点找线
-            for i = 1, 8 do
-                --当前查找的面向
-                local curDir = MG.SetHeading2Pi(dir - (i - 1) * math.pi / 4)
-                -- 分析场内线情况并且将其按照12点排序，且将线出发点的黑洞缓存下来
-                for _, tether in pairs(tethers) do
-                    local fromObj = holes[tether.sourceid]
-                    if fromObj ~= nil and fromObj.pos ~= nil then
-                        local teDir = TensorCore.getHeadingToTarget(DM.Center, fromObj.pos)
-                        if MG.IsSameDirection(MG.SetHeading2Pi(teDir), curDir, 0.1) then
-                            --如果当前面向近似于黑洞方向，则添加到表格，这样循环过后会生成一个自然有序列
-                            table.insert(data.sourceObject[curState], fromObj)
-                        end
-                    end
-                end
-            end
-        end
-    else
-        if data.guideData[curState] == nil then
-            data.guideData[curState] = {}
-        end
-        local guideData = {}
-        local doubleLinePos = {}
-        local doubleJob = nil
-        local takeLineData = {}
-        --要的数据都已经获取到了
-        for i = 1, #curStateGuide do
-            local curMark = curStateGuide[i]
-            local curJob = Data().BlackHolds.MarkedPlayers[curMark]
-            local curSourceObj = data.sourceObject[curState][i]
-            if curJob ~= nil then
-                if curSourceObj == nil or curSourceObj.pos == nil then
-                    MG.LogOnce('P3Line', 'missing_source_' .. tostring(curState) .. '_' .. tostring(i),
-                            '接线指路等待：黑洞实体不完整')
-                    return
-                end
-                --如果当前标记的人没有找到，跳过
-                local partyMember = MG.Party[curJob]
-                local curPlayer = getLiveEntity(partyMember and partyMember.id, 'P3Line', 'player_' .. tostring(curJob))
-                if curPlayer == nil then
-                    return
-                end
-                local tethers = Argus.getTethersOnEnt(curSourceObj.id)
-                local curTarget
-                if tethers ~= nil then
-                    for _, tether in pairs(tethers) do
-                        if tether.type == 84 then
-                            curTarget = currentEntity(tether.partnerid)
-                            break
-                        end
-                    end
-                end
-                if curTarget ~= nil then
-                    if curTarget.id == curPlayer.id then
-                        local fromDir = TensorCore.getHeadingToTarget(DM.Center, curSourceObj.pos)
-                        if DM.InState('P3BlackHole4_1') then
-                            local dir = MG.SetHeading2Pi(fromDir)
-                            local bigKfk = getLiveEntity(Data().Kefka and Data().Kefka.id, 'P3Line', 'kefka_guide')
-                            if bigKfk == nil then
-                                return
-                            end
-                            local finalDir = dir - math.pi / 2
-                            local bigKfkFront = MG.SetHeading2Pi(bigKfk.pos.h)
-                            local bigKfkBack = MG.SetHeading2Pi(bigKfk.pos.h + math.pi)
-                            local dis = 3.5
-                            if MG.IsSame(bigKfkBack, dir) or MG.IsSame(bigKfkFront, dir) then
-                                dis = 9
-                            end
-                            guideData[curJob] = TensorCore.getPosInDirection(curSourceObj.pos, finalDir, dis)
-                        else
-                            if isDouble then
-                                table.insert(doubleLinePos, curSourceObj.pos)
-                                doubleJob = curJob
-                            else
-                                --已经接到了线，那么指路去引导位置
-                                --if data.guideData[curState][i] == nil then
-                                local curHeading = fromDir - math.pi * 3 / 4
-                                local finalGuidePos = TensorCore.getPosInDirection(curSourceObj.pos, curHeading, 14.5)
-                                data.guideData[curState][i] = finalGuidePos
-                                -- end
-                                guideData[curJob] = data.guideData[curState][i]
-                            end
-                        end
-                    else
-                        local needFix = false
-                        --修正
-                        for _, stateName in pairs(needFixState) do
-                            if DM.InState(stateName) then
-                                needFix = true
-                                break
-                            end
-                        end
-                        local focusPlayer
-                        if needFix then
-                            local targetMark = catchMarkMap[curMark]
-                            if targetMark == nil then
-                                focusPlayer = curTarget
-                            else
-                                if targetMark == curTarget.marker then
-                                    focusPlayer = curTarget
-                                else
-                                    local targetJob = Data().BlackHolds.MarkedPlayers[targetMark]
-                                    local targetMember = targetJob and MG.Party[targetJob] or nil
-                                    focusPlayer = getLiveEntity(targetMember and targetMember.id,
-                                            'P3Line', 'focus_' .. tostring(targetJob))
-                                end
-                            end
-                        else
-                            focusPlayer = curTarget
-                        end
-                        if focusPlayer == nil or focusPlayer.pos == nil then
-                            return
-                        end
-                        if takeLineData[curJob] == nil then
-                            takeLineData[curJob] = {}
-                        end
-                        table.insert(takeLineData[curJob], { posObj = curSourceObj.pos, posPlayer = focusPlayer.pos, disObj = 3, disPlayer = 2 })
-                    end
-                end
-            end
-        end
-        --开始执行绘制：
-        if isDouble then
-            if table.size(doubleLinePos) > 1 and doubleJob ~= nil then
-                local doubleData = {}
-                local mid = MG.GetMidPos(doubleLinePos[1], doubleLinePos[2])
-                if TensorCore.getDistance2d(DM.Center, mid) < 2 then
-                    --倒霉孩子 打场中了
-                    local bigKfk = getLiveEntity(Data().Kefka and Data().Kefka.id,
-                            'P3Line', 'double_kefka')
-                    local doubleMember = MG.Party[doubleJob]
-                    local curPlayer = getLiveEntity(doubleMember and doubleMember.id,
-                            'P3Line', 'double_player_' .. tostring(doubleJob))
-                    if bigKfk == nil or curPlayer == nil then
-                        return
-                    end
-                    local dir1 = bigKfk.pos.h + math.pi / 2
-                    local dir2 = bigKfk.pos.h - math.pi / 2
-                    local pos1 = TensorCore.getPosInDirection(DM.Center, dir1, 12)
-                    local pos2 = TensorCore.getPosInDirection(DM.Center, dir2, 12)
-                    local dis1 = TensorCore.getDistance2d(curPlayer.pos, pos1)
-                    local dis2 = TensorCore.getDistance2d(curPlayer.pos, pos2)
-                    --根据当前位置，判断去左还是右边
-                    if dis1 < dis2 then
-                        doubleData[doubleJob] = pos1
-                    else
-                        doubleData[doubleJob] = pos2
-                    end
+            local player = getLiveEntity(party[job] and party[job].id, 'P3Line', 'player_' .. job)
+            if not player then return end
+            local target = lineTarget(hole)
+            if target and target.id == player.id then
+                local direction = TensorCore.getHeadingToTarget(DM.Center, hole.pos)
+                if tail then
+                    local boss = getLiveEntity(kefkaID, 'P3Line', 'kefka_guide')
+                    if not boss or not finite(boss.pos.h) then return end
+                    local dir = MG.SetHeading2Pi(direction)
+                    local straight = MG.IsSame(MG.SetHeading2Pi(boss.pos.h), dir)
+                            or MG.IsSame(MG.SetHeading2Pi(boss.pos.h + math.pi), dir)
+                    guide[job] = TensorCore.getPosInDirection(hole.pos, dir - math.pi / 2, straight and 9 or 3.5)
+                elseif isDouble then
+                    doublePos[#doublePos + 1], doubleJob, doublePlayer = hole.pos, job, player
                 else
-                    doubleData[doubleJob] = mid
+                    local pos = TensorCore.getPosInDirection(hole.pos, direction - math.pi * 3 / 4, 14.5)
+                    black.guideData[slot] = black.guideData[slot] or {}
+                    black.guideData[slot][i], guide[job] = pos, pos
                 end
-                MG.FrameMultiD(doubleData)
-            end
-        elseif table.size(guideData) > 0 then
-            MG.FrameMultiD(guideData)
-        end
-        if table.size(takeLineData) > 0 then
-            MG.MultiTakeLine(takeLineData)
-        end
-    end
-end
-
-local drawTowerHeading = function()
-    if not Cfg().draw
-            or DM.BeLowState('P3BlackHole4_2')
-            or DM.OverState('P3TowerEnd', true)
-    then
-        return
-    end
-    local kfk = getLiveEntity(Data().Kefka and Data().Kefka.id, 'P3Tower', 'heading_kefka')
-    if kfk ~= nil then
-        local heading
-        if Cfg().towerHeading == 1 then
-            heading = kfk.pos.h + math.pi
-        else
-            heading = kfk.pos.h
-        end
-        local startPos = TensorCore.getPosInDirection(kfk.pos, heading + math.pi, 20)
-        MG.GetFrameDrawer(frameDrawers, 'drawTowerHeading.1', 1, 1, 1, 1, 1):addArrow(startPos.x, 0, startPos.z, heading, 39.5, 0.05, 0.5, 0.5, true)
-        MG.GetFrameDrawer(frameDrawers, 'drawTowerHeading.2', 1, 1, 1, 1, 1):addArrow(startPos.x, 0, startPos.z, heading, 20, 0.05, 0.5, 0.5, true)
-        -- 描边塔轮廓
-        local curDir = kfk.pos.h
-        local leftPos = TensorCore.getPosInDirection(DM.Center, curDir - math.pi / 2, 10)
-        local rightPos = TensorCore.getPosInDirection(DM.Center, curDir + math.pi / 2, 10)
-        local out = 5.05
-        local inner
-        if ArgusDrawsPlus ~= nil and ArgusDrawsPlus.getEnabled() then
-            inner = out - 0.12
-        else
-            inner = out - 0.05
-        end
-        local drawer = MG.GetFrameDrawer(frameDrawers, 'drawTowerHeading.3', 1, 0, 0, 1, 0, 0)
-        drawer:setRenderFlags(MG.Config.Main.DrawerType)
-        drawer:addDonut(leftPos.x, MG.drawerY, leftPos.z, inner, out)
-        drawer:addDonut(rightPos.x, MG.drawerY, rightPos.z, inner, out)
-    end
-end
-
-local drawTowerGather = function()
-    if not Cfg().draw
-            or DM.BeLowState('P3BlackHole4_2')
-            or DM.OverState('P3TowerEnd')
-            or (Data().TakeTower.gatherProcess ~= 1 and Data().TakeTower.gatherProcess ~= 2)
-
-    then
-        return
-    end
-
-    -- 调整颜色到黄色
-    local drawer = DM.yellowDrawer
-    if Data().TakeTower.GuideTypes ~= nil then
-        local curGuideType = Data().TakeTower.GuideTypes[MG.SelfPos]
-        if curGuideType ~= nil then
-            -- 如果自己组分摊，那么颜色应该为绿色
-            if curGuideType == takeTowerType.Mid then
-                drawer = DM.greenDrawer
-            end
-        end
-    end
-
-    if Data().TakeTower.gatherProcess == 1 and Data().TakeTower.firstEntity ~= nil then
-        local entity = getLiveEntity(Data().TakeTower.firstEntity, 'P3TowerGather', 'first')
-        if entity ~= nil then
-            drawer:addCircle(entity.pos.x, MG.drawerY, entity.pos.z, 6)
-        end
-    end
-    if Data().TakeTower.gatherProcess == 2 and Data().TakeTower.secondEntity ~= nil then
-        local entity = getLiveEntity(Data().TakeTower.secondEntity, 'P3TowerGather', 'second')
-        if entity ~= nil then
-            drawer:addCircle(entity.pos.x, MG.drawerY, entity.pos.z, 6)
-        end
-    end
-end
-
-local autoTargetEx = function()
-    if Data().ExDeath == nil or not Cfg().autoTargetEx then
-        return
-    end
-    local player = currentPlayer()
-    local buff = TensorCore.getBuff(player.id, 1602) --背对buff
-    buff = buff or TensorCore.getBuff(player.id, 1603) --正对buff 无需获取
-    if buff == nil or buff.duration > 10 then
-        return
-    end
-    local curTarget = TensorCore.mGetTarget()
-    if curTarget == nil or curTarget.id ~= Data().ExDeath.id then
-        Player:SetTarget(Data().ExDeath.id)
-    end
-end
-
---------------------------------------------- event function ---------------------------------------------
---- 初始化
---- @param dm DancingMad
---- @param m MuAiGuide
-Dmu_P3.Init = function(dm, m)
-    frameDrawers = {}
-    DM = dm
-    MG = m
-    local holes = Data() and Data().BlackHolds
-    if holes and not holes.seen then
-        holes.seen, holes.closed, holes.Object, holes.wave, holes.temp = {}, {}, {}, 0, nil
-        holes.sourceObject, holes.guideData = {}, {}
-    end
-    catchMarkMap = {
-        [MG.HeadMark.Bind1] = MG.HeadMark.Attack1,
-        [MG.HeadMark.Bind2] = MG.HeadMark.Attack2,
-        [MG.HeadMark.Stop1] = MG.HeadMark.Bind1,
-        [MG.HeadMark.Stop2] = MG.HeadMark.Bind2,
-    }
-end
-
-Dmu_P3.OnEntityChannel = function(entityID, spellID, _)
-    if spellID == 49890 or spellID == 49891 then
-        --决战
-        local boss = TensorCore.mGetEntity(entityID) or { id = entityID }
-        if spellID == 49890 then
-            Data().Chaos = boss
-        else
-            Data().ExDeath = boss
-        end
-        if DM.OverState('P3UltimaBlaster', true) then
-            DM.ClearMarks()
-        end
-    elseif spellID == 47869 or spellID == 47870 then
-        --经度聚爆 纬度聚爆
-        Data().Implosion.Timer = Now()
-        Data().Implosion.OnDraw = true
-        Data().Implosion.skillId = spellID
-    elseif spellID == 47891 then
-        -- 真空波
-        Data().WacuumWave.Timer = Now()
-        Data().WacuumWave.Start = true
-        -- 开始检查自动背对
-        Data().LockFace.onDoing = true
-    elseif spellID == 47890 then
-        -- 暴雷，大钢铁
-        if DM.InState('P3ElementsStart') then
-            Data().Elements.bigCircleTimer = Now()
-            Data().Elements.exCasting = true
-        end
-    elseif spellID == 47881 then
-        --死刑暴雷
-        Data().ThunderIII.Timer = Now()
-        Data().ThunderIII.Start = true
-    elseif spellID == 47872 then
-        -- 本影暴碎
-        Data().UmbraSmash.Start = true
-        Data().UmbraSmash.Timer = Now()
-    elseif spellID == 50545 or spellID == 50546 then
-        --地震，2运开始
-        if DM.BeLowState('P3BlackHoleStart') then
-            DM.ChangeState('P3BlackHoleStart')
-        end
-    elseif spellID == 47847 or spellID == 47846 then
-        -- 响亮亮耳光----打右--------------打左
-        Data().SlapHappy.OnDraw = true
-        Data().SlapHappy.Timer = Now()
-        Data().SlapHappy.CasterId = entityID
-        Data().SlapHappy.SkillId = spellID
-        if Data().Kefka == nil then
-            Data().Kefka = TensorCore.mGetEntity(entityID)
-        end
-    elseif spellID == 47854 then
-        -- 本色出演的我
-        Data().LookUponMe.OnDraw = true
-        Data().LookUponMe.Timer = Now()
-        Data().LookUponMe.CasterId = entityID
-    elseif spellID == 47873 then
-        Data().DamningEdict.OnDraw = true
-        Data().DamningEdict.Timer = Now()
-    elseif spellID == 47889 then
-        if DM.OverState('P3TowerEnd', true) then
-            if Cfg().moveEffect == 1 then
-                if AnyoneCore ~= nil then
-                    AnyoneCore.addTimedWorldTextOnEnt(
-                            6000,
-                            'Move',
-                            TensorCore.mGetPlayer().id,
-                            GUI:ColorConvertFloat4ToU32(1, 1, 1, 1),
-                            true, 1.5, 2.5
-                    )
+            elseif target then
+                local otherMark = fix and catchMarkMap[marker]
+                if otherMark and target.marker ~= otherMark then
+                    local other = marks[otherMark]
+                    target = getLiveEntity(other and party[other] and party[other].id, 'P3Line', 'focus_' .. tostring(other))
                 end
-            else
-                Argus.addPlayerMarker(225)
+                if not posOf(target) then return end
+                pickup[job] = pickup[job] or {}
+                local lines = pickup[job]
+                lines[#lines + 1] = { posObj = hole.pos, posPlayer = target.pos, disObj = 3, disPlayer = 2 }
             end
         end
+    end
+    if isDouble and #doublePos >= 2 then
+        -- 仅两线的中点在场中时需要看 Boss 面向。
+        local boss = currentEntity(kefkaID)
+        guide[doubleJob] = doubleLineGuide(posOf(boss) and boss, doublePos, doublePlayer)
+    end
+    guideTo(guide)
+    if next(pickup) and MG.MultiTakeLine then MG.MultiTakeLine(pickup) end
+end
+
+local function drawTowerHeading(data, cfg)
+    if not canDraw(cfg) or DM.BeLowState('P3BlackHole4_2') or DM.OverState('P3TowerEnd', true) then return end
+    local kefka = getLiveEntity(data.Kefka and data.Kefka.id, 'P3Tower', 'heading_kefka')
+    if not kefka or not finite(kefka.pos.h) then return end
+    local h = kefka.pos.h
+    local heading = h + (cfg.towerHeading == 1 and math.pi or 0)
+    local origin = TensorCore.getPosInDirection(kefka.pos, heading + math.pi, 20)
+    for i, length in ipairs({ 39.5, 20 }) do
+        local arrow = drawer('drawTowerHeading.' .. i, 1, 1, 1, 1, 1)
+        if arrow then arrow:addArrow(origin.x, 0, origin.z, heading, length, 0.05, 0.5, 0.5, true) end
+    end
+    local brush = drawer('drawTowerHeading.3', 1, 0, 0, 1, 0, 0)
+    if not brush then return end
+    local main = MG.Config and MG.Config.Main
+    local flags = main and main.DrawerType
+    if flags ~= nil and brush.setRenderFlags and (towerStyle.drawer ~= brush or towerStyle.flags ~= flags) then
+        brush:setRenderFlags(flags)
+        towerStyle.drawer, towerStyle.flags = brush, flags
+    end
+    local outer = 5.05
+    local inner = outer - (ArgusDrawsPlus and ArgusDrawsPlus.getEnabled() and 0.12 or 0.05)
+    for _, offset in ipairs({ -math.pi / 2, math.pi / 2 }) do
+        local pos = TensorCore.getPosInDirection(DM.Center, h + offset, 10)
+        brush:addDonut(pos.x, MG.drawerY, pos.z, inner, outer)
     end
 end
 
-Dmu_P3.OnEntityCast = function(entityID, spellID, castPos)
-    if spellID == 47858 then
-        --深层痛楚
-        if DM.BeLowState('P3ElementsStart') then
-            DM.ChangeState('P3ElementsStart')
-        end
-    elseif spellID == 47843 then
-        local obj = TensorCore.mGetEntity(entityID)
-        for _, line in pairs(Data().UltimaBlaster.Lines) do
-            if line.id == entityID then
-                return
-            end
-        end
-        if obj == nil then
-            obj = { id = entityID }
-            MG.LogOnce('P3UltimaBlaster', 'pending_line_' .. tostring(entityID),
-                    '终极双线实体尚未可用，已保留ID等待后续帧')
-        end
-        table.insert(Data().UltimaBlaster.Lines, obj)
-    elseif spellID == 47868 then
-        Data().BlackHolds.CastCnt = Data().BlackHolds.CastCnt + 1
-        if Data().BlackHolds.CastCnt == 1 then
-            DM.ChangeState('P3BlackHole1_1')
-        elseif Data().BlackHolds.CastCnt == 3 then
-            DM.ChangeState('P3BlackHole1_2')
-        elseif Data().BlackHolds.CastCnt == 6 then
-            DM.ChangeState('P3BlackHole2_1')
-        elseif Data().BlackHolds.CastCnt == 9 then
-            DM.ChangeState('P3BlackHole2_2')
-        elseif Data().BlackHolds.CastCnt == 12 then
-            DM.ChangeState('P3BlackHole2_3')
-        elseif Data().BlackHolds.CastCnt == 15 then
-            DM.ChangeState('P3BlackHole3_1')
-        elseif Data().BlackHolds.CastCnt == 18 then
-            DM.ChangeState('P3BlackHole3_2')
-        elseif Data().BlackHolds.CastCnt == 21 then
-            DM.ChangeState('P3BlackHole3_3')
-        elseif Data().BlackHolds.CastCnt == 23 then
-            DM.ChangeState('P3BlackHole4_1')
-        elseif Data().BlackHolds.CastCnt == 24 then
-            DM.ChangeState('P3BlackHole4_2')
-        end
-        --local timer = Data().BlackHolds.JumpTimer
-        --if timer == 0 or TimeSince(timer) > 2000 then
-        --    -- 只要触发激光射击，且距离前次被射击超过2秒
-        --    -- 进入到下一个阶段
-        --    Data().BlackHolds.JumpTimer = Now()
-        --    DM.GoNextSate()
-        --end
-    elseif spellID == 47875 then
-        -- 踩塔+分摊 中分摊判定
-        local boomIndex = (Data().TakeTower.boomCount or 0) + 1
-        if boomIndex > 2 then
-            return
-        end
-        local takeTower = Data().TakeTower
-        if boomIndex == 1
-                and type(takeTower.GuideTypes) == 'table'
-                and type(takeTower.Types) == 'table' then
-            --第一次分摊，立刻修改分摊人的指路类型
-            for job, _ in pairs(takeTower.GuideTypes) do
-                if takeTower.isDps1st then
-                    if MG.IndexOf(MG.JobPosName, job) > 4 then
-                        if takeTower.Types[job] == takeTowerType.Left then
-                            takeTower.GuideTypes[job] = takeTowerType.LeftNear
-                        elseif takeTower.Types[job] == takeTowerType.Right then
-                            takeTower.GuideTypes[job] = takeTowerType.RightNear
-                        end
-                    end
-                else
-                    if MG.IndexOf(MG.JobPosName, job) <= 4 then
-                        if takeTower.Types[job] == takeTowerType.Left then
-                            takeTower.GuideTypes[job] = takeTowerType.LeftNear
-                        elseif takeTower.Types[job] == takeTowerType.Right then
-                            takeTower.GuideTypes[job] = takeTowerType.RightNear
-                        end
-                    end
-                end
-            end
-        end
-        takeTower.boomCount = boomIndex
-        local targetID
-        if boomIndex == 1 then
-            targetID = takeTower.firstEntity
-            Data().TakeTower.gatherProcess = 0
-        else
-            targetID = takeTower.secondEntity
-            Data().TakeTower.gatherProcess = 0
-        end
-        local target = targetID ~= nil and TensorCore.mGetEntity(targetID) or nil
-        if target == nil or target.pos == nil then
-            MG.LogOnce('P3Tower', 'missing_boom_target_' .. tostring(boomIndex),
-                    '顶起AOE位置快照失败：结算时目标实体不可用', {
-                        index = boomIndex,
-                        entityID = targetID,
-                    })
-            return
-        end
-        takeTower.boomPos = takeTower.boomPos or {}
-        takeTower.boomPos[boomIndex] = {
-            x = target.pos.x,
-            y = target.pos.y or 0,
-            z = target.pos.z,
-        }
-        MG.Log('P3Tower', '顶起AOE位置快照', {
-            index = boomIndex,
-            entityID = targetID,
-            x = target.pos.x,
-            z = target.pos.z,
-        })
-    elseif spellID == 47856 then
-        --跺脚判定
-        Data().TakeTower.stampCnt = Data().TakeTower.stampCnt + 1
-        if Data().TakeTower.stampCnt < 3 then
-            local curStamp = Data().TakeTower.stampData[entityID]
-            if curStamp ~= nil then
-                for job, guideType in pairs(Data().TakeTower.GuideTypes) do
-                    if guideType == curStamp then
-                        if Data().TakeTower.isDps1st then
-                            if MG.IndexOf(MG.JobPosName, job) <= 4 then
-                                Data().TakeTower.GuideTypes[job] = takeTowerType.Mid
-                            end
-                        else
-                            if MG.IndexOf(MG.JobPosName, job) > 4 then
-                                Data().TakeTower.GuideTypes[job] = takeTowerType.Mid
-                            end
-                        end
-                    end
-                end
-                if curStamp == takeTowerType.Left then
-                    for job, guideType in pairs(Data().TakeTower.GuideTypes) do
-                        if guideType == takeTowerType.LeftNear then
-                            Data().TakeTower.GuideTypes[job] = takeTowerType.Left
-                        end
-                    end
-                end
-                if curStamp == takeTowerType.Right then
-                    for job, guideType in pairs(Data().TakeTower.GuideTypes) do
-                        if guideType == takeTowerType.RightNear then
-                            Data().TakeTower.GuideTypes[job] = takeTowerType.Right
-                        end
-                    end
-                end
-            else
-                MG.Log('Stamp', '当前跺脚踩踏位置计算失败: stampCnt = ' .. Data().TakeTower.stampCnt)
-            end
-        end
-        if Data().TakeTower.stampCnt == 4 then
-            DM.ChangeState('P3TowerEnd')
-        end
-    elseif spellID == 47878 then
-        -- 分摊位置炸圈
-        DM.ChangeState('P3End')
-    end
+local function drawTowerGather()
+    local data, cfg = Data(), Cfg()
+    local tower = data and data.TakeTower
+    local process = tower and tower.gatherProcess
+    if not cfg or not canDraw(cfg) or (process ~= 1 and process ~= 2)
+            or DM.BeLowState('P3BlackHole4_2') or DM.OverState('P3TowerEnd') then return end
+    local color = tower.GuideTypes and tower.GuideTypes[MG.SelfPos] == takeTowerType.Mid
+    local brush = color and DM.greenDrawer or DM.yellowDrawer
+    local id = tower[process == 1 and 'firstEntity' or 'secondEntity']
+    local member = id and getLiveEntity(id, 'P3TowerGather', process == 1 and 'first' or 'second')
+    if brush and member then brush:addCircle(member.pos.x, MG.drawerY, member.pos.z, 6) end
 end
 
-Dmu_P3.OnAOECreate = function(aoeInfo)
-    if aoeInfo.aoeID == 47885 then
-        table.insert(Data().TakeTower.aoeCache, aoeInfo)
-        local aoeCnt = table.size(Data().TakeTower.aoeCache)
-        if 0 < aoeCnt and aoeCnt <= 8 then
-            if DM.BeLowState('P3AoePut1') then
-                DM.ChangeState('P3AoePut1')
-            end
-        elseif aoeCnt > 8 then
-            if DM.BeLowState('P3AoePut2') then
-                DM.ChangeState('P3AoePut2')
-            end
-        end
-        -- 绘制地面放置AOE描边
-        if Cfg().draw then
-            local inner
-            local out = aoeInfo.aoeLength
-            inner = out - 0.05
-            local drawer = MG.CreateDrawer(1, 0, 0, 1, 0, 0)
-            drawer:setRenderFlags(MG.Config.Main.DrawerType)
-            drawer:addTimedDonut(1000 * aoeInfo.duration, aoeInfo.x, MG.drawerY, aoeInfo.z, inner, out, 0, true)
-        end
-    elseif aoeInfo.aoeID == 47856 then
-        -- 计算跺脚顺序，AOE先出，后Cast
-        if Data().TakeTower.stampData == nil then
-            Data().TakeTower.stampData = {}
-        end
-        local curPos = { x = aoeInfo.x, y = aoeInfo.y, z = aoeInfo.z }
-        local disLeft = TensorCore.getDistance2d(curPos, Data().TakeTower.Left)
-        local disRight = TensorCore.getDistance2d(curPos, Data().TakeTower.Right)
-        if disLeft < disRight then
-            Data().TakeTower.stampData[aoeInfo.entityID] = takeTowerType.Left
-        else
-            Data().TakeTower.stampData[aoeInfo.entityID] = takeTowerType.Right
-        end
+local function towerOffsets(tower, h)
+    if not tower.Left or not tower.Right then
+        tower.Left = TensorCore.getPosInDirection(DM.Center, h - math.pi / 2, 10)
+        tower.Right = TensorCore.getPosInDirection(DM.Center, h + math.pi / 2, 10)
     end
+    tower.LeftNear = tower.LeftNear or tower.Left
+    tower.RightNear = tower.RightNear or tower.Right
 end
 
-local prepareTakeTowerGuides = function()
-    local takeTower = Data().TakeTower
-    if takeTower.isDps1st ~= nil or takeTower.firstEntity == nil then
-        return
-    end
-    local kefka = getLiveEntity(Data().Kefka and Data().Kefka.id, 'P3Tower', 'kefka')
-    if kefka == nil then
-        return
-    end
+local function prepareTakeTowerGuides(data, cfg)
+    local tower = data.TakeTower
+    if not tower or tower.isDps1st ~= nil or not tower.firstEntity or not MG.Party then return end
+    local boss = getLiveEntity(data.Kefka and data.Kefka.id, 'P3Tower', 'kefka')
+    if not boss or not finite(boss.pos.h) then return end
     local markJob
     for job, member in pairs(MG.Party) do
-        if takeTower.firstEntity == member.id then
-            markJob = job
-            break
-        end
+        if member.id == tower.firstEntity then markJob = job; break end
     end
-    if markJob == nil then
-        MG.LogOnce('P3Tower', 'first_target_not_in_party',
-                '踩塔指路等待：第一个分摊目标不在小队快照中', {
-                    entityID = takeTower.firstEntity,
-                })
+    if not markJob then
+        if MG.LogOnce then
+            MG.LogOnce('P3Tower', 'first_target_not_in_party', '踩塔指路等待：第一个分摊目标不在小队快照中',
+                    { entityID = tower.firstEntity })
+        end
         return
     end
-
-    local curDir = kefka.pos.h
-    if takeTower.Left == nil or takeTower.Right == nil then
-        takeTower.Left = TensorCore.getPosInDirection(DM.Center, curDir - math.pi / 2, 10)
-        takeTower.Right = TensorCore.getPosInDirection(DM.Center, curDir + math.pi / 2, 10)
-        takeTower.LeftNear = TensorCore.getPosInDirection(DM.Center, curDir - math.pi / 2, 10)
-        takeTower.RightNear = TensorCore.getPosInDirection(DM.Center, curDir + math.pi / 2, 10)
-    end
-    takeTower.isDps1st = MG.IndexOf(MG.JobPosName, markJob) > 4
-
-    -- 计算场基左右和面背方案对应的踩塔类型。
-    if Cfg().towerHeading == 1 then
-        if Cfg().towerGround == 1 then
-            takeTower.Types = {
-                MT = takeTowerType.Right, ST = takeTowerType.Left, H1 = takeTowerType.Right, H2 = takeTowerType.Left,
-                D1 = takeTowerType.Left, D3 = takeTowerType.Left, D2 = takeTowerType.Right, D4 = takeTowerType.Right,
-            }
-        else
-            takeTower.Types = {
-                MT = takeTowerType.Left, ST = takeTowerType.Right, H1 = takeTowerType.Left, H2 = takeTowerType.Right,
-                D1 = takeTowerType.Left, D3 = takeTowerType.Left, D2 = takeTowerType.Right, D4 = takeTowerType.Right,
-            }
-        end
-    elseif Cfg().towerGround == 1 then
-        takeTower.Types = {
-            MT = takeTowerType.Left, ST = takeTowerType.Right, H1 = takeTowerType.Left, H2 = takeTowerType.Right,
-            D1 = takeTowerType.Right, D3 = takeTowerType.Right, D2 = takeTowerType.Left, D4 = takeTowerType.Left,
-        }
-    else
-        takeTower.Types = {
-            MT = takeTowerType.Right, ST = takeTowerType.Left, H1 = takeTowerType.Right, H2 = takeTowerType.Left,
-            D1 = takeTowerType.Right, D3 = takeTowerType.Right, D2 = takeTowerType.Left, D4 = takeTowerType.Left,
-        }
-    end
-
-    takeTower.GuideTypes = {}
-    for job, takeType in pairs(takeTower.Types) do
-        local isSupport = MG.IndexOf(MG.JobPosName, job) <= 4
-        if isSupport == takeTower.isDps1st then
-            takeTower.GuideTypes[job] = takeType
-        else
-            takeTower.GuideTypes[job] = takeTowerType.Mid
-        end
+    towerOffsets(tower, boss.pos.h)
+    tower.isDps1st, tower.Types, tower.GuideTypes = not supports[markJob], {}, {}
+    local reverse, ground = cfg.towerHeading == 1, cfg.towerGround == 1
+    for _, job in ipairs(roles) do
+        local left
+        if supports[job] then left = (job == 'MT' or job == 'H1') ~= (reverse == ground)
+        else left = (job == 'D1' or job == 'D3') == reverse end
+        local side = left and takeTowerType.Left or takeTowerType.Right
+        tower.Types[job] = side
+        tower.GuideTypes[job] = ((supports[job] == true) == tower.isDps1st) and side or takeTowerType.Mid
     end
 end
 
-Dmu_P3.OnMarkerAdd = function(entityID, markerID)
-    if markIndex[markerID] ~= nil then
-        for job, member in pairs(MG.Party) do
-            if member.id == entityID then
-                Data().UltimaBlaster.Markers[job] = markerID
-                break
+local function towerShare(data)
+    local tower = data.TakeTower
+    if not tower then return end
+    local index = (tower.boomCount or 0) + 1
+    if index > 2 then return end
+    if index == 1 and tower.isDps1st ~= nil then
+        for job in pairs(tower.GuideTypes or empty) do
+            if (not supports[job]) == tower.isDps1st then
+                local near = nearByType[(tower.Types or empty)[job]]
+                if near then tower.GuideTypes[job] = near end
             end
         end
-        if Data().UltimaBlaster.StartTimer == 0 then
-            Data().UltimaBlaster.StartTimer = Now()
+    end
+    tower.boomCount, tower.gatherProcess = index, 0
+    local id = tower[index == 1 and 'firstEntity' or 'secondEntity']
+    local pos = posOf(currentEntity(id))
+    if not pos then
+        if MG.LogOnce then
+            MG.LogOnce('P3Tower', 'missing_boom_target_' .. index, '顶起AOE位置快照失败：结算时目标实体不可用',
+                    { index = index, entityID = id })
+        end
+        return
+    end
+    tower.boomPos = tower.boomPos or {}
+    tower.boomPos[index] = { x = pos.x, y = pos.y or 0, z = pos.z }
+    if MG.Log then MG.Log('P3Tower', '顶起AOE位置快照', { index = index, entityID = id, x = pos.x, z = pos.z }) end
+end
+
+local function stampTower(data, entityID)
+    local tower = data.TakeTower
+    if not tower then return end
+    tower.stampCnt = (tower.stampCnt or 0) + 1
+    if tower.stampCnt < 3 then
+        local side = (tower.stampData or empty)[entityID]
+        if side then
+            for job, takeType in pairs(tower.GuideTypes or empty) do
+                if takeType == side and (supports[job] == true) == tower.isDps1st then
+                    tower.GuideTypes[job] = takeTowerType.Mid
+                elseif takeType == nearByType[side] then
+                    tower.GuideTypes[job] = side
+                end
+            end
+        elseif MG.Log then
+            MG.Log('Stamp', '当前跺脚踩踏位置计算失败: stampCnt = ' .. tower.stampCnt)
         end
     end
-    if markerID == 161 and DM.OverState('P3BlackHole4_2', true) then
-        if Data().TakeTower.firstEntity == nil then
-            Data().TakeTower.firstEntity = entityID
-            Data().TakeTower.gatherProcess = 1
+    if tower.stampCnt == 4 then DM.ChangeState('P3TowerEnd') end
+end
+
+local putOffsets = { MT = -1, H1 = -1, ST = 1, H2 = 1, D1 = 3, D3 = 3, D2 = -3, D4 = -3 }
+local function guideTowerPut(data, cfg, first)
+    local mode, tower = cfg.takeTowerType, data.TakeTower
+    if not cfg.guide or (mode ~= 2 and mode ~= 3) or not tower or not MG.Party then return end
+    local key = first and 'Put1Pos' or 'Put2Pos'
+    local old = tower[key]
+    if old and table.size(old) >= 8 then guideTo(old); return end
+    for _, job in ipairs(roles) do if not MG.Party[job] then return end end
+    local heading
+    if not (first and mode == 2) then
+        local boss = getLiveEntity(data.Kefka and data.Kefka.id, 'P3Tower', first and 'put1_kefka' or 'put2_kefka')
+        if not boss or not finite(boss.pos.h) then return end
+        heading = boss.pos.h + (cfg.towerHeading == 1 and math.pi or 0)
+    end
+    local positions = {}
+    for _, job in ipairs(roles) do
+        if not heading then positions[job] = DM.Center
+        elseif first or mode == 2 then
+            positions[job] = TensorCore.getPosInDirection(DM.Center, heading + (supports[job] and 0 or math.pi), first and 9 or 8)
         else
-            Data().TakeTower.secondEntity = entityID
-            Data().TakeTower.gatherProcess = 2
+            local offset = putOffsets[job]
+            if supports[job] and cfg.towerGround ~= 1 then offset = -offset end
+            positions[job] = TensorCore.getPosInDirection(DM.Center, heading + offset * math.pi / 4, 13)
         end
-        prepareTakeTowerGuides()
+    end
+    tower[key] = positions
+    guideTo(positions)
+end
+
+local function guideTowerFinal(data, cfg)
+    local tower = data.TakeTower
+    if not cfg.guide or not tower then return end
+    if tower.isDps1st ~= nil then
+        tower.GuidePos = tower.GuidePos or {}
+        for job, kind in pairs(tower.GuideTypes or empty) do
+            tower.GuidePos[job] = kind == takeTowerType.Mid and DM.Center or tower[towerByType[kind]]
+        end
+    end
+    guideTo(tower.GuidePos)
+end
+
+local function autoTargetEx(data, cfg)
+    if not cfg.autoTargetEx or not data.ExDeath or not validID(data.ExDeath.id) or not Player or not Player.SetTarget then return end
+    local player = currentPlayer()
+    if not player or not validID(player.id) or not TensorCore.getBuff then return end
+    local buff = TensorCore.getBuff(player.id, 1602) or TensorCore.getBuff(player.id, 1603)
+    if not buff or not finite(buff.duration) or buff.duration > 10 then return end
+    local target = TensorCore.mGetTarget and TensorCore.mGetTarget()
+    if not target or target.id ~= data.ExDeath.id then Player:SetTarget(data.ExDeath.id) end
+end
+
+local channelBoss = { [49890] = 'Chaos', [49891] = 'ExDeath' }
+local blackHoleCast = {
+    [1] = 'P3BlackHole1_1', [3] = 'P3BlackHole1_2', [6] = 'P3BlackHole2_1', [9] = 'P3BlackHole2_2',
+    [12] = 'P3BlackHole2_3', [15] = 'P3BlackHole3_1', [18] = 'P3BlackHole3_2', [21] = 'P3BlackHole3_3',
+    [23] = 'P3BlackHole4_1', [24] = 'P3BlackHole4_2',
+}
+local timedChannels = { [47854] = 'LookUponMe', [47873] = 'DamningEdict', [47846] = 'SlapHappy', [47847] = 'SlapHappy' }
+
+function Dmu_P3.OnEntityChannel(entityID, spellID)
+    local data, cfg = Data(), Cfg()
+    if not data or not cfg then return end
+    local key = channelBoss[spellID]
+    local shape = timedChannels[spellID] and data[timedChannels[spellID]]
+    if key and validID(entityID) then
+        data[key] = currentEntity(entityID) or { id = entityID }
+        if DM.OverState('P3UltimaBlaster', true) and DM.ClearMarks then DM.ClearMarks() end
+    elseif shape then
+        shape.OnDraw, shape.Timer, shape.CasterId, shape.SkillId = true, Now(), entityID, spellID
+        if timedChannels[spellID] == 'SlapHappy' and validID(entityID) and not (data.Kefka and data.Kefka.id) then
+            data.Kefka = currentEntity(entityID) or { id = entityID }
+        end
+    elseif (spellID == 47869 or spellID == 47870) and data.Implosion then
+        data.Implosion.Timer, data.Implosion.OnDraw, data.Implosion.skillId = Now(), true, spellID
+    elseif spellID == 47891 and data.WacuumWave then
+        data.WacuumWave.Timer, data.WacuumWave.Start = Now(), true
+        if data.LockFace then data.LockFace.onDoing = true end
+    elseif spellID == 47890 and data.Elements and DM.InState('P3ElementsStart') then
+        data.Elements.bigCircleTimer, data.Elements.exCasting = Now(), true
+    elseif spellID == 47881 and data.ThunderIII then
+        data.ThunderIII.Timer, data.ThunderIII.Start = Now(), true
+    elseif spellID == 47872 and data.UmbraSmash then
+        data.UmbraSmash.Timer, data.UmbraSmash.Start = Now(), true
+    elseif (spellID == 50545 or spellID == 50546) and DM.BeLowState('P3BlackHoleStart') then
+        DM.ChangeState('P3BlackHoleStart')
+    elseif spellID == 47889 and canDraw(cfg) and DM.OverState('P3TowerEnd', true) then
+        if cfg.moveEffect == 1 then
+            local player = currentPlayer()
+            if player and player.id and AnyoneCore and GUI then
+                AnyoneCore.addTimedWorldTextOnEnt(6000, 'Move', player.id,
+                        GUI:ColorConvertFloat4ToU32(1, 1, 1, 1), true, 1.5, 2.5)
+            end
+        elseif Argus and Argus.addPlayerMarker then
+            Argus.addPlayerMarker(225)
+        end
     end
 end
 
--- 由上一轮激光的结算阶段区分轮次，即使漏掉整轮也不会错用下一轮实体。
-local blackHoleWave = {
-    P3BlackHoleStart = 1, P3BlackHole1_2 = 2,
-    P3BlackHole2_3 = 3, P3BlackHole3_3 = 4,
-}
+function Dmu_P3.OnEntityCast(entityID, spellID)
+    local data, cfg = Data(), Cfg()
+    if not data or not cfg then return end
+    if spellID == 47858 and DM.BeLowState('P3ElementsStart') then
+        DM.ChangeState('P3ElementsStart')
+    elseif spellID == 47843 and validID(entityID) and data.UltimaBlaster then
+        local lines = data.UltimaBlaster.Lines
+        for _, line in ipairs(lines) do if line.id == entityID then return end end
+        local entity = currentEntity(entityID)
+        if not entity and MG.LogOnce then
+            MG.LogOnce('P3UltimaBlaster', 'pending_line_' .. tostring(entityID), '终极双线实体尚未可用，已保留ID等待后续帧')
+        end
+        lines[#lines + 1] = entity or { id = entityID }
+    elseif spellID == 47868 and data.BlackHolds then
+        local black = data.BlackHolds
+        black.CastCnt = (black.CastCnt or 0) + 1
+        local state = blackHoleCast[black.CastCnt]
+        if state then DM.ChangeState(state) end
+    elseif spellID == 47875 then
+        towerShare(data)
+    elseif spellID == 47856 then
+        stampTower(data, entityID)
+    elseif spellID == 47878 then
+        DM.ChangeState('P3End')
+        Dmu_P3.ReleaseFace(true)
+    end
+end
 
-Dmu_P3.OnEntityAdd = function(entityID, _, contentID)
-    if contentID ~= 8343 or type(entityID) ~= 'number' or entityID <= 0 then return end
-    local data = Data().BlackHolds
-    if data.seen[entityID] then return end
-    data.seen[entityID] = true
-    local wave = blackHoleWave[DM.StateNames[MG.DancingMad.CurrentState]]
-    if not wave or data.closed[wave] then return end
-    local batch = data.pending
+function Dmu_P3.OnAOECreate(aoe)
+    local data, cfg = Data(), Cfg()
+    local tower = data and data.TakeTower
+    if not cfg or not tower or not aoe then return end
+    if aoe.aoeID == 47885 then
+        local events = tower.aoeCache or {}
+        tower.aoeCache = events
+        events[#events + 1] = aoe
+        local state = #events <= 8 and 'P3AoePut1' or 'P3AoePut2'
+        if DM.BeLowState(state) then DM.ChangeState(state) end
+        if canDraw(cfg) and MG.CreateDrawer and finite(aoe.x) and finite(aoe.z) and finite(aoe.aoeLength) and finite(aoe.duration) then
+            local brush = MG.CreateDrawer(1, 0, 0, 1, 0, 0)
+            if not brush then return end
+            local main = MG.Config and MG.Config.Main
+            if main and main.DrawerType ~= nil and brush.setRenderFlags then brush:setRenderFlags(main.DrawerType) end
+            local radius = aoe.aoeLength
+            brush:addTimedDonut(1000 * aoe.duration, aoe.x, MG.drawerY, aoe.z, radius - 0.05, radius, 0, true)
+        end
+    elseif aoe.aoeID == 47856 and validID(aoe.entityID) and finite(aoe.x) and finite(aoe.z) then
+        if not tower.Left or not tower.Right then
+            local kefka = getLiveEntity(data.Kefka and data.Kefka.id, 'P3Tower', 'stamp_kefka')
+            if not kefka or not finite(kefka.pos.h) then return end
+            towerOffsets(tower, kefka.pos.h)
+        end
+        local left = TensorCore.getDistance2d(aoe, tower.Left)
+        local right = TensorCore.getDistance2d(aoe, tower.Right)
+        if not finite(left) or not finite(right) then return end
+        tower.stampData = tower.stampData or {}
+        tower.stampData[aoe.entityID] = left < right and takeTowerType.Left or takeTowerType.Right
+    end
+end
+
+function Dmu_P3.OnMarkerAdd(entityID, markerID)
+    local data, cfg = Data(), Cfg()
+    if not data or not cfg or not validID(entityID) then return end
+    local ultima, tower = data.UltimaBlaster, data.TakeTower
+    if markIndex[markerID] and ultima then
+        for job, member in pairs(MG.Party or empty) do
+            if member.id == entityID then ultima.Markers[job] = markerID; break end
+        end
+        if ultima.StartTimer == 0 then ultima.StartTimer = Now() end
+    elseif markerID == 161 and tower and DM.OverState('P3BlackHole4_2', true) then
+        if not tower.firstEntity then tower.firstEntity, tower.gatherProcess = entityID, 1
+        else tower.secondEntity, tower.gatherProcess = entityID, 2 end
+        prepareTakeTowerGuides(data, cfg)
+    end
+end
+
+-- 由上一轮激光的结算阶段区分轮次，漏掉一整轮也不能错用下一轮实体。
+local blackHoleWave = { P3BlackHoleStart = 1, P3BlackHole1_2 = 2, P3BlackHole2_3 = 3, P3BlackHole3_3 = 4 }
+
+function Dmu_P3.OnEntityAdd(entityID, _, contentID)
+    local data = Data()
+    local black = data and data.BlackHolds
+    if not Cfg() or not black or contentID ~= 8343 or not validID(entityID) then return end
+    if black.seen[entityID] then return end
+    black.seen[entityID] = true
+    local wave = blackHoleWave[stateName()]
+    if not wave or black.closed[wave] then return end
+    local batch = black.pending
     if not batch or batch.wave ~= wave then
         batch = { wave = wave, start = Now(), ids = {}, count = 0 }
-        data.pending = batch
+        black.pending = batch
     end
-    batch.ids[entityID] = true
-    batch.count = batch.count + 1
+    batch.ids[entityID], batch.count = true, batch.count + 1
 end
 
 local function resolveBlackHoles()
-    local data = Data().BlackHolds
-    local batch = data.pending
+    local data = Data()
+    local black = data and data.BlackHolds
+    local batch = black and black.pending
     if not batch then return end
     local wave = batch.wave
-    if TimeSince(batch.start) > 1500 or batch.count > 11
-            or blackHoleWave[DM.StateNames[MG.DancingMad.CurrentState]] ~= wave then
-        data.pending, data.closed[wave] = nil, true
-        MG.LogOnce('P3BlackHole', 'incomplete_' .. wave, '本轮黑洞未能确认，已清除待解析实体',
-                { wave = wave, events = batch.count })
+    if TimeSince(batch.start) > 1500 or batch.count > 11 or blackHoleWave[stateName()] ~= wave then
+        black.pending, black.closed[wave] = nil, true
+        if MG.LogOnce then
+            MG.LogOnce('P3BlackHole', 'incomplete_' .. wave, '本轮黑洞未能确认，已清除待解析实体',
+                    { wave = wave, events = batch.count })
+        end
     elseif batch.count == 11 then
-        local frame = currentBlackHoles(batch.ids)
+        local frame = currentBlackHoles(batch.ids, nil, batch.start + 1501)
         if frame.count ~= 11 then return end
-        data.pending, data.closed[wave] = nil, true
-        data.wave, data.Object[wave] = wave, batch.ids
-        MG.Info('第' .. wave .. '轮黑洞')
+        black.pending, black.closed[wave] = nil, true
+        black.wave, black.Object[wave] = wave, batch.ids
+        if MG.Info then MG.Info('第' .. wave .. '轮黑洞') end
         DM.ChangeState('P3BlackHoleAppear' .. wave)
         return frame
     end
 end
 
-Dmu_P3.Update = function()
-    local blackHoles = resolveBlackHoles()
-    getBoss()
-    lockFaceCheck()
-    loadMarkPlayer()
-    drawThunderIII()
-    drawSlapHappy()
-    drawLookUponMe()
-    drawDamningEdict()
-    blackHoles = drawBlackHole(blackHoles)
-    drawImplosion()
-    drawTowerHeading()
-    drawTowerGather()
-    autoTargetEx()
-    prepareTakeTowerGuides()
-    if Data().Elements.bigCircleTimer > 0 then
-        if TimeSince(Data().Elements.bigCircleTimer) < 8500 then
-            local boss = getLiveEntity(Data().ExDeath and Data().ExDeath.id, 'P3Elements', 'big_circle_boss')
-            if boss ~= nil then
-                DM.purpleDrawer:addCircle(boss.pos.x, MG.drawerY, boss.pos.z, 15)
+local function buildElementGuides(elements, cfg, reads)
+    if not (posOf(elements.Fire) and posOf(elements.Water) and posOf(elements.Wind)) or not MG.Party then return end
+    if elements.Guide1 and elements.Guide2 and table.size(elements.Guide1) >= 8 and table.size(elements.Guide2) >= 8 then
+        if cfg.guide then guideTo(elements.exCasting and elements.Guide2 or elements.Guide1) end
+        return
+    end
+    local owners = {}
+    for job, member in pairs(MG.Party) do
+        local buff = getElementBuff(reads, member.id, 1600)
+        if buff and finite(buff.duration) then
+            if elements.LongBuff == 0 or elements.ShortBuff == 0 then
+                elements.LongBuff, elements.ShortBuff = 1600, 1601
+                if buff.duration <= 30 then elements.LongBuff, elements.ShortBuff = 1601, 1600 end
             end
-        else
-            Data().Elements.bigCircleTimer = 0
+            owners[#owners + 1] = job
         end
     end
-    -- 第一波buff判定前
-    local elementBuffReads
-    if DM.InState('P3ElementsStart') then
-        elementBuffReads = {}
-        local short = Data().Elements.ShortBuff
-        if short > 0 and not anyHasElementBuff(elementBuffReads, short) then
-            DM.ChangeState('P3ElementsBuff1')
-        end
-        readElementObjects(Data().Elements)
-        if Data().Elements.Fire ~= nil
-                and Data().Elements.Water ~= nil
-                and Data().Elements.Wind ~= nil
-        then
-            if Data().Elements.Guide1 == nil
-                    or Data().Elements.Guide2 == nil
-                    or table.size(Data().Elements.Guide1) < 8
-                    or table.size(Data().Elements.Guide2) < 8
-            then
-                Data().Elements.Guide1 = {}
-                Data().Elements.Guide2 = {}
-                local dir = TensorCore.getHeadingToTarget(DM.Center, Data().Elements.Fire.pos)
-                Data().Elements.exPull = TensorCore.getPosInDirection(DM.Center, dir + math.pi, 19)
-                Data().Elements.chaosPull = TensorCore.getPosInDirection(DM.Center, dir, 19)
-                Data().Elements.gather = TensorCore.getPosInDirection(DM.Center, dir, 17)
-                local dis1 = TensorCore.getPosInDirection(DM.Center, dir + math.pi / 4, 10)
-                local dis2 = TensorCore.getPosInDirection(DM.Center, dir - math.pi / 4, 10)
-                --判定时候站位
-                Data().Elements.FireBuff = {}
-                for job, ent in pairs(MG.Party) do
-                    local fireBuff = getElementBuff(elementBuffReads, ent.id, 1600)
-                    if fireBuff ~= nil then
-                        if Data().Elements.LongBuff == 0 or Data().Elements.ShortBuff == 0 then
-                            if fireBuff.duration > 30 then
-                                Data().Elements.LongBuff = 1600
-                                Data().Elements.ShortBuff = 1601
-                            else
-                                Data().Elements.LongBuff = 1601
-                                Data().Elements.ShortBuff = 1600
-                            end
-                        end
-                        table.insert(Data().Elements.FireBuff, job)
-                    else
-                        Data().Elements.Guide2[job] = Data().Elements.gather
-                    end
+    if #owners ~= 2 or not MG.Party.MT or not validID(MG.Party.MT.id) or table.size(MG.Party) < 8 then return end
+    local priority = priorityIndices(cfg.fireBuffOrder)
+    table.sort(owners, function(a, b)
+        local left, right = priority[a] or math.huge, priority[b] or math.huge
+        if left == right then return a < b end
+        return left < right
+    end)
+    local dir = TensorCore.getHeadingToTarget(DM.Center, elements.Fire.pos)
+    local chaos = TensorCore.getPosInDirection(DM.Center, dir, 19)
+    local exdeath = TensorCore.getPosInDirection(DM.Center, dir + math.pi, 19)
+    local gather = TensorCore.getPosInDirection(DM.Center, dir, 17)
+    local before, after = {}, {}
+    for job in pairs(MG.Party) do after[job] = gather end
+    after[owners[1]] = TensorCore.getPosInDirection(DM.Center, dir + math.pi / 4, 10)
+    after[owners[2]] = TensorCore.getPosInDirection(DM.Center, dir - math.pi / 4, 10)
+    for job, pos in pairs(after) do before[job] = pos end
+    local mtEx = TensorCore.hasBuff and TensorCore.hasBuff(MG.Party.MT.id, 4194)
+    before.MT, before.ST = mtEx and exdeath or chaos, mtEx and chaos or exdeath
+    elements.exPull, elements.chaosPull, elements.gather = exdeath, chaos, gather
+    elements.FireBuff, elements.Guide1, elements.Guide2 = owners, before, after
+end
+
+local function elementsStart(data, cfg, reads)
+    local elements = data.Elements
+    if not elements then return end
+    local short = elements.ShortBuff
+    if short and short > 0 and not anyHasElementBuff(reads, short) then DM.ChangeState('P3ElementsBuff1') end
+    readElementObjects(elements)
+    buildElementGuides(elements, cfg, reads)
+end
+
+local function firstElementBuff(data, _, reads)
+    local long = data.Elements and data.Elements.LongBuff
+    if long and long > 0 and not anyHasElementBuff(reads, long) then DM.ChangeState('P3ElementsBuff2') end
+end
+
+local kickDirections = {
+    { MT = -3, H1 = -1, H2 = 1, ST = 3, D3 = -3, D1 = -1, D2 = 1, D4 = 3 },
+    { MT = 0, H1 = -2, H2 = 2, ST = 0, D3 = -2, D1 = 0, D2 = 0, D4 = 2 },
+    { MT = 0, H1 = 0, H2 = 0, ST = 0, D3 = 0, D1 = 0, D2 = 0, D4 = 0 },
+}
+local longKick = { ST = 15, D2 = 15, MT = 5, D1 = 5 }
+
+local function vacuumWave(data, cfg)
+    local wave = data.WacuumWave
+    if not wave or not wave.Start or not wave.Timer or wave.Timer == 0 then return end
+    local elapsed = TimeSince(wave.Timer)
+    if elapsed < 7700 then
+        if not cfg.guide and (not canDraw(cfg) or elapsed <= 4000) then return end
+        local boss = getLiveEntity(data.ExDeath and data.ExDeath.id, 'P3VacuumWave', 'exdeath')
+        if not boss then return end
+        local directions = kickDirections[cfg.kickType]
+        if cfg.guide and directions and MG.Party and not (wave.BeforeKick and wave.AfterKick) then
+            local before, after = {}, {}
+            local h = TensorCore.getHeadingToTarget(boss.pos, DM.Center)
+            for job in pairs(MG.Party) do
+                local offset = directions[job]
+                if offset then
+                    local direction = h + math.pi * offset / 8
+                    local length = cfg.kickType == 3 and 15 or cfg.kickType == 2 and (longKick[job] or 12) or 12
+                    before[job] = TensorCore.getPosInDirection(boss.pos, direction, 4)
+                    after[job] = TensorCore.getPosInDirection(boss.pos, direction, length)
                 end
-                table.sort(Data().Elements.FireBuff, function(a, b)
-                    return MG.IndexOf(Cfg().fireBuffOrder, a) < MG.IndexOf(Cfg().fireBuffOrder, b)
+            end
+            if next(before) then wave.BeforeKick, wave.AfterKick = before, after end
+        end
+        if canDraw(cfg) and elapsed > 4000 and DM.greenDrawer then
+            local pos = posOf(currentPlayer())
+            if pos then
+                DM.greenDrawer:addArrow(pos.x, MG.drawerY, pos.z, TensorCore.getHeadingToTarget(boss.pos, pos), 9.6, 0.2, 0.4, 0.2, true)
+            end
+        end
+        if cfg.guide then guideTo(wave.BeforeKick) end
+    elseif elapsed < 12700 then
+        if canDraw(cfg) and MG.OnCurrentPartyDo then
+            local brush = drawer('Dmu_P3.Update.3', 0.1, 0.5, 0, 0.1, 2, 0.1)
+            if brush then
+                MG.OnCurrentPartyDo(function(_, member)
+                    local pos = posOf(member)
+                    if pos then brush:addCircle(pos.x, MG.drawerY, pos.z, 6) end
                 end)
-                Data().Elements.Guide2[Data().Elements.FireBuff[1]] = dis1
-                Data().Elements.Guide2[Data().Elements.FireBuff[2]] = dis2
-                -- 这里将最终指路进行拷贝，修改MT ST的初始位置
-                Data().Elements.Guide1 = table.deepcopy(Data().Elements.Guide2)
-                if TensorCore.hasBuff(MG.Party.MT.id, 4194) then
-                    Data().Elements.Guide1.ST = Data().Elements.chaosPull
-                    Data().Elements.Guide1.MT = Data().Elements.exPull
-                else
-                    Data().Elements.Guide1.ST = Data().Elements.exPull
-                    Data().Elements.Guide1.MT = Data().Elements.chaosPull
-                end
-            else
-                if Cfg().guide then
-                    -- 这里以exDeath读条为分界
-                    if Data().Elements.exCasting then
-                        MG.FrameMultiD(Data().Elements.Guide2)
-                    else
-                        MG.FrameMultiD(Data().Elements.Guide1)
-                    end
-                end
+            end
+        end
+        if cfg.guide then guideTo(wave.AfterKick) end
+    end
+end
+
+local function secondElementBuff(data, cfg)
+    if MG.IsAnyMemberHasBuff and MG.IsAnyMemberHasBuff(1052) then DM.ChangeState('P3UltimaBlaster') end
+    local jump = data.UmbraSmash
+    if jump then
+        local elapsed = jump.Start and TimeSince(jump.Timer) or 0
+        if canDraw(cfg) and elapsed < 5400 then
+            local farthest, pos
+            local aiming = elapsed < 30
+            if aiming or not jump.drawPos then farthest = farthestFromChaos(data) end
+            if farthest and aiming then jump.LeadPlayer = jump.LeadPlayer or farthest; pos = farthest.pos
+            elseif not aiming then jump.drawPos = jump.drawPos or farthest and farthest.pos; pos = jump.drawPos end
+            if pos then
+                local brush = drawer(aiming and 'Dmu_P3.Update.1' or 'Dmu_P3.Update.2', 1, 0, 0, 0.3, 2, 10)
+                if brush then brush:addCircle(pos.x, MG.drawerY, pos.z, 19) end
+            end
+        end
+        if not jump.LeadEnd then
+            local pos = data.Elements and data.Elements.exPull
+            if elapsed > 300 then jump.LeadEnd = true
+            elseif cfg.guide and pos and MG.FrameDirect
+                    and (cfg.superJump == 1 and MG.SelfPos == 'D3' or cfg.superJump == 2 and MG.SelfPos == 'D4') then
+                MG.FrameDirect(pos.x, pos.z)
             end
         end
     end
+    vacuumWave(data, cfg)
+end
 
-    -- 画水火判定
-    if DM.OverState('P3ElementsStart', true)
-            and DM.BeLowState('P3ElementsBuff2', true)
-            and not Data().Elements.Buff2End then
-        if Data().Elements.ShortBuff > 0 and Data().Elements.LongBuff > 0 then
-            elementBuffReads = elementBuffReads or {}
-            if Data().Elements.Buff1End then
-                drawFireWater(Data().Elements.LongBuff, elementBuffReads)
-            else
-                drawFireWater(Data().Elements.ShortBuff, elementBuffReads)
+local function ultimaBlaster(data, cfg)
+    local ultima = data.UltimaBlaster
+    if not ultima then return end
+    if ultima.StartTimer and ultima.StartTimer ~= 0 and TimeSince(ultima.StartTimer) > 14000 then
+        DM.ChangeState('P3BlackHolePre')
+    end
+    if not cfg.guide and not canDraw(cfg) then return end
+    local lines, marks = ultima.Lines, ultima.Markers
+    if not ultima.DrawData and lines[1] and lines[2] and next(marks) then
+        local first = getLiveEntity(lines[1].id, 'P3UltimaBlaster', 'line_1')
+        local second = getLiveEntity(lines[2].id, 'P3UltimaBlaster', 'line_2')
+        if first and second then
+            local dir = TensorCore.getHeadingToTarget(DM.Center, first.pos)
+            local sign = MG.GetClock(first.pos, second.pos) and 1 or -1
+            local positions = {}
+            for i = 1, 8 do
+                local heading = dir + sign * (i - 1) * math.pi / 4
+                positions[i] = { from = TensorCore.getPosInDirection(DM.Center, heading, 20),
+                    target = TensorCore.getPosInDirection(DM.Center, heading + math.pi + sign * math.pi / 8, 19) }
+            end
+            ultima.DrawData = positions
+        end
+    end
+    if not ultima.DrawData then return end
+    ultima.GuideData, ultima.guideMarkerByJob = ultima.GuideData or {}, ultima.guideMarkerByJob or {}
+    for job, member in pairs(MG.Party or empty) do
+        local marker = marks[job]
+        local entry = ultima.DrawData[markIndex[marker]]
+        if cfg.guide and ultima.guideMarkerByJob[job] ~= marker then
+            ultima.GuideData[job] = entry and entry.target
+            ultima.guideMarkerByJob[job] = marker
+        end
+        if canDraw(cfg) and entry then
+            local pos = posOf(currentEntity(member.id))
+            local brush = pos and drawer('Dmu_P3.Update.4', 0, 0.5, 1, 0.3, 2, 1.5)
+            if brush then
+                local from = entry.from
+                brush:addRect(from.x, MG.drawerY, from.z, 40, 10, TensorCore.getHeadingToTarget(from, pos))
             end
         end
     end
+    if cfg.guide then guideTo(ultima.GuideData) end
+end
 
-    -- 第一波BUFF判定后
-    if DM.InState('P3ElementsBuff1') then
-        elementBuffReads = elementBuffReads or {}
-        local long = Data().Elements.LongBuff
-        if long > 0 and not anyHasElementBuff(elementBuffReads, long) then
-            DM.ChangeState('P3ElementsBuff2')
-        end
+local function prioritySelfMark(mark, cfg, player)
+    local buff = getBuffType(player)
+    local group = markGroup[buff]
+    if not group or not MG.Party or not TensorCore.hasBuff then return end
+    local same, priority = {}, priorityIndices(cfg.markOrderSelf)
+    for job, member in pairs(MG.Party) do
+        if validID(member.id) and TensorCore.hasBuff(member.id, buff) then same[#same + 1] = job end
     end
-    -- 第二波buff判定后，检测风buff情况，以player为参考
-    if DM.InState('P3ElementsBuff2') then
-        if MG.IsAnyMemberHasBuff(1052) then
-            DM.ChangeState('P3UltimaBlaster')
-        end
-        --绘制超级跳范围
-        if Cfg().draw then
-            if not Data().UmbraSmash.Start or TimeSince(Data().UmbraSmash.Timer) < 30 then
-                local farest = getFarestFromChaos()
-                if farest ~= nil then
-                    if Data().UmbraSmash.LeadPlayer == nil then
-                        Data().UmbraSmash.LeadPlayer = farest
-                    end
-                    MG.GetFrameDrawer(frameDrawers, 'Dmu_P3.Update.1', 1, 0, 0, 0.3, 2, 10)
-                      :addCircle(farest.pos.x, MG.drawerY, farest.pos.z, 19)
-                end
-            else
-                if TimeSince(Data().UmbraSmash.Timer) < umbraSmashDrawDuration then
-                    if Data().UmbraSmash.drawPos == nil then
-                        local farest = getFarestFromChaos()
-                        if farest ~= nil then
-                            Data().UmbraSmash.drawPos = farest.pos
-                        end
-                    end
-                    local pos = Data().UmbraSmash.drawPos
-                    if pos ~= nil then
-                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P3.Update.2', 1, 0, 0, 0.3, 2, 10)
-                          :addCircle(pos.x, MG.drawerY, pos.z, 19)
-                    end
-                end
-            end
-        end
-        --指路超级跳引导
-        if not Data().UmbraSmash.LeadEnd then
-            if Data().UmbraSmash.Start
-                    and Data().UmbraSmash.Timer ~= 0
-                    and TimeSince(Data().UmbraSmash.Timer) > 300 then
-                Data().UmbraSmash.LeadEnd = true
-            elseif Cfg().guide then
-                if Cfg().superJump == 1 and MG.SelfPos == 'D3'
-                        or Cfg().superJump == 2 and MG.SelfPos == 'D4'
-                then
-                    MG.FrameDirect(Data().Elements.exPull.x, Data().Elements.exPull.z)
-                end
-            end
-        end
-        -- 本阶段绘图，超级跳 击退，风圈
-        if Data().WacuumWave.Start and Data().WacuumWave.Timer ~= 0 then
-            -- 画击退箭头
-            local timeSince = TimeSince(Data().WacuumWave.Timer)
-            if timeSince < 7700 then
-                local player = currentPlayer()
-                local curEx = getLiveEntity(Data().ExDeath and Data().ExDeath.id, 'P3VacuumWave', 'exdeath')
-                if player == nil or player.pos == nil or curEx == nil then
-                    return
-                end
-                if Data().WacuumWave.BeforeKick == nil or Data().WacuumWave.AfterKick == nil then
-                    Data().WacuumWave.BeforeKick = {}
-                    Data().WacuumWave.AfterKick = {}
-                    local dirTable
-                    if Cfg().kickType == 1 then
-                        -- THHT
-                        dirTable = { MT = -math.pi * 3 / 8, H1 = -math.pi / 8, H2 = math.pi / 8, ST = math.pi * 3 / 8,
-                                     D3 = -math.pi * 3 / 8, D1 = -math.pi / 8, D2 = math.pi / 8, D4 = math.pi * 3 / 8 }
-                    elseif Cfg().kickType == 2 then
-                        -- HTH
-                        dirTable = { H1 = -math.pi / 4, MT = 0, ST = 0, H2 = math.pi / 4,
-                                     D3 = -math.pi / 4, D1 = 0, D2 = 0, D4 = math.pi / 4, }
-                    elseif Cfg().kickType == 3 then
-                        dirTable = { H1 = 0, MT = 0, ST = 0, H2 = 0,
-                                     D3 = 0, D1 = 0, D2 = 0, D4 = 0 }
-                    end
-                    local exDeath = curEx
-                    if exDeath then
-                        local dir = TensorCore.getHeadingToTarget(exDeath.pos, DM.Center)
-                        for job, v in pairs(MG.Party) do
-                            local curDir = dir + dirTable[job]
-                            Data().WacuumWave.BeforeKick[job] = TensorCore.getPosInDirection(exDeath.pos, curDir, 4)
-                            -- 这个做特特殊处理
-                            if Cfg().kickType == 3 then
-                                Data().WacuumWave.AfterKick[job] = TensorCore.getPosInDirection(exDeath.pos, curDir, 15)
-                            elseif Cfg().kickType == 2 then
-                                if job == 'ST' or job == 'D2' then
-                                    Data().WacuumWave.AfterKick[job] = TensorCore.getPosInDirection(exDeath.pos, curDir, 15)
-                                elseif job == 'MT' or job == 'D1' then
-                                    Data().WacuumWave.AfterKick[job] = TensorCore.getPosInDirection(exDeath.pos, curDir, 5)
-                                else
-                                    Data().WacuumWave.AfterKick[job] = TensorCore.getPosInDirection(exDeath.pos, curDir, 12)
-                                end
-                            else
-                                Data().WacuumWave.AfterKick[job] = TensorCore.getPosInDirection(exDeath.pos, curDir, 12)
-                            end
-                        end
-                    end
-                end
-                if Cfg().draw and timeSince > 4000 then
-                    DM.greenDrawer:addArrow(
-                            player.pos.x, MG.drawerY, player.pos.z,
-                            TensorCore.getHeadingToTarget(curEx.pos, player.pos),
-                            9.6, 0.2, 0.4, 0.2, true
-                    )
-                end
-                if Cfg().guide and table.size(Data().WacuumWave.BeforeKick) > 0 then
-                    MG.FrameMultiD(Data().WacuumWave.BeforeKick)
-                end
-            elseif timeSince < 12700 then
-                if Cfg().draw then
-                    local drawer = MG.GetFrameDrawer(frameDrawers, 'Dmu_P3.Update.3', 0.1, 0.5, 0, 0.1, 2, 0.1)
-                    MG.OnCurrentPartyDo(function(job, member)
-                        drawer:addCircle(member.pos.x, MG.drawerY, member.pos.z, 6)
-                    end)
-                end
-                if table.size(Data().WacuumWave.AfterKick) > 0 then
-                    MG.FrameMultiD(Data().WacuumWave.AfterKick)
-                end
-            end
-        end
-    end
-
-    if DM.InState('P3UltimaBlaster') then
-        if Data().UltimaBlaster.StartTimer ~= 0 and TimeSince(Data().UltimaBlaster.StartTimer) > 14000 then
-            DM.ChangeState('P3BlackHolePre')
-        end
-        if Data().UltimaBlaster.GuideData == nil or table.size(Data().UltimaBlaster.GuideData) < 8 then
-            if table.size(Data().UltimaBlaster.Lines) >= 2 and table.size(Data().UltimaBlaster.Markers) > 0 then
-                local line = Data().UltimaBlaster.Lines
-                local firstLine = getLiveEntity(line[1].id, 'P3UltimaBlaster', 'line_1')
-                local secondLine = getLiveEntity(line[2].id, 'P3UltimaBlaster', 'line_2')
-                if firstLine ~= nil and secondLine ~= nil then
-                    line[1] = firstLine
-                    line[2] = secondLine
-                    Data().UltimaBlaster.GuideData = {}
-                    Data().UltimaBlaster.DrawData = {}
-                    local dir = TensorCore.getHeadingToTarget(DM.Center, line[1].pos)
-                    if MG.GetClock(line[1].pos, line[2].pos) then
-                        for i = 1, 8 do
-                            local curDir = dir + (i - 1) * math.pi / 4
-                            local curPos = TensorCore.getPosInDirection(DM.Center, curDir, 20)
-                            local aimPos = TensorCore.getPosInDirection(DM.Center, curDir + math.pi + math.pi / 8, 19)
-                            Data().UltimaBlaster.DrawData[i] = { from = curPos, target = aimPos }
-                        end
-                    else
-                        for i = 1, 8 do
-                            local curDir = dir - (i - 1) * math.pi / 4
-                            local curPos = TensorCore.getPosInDirection(DM.Center, curDir, 20)
-                            local aimPos = TensorCore.getPosInDirection(DM.Center, curDir + math.pi - math.pi / 8, 19)
-                            Data().UltimaBlaster.DrawData[i] = { from = curPos, target = aimPos }
-                        end
-                    end
-                    for job, _ in pairs(MG.Party) do
-                        local curMark = Data().UltimaBlaster.Markers[job]
-                        if curMark ~= nil then
-                            local curIndex = markIndex[curMark]
-                            local drawData = Data().UltimaBlaster.DrawData[curIndex]
-                            if drawData ~= nil then
-                                Data().UltimaBlaster.GuideData[job] = drawData.target
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        if Cfg().draw and type(Data().UltimaBlaster.DrawData) == 'table' then
-            for job, member in pairs(MG.Party) do
-                local curMark = Data().UltimaBlaster.Markers[job]
-                local curIndex = markIndex[curMark]
-                local curDrawData = Data().UltimaBlaster.DrawData[curIndex]
-                if curDrawData ~= nil then
-                    local curMember = currentEntity(member.id)
-                    if curMember ~= nil and curMember.pos ~= nil then
-                        local dir = TensorCore.getHeadingToTarget(curDrawData.from, curMember.pos)
-                        MG.GetFrameDrawer(frameDrawers, 'Dmu_P3.Update.4', 0, 0.5, 1, 0.3, 2, 1.5)
-                          :addRect(curDrawData.from.x, MG.drawerY, curDrawData.from.z, 40, 10, dir)
-                    end
-                end
-            end
-        end
-        if Cfg().guide
-                and Data().UltimaBlaster.GuideData ~= nil
-                and table.size(Data().UltimaBlaster.GuideData) > 0 then
-            MG.FrameMultiD(Data().UltimaBlaster.GuideData)
-        end
-    end
-
-    if DM.InState('P3BlackHoleStart') then
-        if Cfg().markType ~= 1 and not Data().Mark.Finish then
-            if Cfg().markType == 5 then
-                markSelfFill()
-            elseif Cfg().markType == 2 or Cfg().markType == 4 then
-                if Cfg().delayMark then
-                    MG.OnCurrentPartyDo(function(_, member)
-                        if member.marker ~= nil and member.marker > 0 then
-                            Data().Mark.AnyHasMark = true
-                            return true
-                        end
-                    end)
-                end
-                if not Cfg().delayMark or Data().Mark.AnyHasMark then
-                    if Cfg().markType == 2 then
-                        if Data().Mark.JobDelay == nil then
-                            Data().Mark.JobDelay = (MG.IndexOf(MG.JobPosName, MG.SelfPos) - 1) * 200
-                        end
-                        if Data().Mark.JobDelayTimer == 0 then
-                            Data().Mark.JobDelayTimer = Now()
-                        elseif TimeSince(Data().Mark.JobDelayTimer) > Data().Mark.JobDelay then
-                            markSelfMacro()
-                            if Data().Mark.SelfType ~= 0 then
-                                Data().Mark.Finish = true
-                            end
-                        end
-                    else
-                        -- 获取自己的类型
-                        local player = currentPlayer()
-                        local buffType = getBuffType(player)
-                        if buffType ~= 0 then
-                            local sameBuff = {}
-                            for job, member in pairs(MG.Party) do
-                                if TensorCore.hasBuff(member.id, buffType) then
-                                    table.insert(sameBuff, job)
-                                end
-                            end
-                            table.sort(sameBuff, function(a, b)
-                                return MG.IndexOf(Cfg().markOrderSelf, a) < MG.IndexOf(Cfg().markOrderSelf, b)
-                            end)
-                            local markType
-                            if buffType == 3004 then
-                                markType = 'attack'
-                            elseif buffType == 3005 then
-                                markType = 'bind'
-                            elseif buffType == 3006 then
-                                markType = 'stop'
-                            end
-                            if markType ~= nil then
-                                local selfMark = markType .. tostring(MG.IndexOf(sameBuff, MG.SelfPos))
-                                SendTextCommand('/mk ' .. selfMark .. ' <me>')
-                                MG.Info('当前为优先级摇号模式，计算结果为：' .. selfMark)
-                                Data().Mark.Finish = true
-                            end
-                        end
-                    end
-                end
-            elseif Cfg().markType == 3 then
-                local buffMap = {}
-                -- 开始检查全队buff
-                for job, member in pairs(MG.Party) do
-                    local buffType = getBuffType(member)
-                    if buffType ~= 0 then
-                        buffMap[job] = buffType
-                    end
-                end
-                -- 全队都有buff
-                if table.size(buffMap) >= 8 then
-                    Data().Mark.BuffTypeMap = buffMap
-                    for i = 1, #Cfg().markOrder do
-                        local job = Cfg().markOrder[i]
-                        local curMember = MG.Party[job]
-                        local buffType = buffMap[job]
-                        local curMarkId
-                        if buffType == 3004 then
-                            curMarkId = MG.HeadMark.Attack1 + Data().Mark.MarkCnt[buffType]
-                        elseif buffType == 3005 then
-                            curMarkId = MG.HeadMark.Bind1 + Data().Mark.MarkCnt[buffType]
-                        elseif buffType == 3006 then
-                            curMarkId = MG.HeadMark.Stop1 + Data().Mark.MarkCnt[buffType]
-                        end
-                        MG.MarkParty(curMarkId, curMember.id)
-                        Data().Mark.MarkCnt[buffType] = Data().Mark.MarkCnt[buffType] + 1
-                        if MG.IsVideo() then
-                            --如果回放，直接输出出来方便debug
-                            MG.Info('对' .. curMember.name .. '标注了“' .. MG.GetHeadMarkCN(curMarkId) .. '”标记。')
-                        end
-                    end
-                    Data().Mark.Finish = true
-                end
-            end
-        end
-    end
-    if Cfg().guide then
-        --第一轮黑洞
-        if Cfg().takeLineAttack12 then
-            if DM.InState('P3BlackHoleAppear1') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Attack2 }, 1)
-            end
-            if DM.InState('P3BlackHole1_1') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Attack1, MG.HeadMark.Attack1 }, 2, true)
-            end
-        else
-            if DM.InState('P3BlackHoleAppear1') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Attack1 }, 1)
-            end
-            if DM.InState('P3BlackHole1_1') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Attack1, MG.HeadMark.Attack2 }, 2)
-            end
-        end
-
-        --第二轮黑洞
-        if DM.InState('P3BlackHoleAppear2') then
-            guideTakeLine(blackHoles, { MG.HeadMark.Attack1, MG.HeadMark.Attack2, MG.HeadMark.Attack3 }, 3)
-        end
-        if DM.InState('P3BlackHole2_1') then
-            guideTakeLine(blackHoles, { MG.HeadMark.Bind1, MG.HeadMark.Attack2, MG.HeadMark.Attack3 }, 3)
-        end
-        if DM.InState('P3BlackHole2_2') then
-            guideTakeLine(blackHoles, { MG.HeadMark.Bind1, MG.HeadMark.Bind2, MG.HeadMark.Attack3 }, 3)
-        end
-
-        --第三轮黑洞
-        if DM.InState('P3BlackHoleAppear3') then
-            guideTakeLine(blackHoles, { MG.HeadMark.Bind1, MG.HeadMark.Bind2, MG.HeadMark.Bind3 }, 3)
-        end
-        if DM.InState('P3BlackHole3_1') then
-            guideTakeLine(blackHoles, { MG.HeadMark.Stop1, MG.HeadMark.Bind2, MG.HeadMark.Bind3 }, 3)
-        end
-        if DM.InState('P3BlackHole3_2') then
-            guideTakeLine(blackHoles, { MG.HeadMark.Stop1, MG.HeadMark.Stop2, MG.HeadMark.Bind3 }, 3)
-        end
-
-        if Cfg().takeLineStop22 then
-            --第四轮黑洞
-            if DM.InState('P3BlackHoleAppear4') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Stop2, MG.HeadMark.Stop2 }, 2, true)
-            end
-            if DM.InState('P3BlackHole4_1') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Stop1 }, 1)
-            end
-        else
-            --第四轮黑洞
-            if DM.InState('P3BlackHoleAppear4') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Stop1, MG.HeadMark.Stop2 }, 2)
-            end
-            if DM.InState('P3BlackHole4_1') then
-                guideTakeLine(blackHoles, { MG.HeadMark.Stop2 }, 1)
-            end
-        end
-        -- 第二轮放圈后，开始踩塔逻辑
-        if DM.InState('P3BlackHole4_2') then
-            if Cfg().takeTowerType ~= 1 then
-                if Data().TakeTower.Put1Pos == nil or table.size(Data().TakeTower.Put1Pos) < 8 then
-                    Data().TakeTower.Put1Pos = {}
-                    if Cfg().takeTowerType == 2 then
-                        --CCHH
-                        for job, _ in pairs(MG.Party) do
-                            Data().TakeTower.Put1Pos[job] = DM.Center
-                        end
-                    elseif Cfg().takeTowerType == 3 then
-                        local bigKfk = getLiveEntity(Data().Kefka and Data().Kefka.id, 'P3Tower', 'put1_kefka')
-                        if bigKfk == nil then
-                            return
-                        end
-                        local heading = bigKfk.pos.h
-                        if Cfg().towerHeading == 1 then
-                            heading = heading + math.pi
-                        end
-                        local posHead = TensorCore.getPosInDirection(DM.Center, heading, 9)
-                        local posBack = TensorCore.getPosInDirection(DM.Center, heading + math.pi, 9)
-                        --盗火
-                        for job, _ in pairs(MG.Party) do
-                            if MG.IndexOf(MG.JobPosName, job) <= 4 then
-                                Data().TakeTower.Put1Pos[job] = posHead
-                            else
-                                Data().TakeTower.Put1Pos[job] = posBack
-                            end
-                        end
-                    end
-                end
-                if Data().TakeTower.Put1Pos ~= nil or table.size(Data().TakeTower.Put1Pos) > 0 then
-                    MG.FrameMultiD(Data().TakeTower.Put1Pos)
-                end
-            end
-            if Cfg().markType ~= 1 and not Data().Mark.Finish2
-                    and Player.marker ~= nil and Player.marker > 0 then
-                DM.ClearMarks()
-                Data().Mark.Finish2 = true
-            end
-        end
-        if DM.InState('P3AoePut1') then
-            if Cfg().takeTowerType ~= 1 then
-                if Data().TakeTower.Put2Pos == nil or table.size(Data().TakeTower.Put2Pos) < 8 then
-                    Data().TakeTower.Put2Pos = {}
-                    local bigKfk = getLiveEntity(Data().Kefka and Data().Kefka.id, 'P3Tower', 'put2_kefka')
-                    if bigKfk == nil then
-                        return
-                    end
-                    local heading = bigKfk.pos.h
-                    if Cfg().towerHeading == 1 then
-                        heading = heading + math.pi
-                    end
-                    if Cfg().takeTowerType == 2 then
-                        local posHead = TensorCore.getPosInDirection(DM.Center, heading, 8)
-                        local posBack = TensorCore.getPosInDirection(DM.Center, heading + math.pi, 8)
-                        for job, _ in pairs(MG.Party) do
-                            if MG.IndexOf(MG.JobPosName, job) <= 4 then
-                                Data().TakeTower.Put2Pos[job] = posHead
-                            else
-                                Data().TakeTower.Put2Pos[job] = posBack
-                            end
-                        end
-                    elseif Cfg().takeTowerType == 3 then
-                        local dirTable
-                        if Cfg().towerGround == 1 then
-                            -- 面基
-                            dirTable = { MT = -math.pi / 4, H1 = -math.pi / 4, ST = math.pi / 4, H2 = math.pi / 4,
-                                         D1 = math.pi * 3 / 4, D3 = math.pi * 3 / 4, D2 = -math.pi * 3 / 4, D4 = -math.pi * 3 / 4 }
-                        else
-                            dirTable = { MT = math.pi / 4, H1 = math.pi / 4, ST = -math.pi / 4, H2 = -math.pi / 4,
-                                         D1 = math.pi * 3 / 4, D3 = math.pi * 3 / 4, D2 = -math.pi * 3 / 4, D4 = -math.pi * 3 / 4 }
-                        end
-                        for job, _ in pairs(MG.Party) do
-                            local curHeading = heading + dirTable[job]
-                            Data().TakeTower.Put2Pos[job] = TensorCore.getPosInDirection(DM.Center, curHeading, 13)
-                        end
-                    end
-
-                end
-                if Data().TakeTower.Put2Pos ~= nil or table.size(Data().TakeTower.Put2Pos) > 8 then
-                    MG.FrameMultiD(Data().TakeTower.Put2Pos)
-                end
-            end
-        end
-        if DM.InState('P3AoePut2') then
-            if Data().TakeTower.isDps1st ~= nil then
-                for job, takeType in pairs(Data().TakeTower.GuideTypes) do
-                    if takeType == takeTowerType.Left then
-                        Data().TakeTower.GuidePos[job] = Data().TakeTower.Left
-                    elseif takeType == takeTowerType.Right then
-                        Data().TakeTower.GuidePos[job] = Data().TakeTower.Right
-                    elseif takeType == takeTowerType.Mid then
-                        Data().TakeTower.GuidePos[job] = DM.Center
-                    elseif takeType == takeTowerType.LeftNear then
-                        Data().TakeTower.GuidePos[job] = Data().TakeTower.LeftNear
-                    elseif takeType == takeTowerType.RightNear then
-                        Data().TakeTower.GuidePos[job] = Data().TakeTower.RightNear
-                    end
-                end
-            end
-            if table.size(Data().TakeTower.GuidePos) > 0 then
-                MG.FrameMultiD(Data().TakeTower.GuidePos)
-            end
-        end
-    end
-
-    if DM.InState('P3TowerEnd') then
-        if Cfg().draw and Data().TakeTower.boomPos ~= nil and table.size(Data().TakeTower.boomPos) >= 2 then
-            for _, pos in pairs(Data().TakeTower.boomPos) do
-                DM.redDrawer:addCircle(pos.x, MG.drawerY, pos.z, 6)
-            end
+    if #same ~= group.count or not priority[MG.SelfPos] then return end
+    table.sort(same, function(a, b)
+        local left, right = priority[a] or math.huge, priority[b] or math.huge
+        if left == right then return a < b end
+        return left < right
+    end)
+    for i, job in ipairs(same) do
+        if job == MG.SelfPos then
+            local label = group.command .. i
+            SendTextCommand('/mk ' .. label .. ' <me>')
+            if MG.Info then MG.Info('当前为优先级摇号模式，计算结果为：' .. label) end
+            mark.Finish = true
+            return
         end
     end
 end
+
+local function markParty(mark, cfg)
+    if not MG.Party or not MG.MarkParty then return end
+    local buffs, counters, plan, seen = {}, {}, {}, {}
+    local order = cfg.markOrder or roles
+    if #order ~= 8 then return end
+    for _, job in ipairs(order) do
+        local member = MG.Party[job]
+        local buff = getBuffType(member)
+        local group = markGroup[buff]
+        if not group or seen[member.id] then return end
+        local offset = counters[buff] or 0
+        local first = MG.HeadMark[group.first]
+        if not first or offset >= group.count then return end
+        buffs[job], counters[buff], seen[member.id] = buff, offset + 1, true
+        plan[#plan + 1] = { member = member, id = first + offset }
+    end
+    for _, entry in ipairs(plan) do
+        MG.MarkParty(entry.id, entry.member.id)
+        if MG.IsVideo and MG.IsVideo() then
+            MG.Info('对' .. entry.member.name .. '标注了“' .. MG.GetHeadMarkCN(entry.id) .. '”标记。')
+        end
+    end
+    mark.BuffTypeMap, mark.MarkCnt, mark.Finish = buffs, counters, true
+end
+
+local function markPlayers(data, cfg, _, _, fill)
+    local mark, mode = data.Mark, cfg.markType
+    if not mark or mark.Finish then return end
+    if mode == 5 then fill(); return end
+    if mode == 3 then markParty(mark, cfg); return end
+    if mode ~= 2 and mode ~= 4 then return end
+    if cfg.delayMark and not mark.AnyHasMark and MG.OnCurrentPartyDo then
+        MG.OnCurrentPartyDo(function(_, member)
+            if validID(member.marker) then mark.AnyHasMark = true; return true end
+        end)
+    end
+    if cfg.delayMark and not mark.AnyHasMark then return end
+    local player = currentPlayer()
+    if mode == 4 then prioritySelfMark(mark, cfg, player); return end
+    if mark.JobDelay == nil then
+        local index = priorityIndices(MG.JobPosName)[MG.SelfPos]
+        if not index then return end
+        mark.JobDelay = (index - 1) * 200
+    end
+    if not mark.JobDelayTimer or mark.JobDelayTimer == 0 then mark.JobDelayTimer = Now()
+    elseif TimeSince(mark.JobDelayTimer) > mark.JobDelay then markSelfMacro(mark, player) end
+end
+
+local function firstTowerPut(data, cfg)
+    local mark, mode = data.Mark, cfg.markType
+    if mode and mode ~= 1 and mark and not mark.Finish2 and DM.ClearMarks then
+        local player = currentPlayer()
+        local marker = player and player.marker or Player and Player.marker
+        if validID(marker) then
+            DM.ClearMarks()
+            mark.Finish2 = true
+        end
+    end
+    guideTowerPut(data, cfg, true)
+end
+
+local function towerEnd(data, cfg)
+    local positions = data.TakeTower and data.TakeTower.boomPos
+    if canDraw(cfg) and DM.redDrawer and positions and positions[1] and positions[2] then
+        for _, pos in ipairs(positions) do
+            if finite(pos.x) and finite(pos.z) then DM.redDrawer:addCircle(pos.x, MG.drawerY, pos.z, 6) end
+        end
+    end
+end
+
+local holeRoutes = {
+    P3BlackHoleAppear1 = { marks = { 'Attack1' }, alternate = { 'Attack2' }, option = 'takeLineAttack12' },
+    P3BlackHole1_1 = { marks = { 'Attack1', 'Attack2' }, alternate = { 'Attack1', 'Attack1' }, option = 'takeLineAttack12' },
+    P3BlackHoleAppear2 = { marks = { 'Attack1', 'Attack2', 'Attack3' } },
+    P3BlackHole2_1 = { marks = { 'Bind1', 'Attack2', 'Attack3' }, fix = true },
+    P3BlackHole2_2 = { marks = { 'Bind1', 'Bind2', 'Attack3' }, fix = true },
+    P3BlackHoleAppear3 = { marks = { 'Bind1', 'Bind2', 'Bind3' } },
+    P3BlackHole3_1 = { marks = { 'Stop1', 'Bind2', 'Bind3' }, fix = true },
+    P3BlackHole3_2 = { marks = { 'Stop1', 'Stop2', 'Bind3' }, fix = true },
+    P3BlackHoleAppear4 = { marks = { 'Stop1', 'Stop2' }, alternate = { 'Stop2', 'Stop2' }, option = 'takeLineStop22' },
+    P3BlackHole4_1 = { marks = { 'Stop2' }, alternate = { 'Stop1' }, option = 'takeLineStop22' },
+}
+local handlers = {
+    P3ElementsStart = elementsStart, P3ElementsBuff1 = firstElementBuff, P3ElementsBuff2 = secondElementBuff,
+    P3UltimaBlaster = ultimaBlaster, P3BlackHoleStart = markPlayers, P3BlackHole4_2 = firstTowerPut,
+    P3AoePut1 = guideTowerPut, P3AoePut2 = guideTowerFinal, P3TowerEnd = towerEnd,
+}
+for state, route in pairs(holeRoutes) do
+    handlers[state] = function(data, cfg, _, frame)
+        if not cfg.guide then return end
+        local marks = route.option and cfg[route.option] and route.alternate or route.marks
+        guideTakeLine(data, frame, { marks = marks, fix = route.fix, double = marks[2] ~= nil and marks[1] == marks[2] }, state)
+    end
+end
+local stages = { 'P3ElementsBuff1', 'P3ElementsBuff2', 'P3UltimaBlaster', 'P3BlackHoleStart' }
+local towerStages = { 'P3BlackHole4_2', 'P3AoePut1', 'P3AoePut2', 'P3TowerEnd' }
+
+local function bigCircle(data, cfg)
+    local elements = data.Elements
+    if not elements or not elements.bigCircleTimer or elements.bigCircleTimer <= 0 then return end
+    if TimeSince(elements.bigCircleTimer) >= 8500 then elements.bigCircleTimer = 0; return end
+    if not canDraw(cfg) or not DM.purpleDrawer then return end
+    local boss = getLiveEntity(data.ExDeath and data.ExDeath.id, 'P3Elements', 'big_circle_boss')
+    if boss then DM.purpleDrawer:addCircle(boss.pos.x, MG.drawerY, boss.pos.z, 15) end
+end
+
+function Dmu_P3.Update()
+    local data, cfg = Data(), Cfg()
+    if not data or not cfg then Dmu_P3.ReleaseFace(true); return end
+    local holes = resolveBlackHoles()
+    getBoss(data)
+    lockFaceCheck(data, cfg)
+    loadMarkPlayer(data.BlackHolds)
+    drawThunderIII(data, cfg)
+    drawSlapHappy(data, cfg)
+    drawTimedShapes(data, cfg)
+    holes = drawBlackHole(holes)
+    drawImplosion(data, cfg)
+    drawTowerHeading(data, cfg)
+    drawTowerGather()
+    autoTargetEx(data, cfg)
+    prepareTakeTowerGuides(data, cfg)
+    bigCircle(data, cfg)
+    local reads = {}
+    if DM.InState('P3ElementsStart') then dispatch('P3ElementsStart', data, cfg, reads) end
+    local elements = data.Elements
+    if canDraw(cfg) and elements and not elements.Buff2End and (elements.ShortBuff or 0) > 0
+            and (elements.LongBuff or 0) > 0 and DM.OverState('P3ElementsStart', true) and DM.BeLowState('P3ElementsBuff2', true) then
+        drawFireWater(elements, elements.Buff1End and elements.LongBuff or elements.ShortBuff, reads)
+    end
+    for _, state in ipairs(stages) do
+        if DM.InState(state) then dispatch(state, data, cfg, reads, holes, markSelfFill) end
+    end
+    if cfg.guide then
+        local state = stateName()
+        if holeRoutes[state] and DM.InState(state) then dispatch(state, data, cfg, reads, holes)
+        else
+            for name in pairs(holeRoutes) do
+                if DM.InState(name) then dispatch(name, data, cfg, reads, holes); break end
+            end
+        end
+    end
+    for _, state in ipairs(towerStages) do
+        if DM.InState(state) then dispatch(state, data, cfg) end
+    end
+end
+
+local function blackHoleModel(entity)
+    if Argus and Argus.getEntityModel then return Argus.getEntityModel(entity.id) end
+    return entity.modelid
+end
+
+function Dmu_P3.Init(dm, m)
+    DM, MG = dm, m
+    common = m.RaidCommon or dm.RaidCommon
+    if not common and sourceDir then
+        if not offlineCommon then offlineCommon = assert(loadfile(sourceDir .. '../../MuAiGuideSubs/RaidCommon.lua'))() end
+        common = offlineCommon.new(m)
+    end
+    dispatch = common.createStateDispatcher(handlers)
+    holeResolver = common.createPendingEntityResolver({
+        filter = 'contentid=8343', timeoutMs = 1501, getModelID = blackHoleModel, allowMissingY = true,
+        validPosition = function(pos) return pos.x ~= 0 or pos.z ~= 0 end,
+    })
+    frameDrawers, towerStyle = {}, {}
+    local data = Data()
+    local black = data and data.BlackHolds
+    if black and not black.seen then
+        black.seen, black.closed, black.Object, black.wave, black.temp = {}, {}, {}, 0, nil
+        black.sourceObject, black.guideData = {}, {}
+    end
+    local marks = m.HeadMark or empty
+    catchMarkMap = {}
+    for _, pair in ipairs({ { 'Bind1', 'Attack1' }, { 'Bind2', 'Attack2' }, { 'Stop1', 'Bind1' }, { 'Stop2', 'Bind2' } }) do
+        if marks[pair[1]] then catchMarkMap[marks[pair[1]]] = marks[pair[2]] end
+    end
+end
+
 return Dmu_P3

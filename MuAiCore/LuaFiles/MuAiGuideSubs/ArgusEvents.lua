@@ -5,7 +5,7 @@ local ArgusEvents = {}
 ===========================
 ]]
 
--- 注册状态放在全局桥中：Lua 热重载只替换当前 handler，不向 Argus 重复注册回调。
+-- Lua 热重载只替换 handler。Argus 的注册函数换了，才向宿主重新注册。
 local bridge = rawget(_G, 'MuAiCoreArgusEventBridge')
 if type(bridge) ~= 'table' then
     bridge = { registered = {} }
@@ -14,11 +14,42 @@ elseif type(bridge.registered) ~= 'table' then
     bridge.registered = {}
 end
 
-local function callRaidScript(M, eventName, ...)
+local registrations = {
+    { 'OnEntityChannel', 'registerOnEntityChannel' },
+    { 'OnEntityCast', 'registerOnEntityCast' },
+    { 'OnMarkerAdd', 'registerOnMarkerAdd' },
+    { 'OnAOECreate', 'registerOnAOECreateFunc' },
+    { 'OnAuraChange', 'registerOnAuraChangeFunc' },
+    { 'OnEventObjectScriptFunc', 'registerOnEventObjectScriptFunc' },
+    { 'OnMapEffect', 'registerOnMapEffect' },
+    { 'OnAddEntityVFX', 'registerOnAddEntityVFXFunc' },
+    { 'OnAddGroundEffect', 'registerOnAddGroundEffectFunc' },
+    { 'OnTetherChange', 'registerOnTetherChange' },
+    { 'OnEntityAdd', 'registerOnEntityAddFunc' },
+    { 'OnVisibilityChange', 'registerOnVisibilityChangeFunc' },
+    { 'OnAnimationChange', 'registerOnAnimationChangeFunc' },
+}
+
+local function raidCallback(M, eventName)
     local script = M.CurRaidScript
     local callback = script ~= nil and script[eventName] or nil
     if type(callback) == 'function' then
-        return callback(...)
+        return callback
+    end
+end
+
+local function raidCallbackResult(M, eventName, ok, ...)
+    if ok then return ... end
+    if type(M.Diagnostic) == 'function' then
+        M.Diagnostic('ERROR', 'ArgusEvents', '副本事件处理失败',
+                { event = eventName, error = tostring((...)) }, eventName)
+    end
+end
+
+local function callRaidScript(M, eventName, ...)
+    local callback = raidCallback(M, eventName)
+    if callback ~= nil then
+        return raidCallbackResult(M, eventName, pcall(callback, ...))
     end
 end
 
@@ -68,12 +99,13 @@ ArgusEvents.init = function(M)
     --- 开始读条事件
     handlers.OnEntityChannel = function(entityID, spellID, targetID, channelTimeMax)
         callRaidScript(M, 'OnEntityChannel', entityID, spellID, targetID, channelTimeMax)
-        if M.Develop.ShowSkillId or M.Develop.PrintChannelInfo then
+        local showSkillId = M.Develop.ShowSkillId and AnyoneCore ~= nil
+        if showSkillId or M.Develop.PrintChannelInfo then
             local entity = TensorCore.mGetEntity(entityID)
             if entity == nil or entity.charType == 4 or entity.charType == 2 then
                 return
             end
-            if M.Develop.ShowSkillId then
+            if showSkillId then
                 AnyoneCore.addTimedWorldTextOnEnt(
                         M.Develop.ShowTime * 1000,
                         'Spell:' .. tostring(spellID),
@@ -86,33 +118,40 @@ ArgusEvents.init = function(M)
             end
             if M.Develop.PrintChannelInfo then
                 M.InfoNoLog('[' .. M.InfoTime()
-                        .. ']开始读条，实体名称：' .. entity.name .. ', 技能ID：' .. spellID .. '，判定时间：' .. channelTimeMax)
+                        .. ']开始读条，实体名称：' .. tostring(entity.name)
+                        .. ', 技能ID：' .. tostring(spellID) .. '，判定时间：' .. tostring(channelTimeMax))
             end
         end
     end
 
     --- 读条结束事件
-    handlers.OnEntityCast = function(...)
-        local entityID, spellID, castPos = normalizeEntityCast(...)
-        callRaidScript(M, 'OnEntityCast', entityID, spellID, castPos)
+    handlers.OnEntityCast = function(entityID, spellID, ...)
+        local callback = raidCallback(M, 'OnEntityCast')
+        if callback ~= nil then
+            raidCallbackResult(M, 'OnEntityCast', pcall(callback, normalizeEntityCast(entityID, spellID, ...)))
+        end
         if M.Develop.PrintCastInfo then
             local entity = TensorCore.mGetEntity(entityID)
             if entity == nil or entity.charType == 4 or entity.charType == 2 then
                 return
             end
             M.InfoNoLog('[' .. M.InfoTime()
-                    .. ']OnEntityCast，实体名称：' .. entity.name .. ',SpellID：' .. spellID)
+                    .. ']OnEntityCast，实体名称：' .. tostring(entity.name) .. ',SpellID：' .. tostring(spellID))
         end
     end
 
     --- 添加标记事件
     handlers.OnMarkerAdd = function(entityID, markerID)
         callRaidScript(M, 'OnMarkerAdd', entityID, markerID)
+        local showMarkId = M.Develop.ShowMarkId and AnyoneCore ~= nil
+        if not showMarkId and not M.Develop.PrintMarkId then
+            return
+        end
         local entity = TensorCore.mGetEntity(entityID)
         if entity == nil then
             return
         end
-        if M.Develop.ShowMarkId then
+        if showMarkId then
             AnyoneCore.addTimedWorldTextOnEnt(
                     M.Develop.ShowTime * 1000,
                     'Mark:' .. tostring(markerID),
@@ -125,7 +164,7 @@ ArgusEvents.init = function(M)
         end
         if M.Develop.PrintMarkId then
             M.InfoNoLog('[' .. M.InfoTime()
-                    .. ']添加标记，实体名称：' .. entity.name .. ', 标记ID：' .. markerID .. '。')
+                    .. ']添加标记，实体名称：' .. tostring(entity.name) .. ', 标记ID：' .. tostring(markerID) .. '。')
         end
     end
 
@@ -153,27 +192,6 @@ ArgusEvents.init = function(M)
                     .. '，朝向：' .. tostring(aoeInfo.heading)
             )
         end
-    end
-
-    --- 实体光环变化事件
-    handlers.OnAuraChange = function(
-            entityID,
-            oldActiveAura1,
-            oldActiveAura2,
-            oldPersistentAura,
-            newActiveAura1,
-            newActiveAura2,
-            newPersistentAura)
-        return callRaidScript(
-                M,
-                'OnAuraChange',
-                entityID,
-                oldActiveAura1,
-                oldActiveAura2,
-                oldPersistentAura,
-                newActiveAura1,
-                newActiveAura2,
-                newPersistentAura)
     end
 
     --- 注册场景物件脚本事件
@@ -222,98 +240,44 @@ ArgusEvents.init = function(M)
         end
     end
 
-    --- 注册场地效果生成事件；保持 Argus 原始 19 参数顺序。
-    handlers.OnAddGroundEffect = function(...)
-        return callRaidScript(M, 'OnAddGroundEffect', ...)
-    end
-
-    --- 注册连线变化事件
-    handlers.OnTetherChange = function(sourceEntityID, oldTetherID, oldTetherFlags, oldTargetID,
-            newTetherID, newTetherFlags, newTargetID)
-        return callRaidScript(M, 'OnTetherChange', sourceEntityID, oldTetherID, oldTetherFlags, oldTargetID,
-                newTetherID, newTetherFlags, newTargetID)
-    end
-
-    --- 注册实体生成事件
-    handlers.OnEntityAdd = function(entityID, entityName, contentID)
-        return callRaidScript(
-                M, 'OnEntityAdd', entityID, entityName, contentID)
-    end
-
-    --- 注册实体可见性变化事件
-    handlers.OnVisibilityChange = function(entityID, wasVisible, isVisible)
-        return callRaidScript(
-                M,
-                'OnVisibilityChange',
-                entityID,
-                wasVisible,
-                isVisible)
-    end
-
-    --- 注册实体动画变化事件
-    handlers.OnAnimationChange = function(
-            entityID, index, oldAnimationID, newAnimationID)
-        return callRaidScript(
-                M,
-                'OnAnimationChange',
-                entityID,
-                index,
-                oldAnimationID,
-                newAnimationID)
+    -- 原样转发参数，包括 OnAddGroundEffect 的 19 个参数。
+    for _, eventName in ipairs({ 'OnAuraChange', 'OnAddGroundEffect', 'OnTetherChange',
+            'OnEntityAdd', 'OnVisibilityChange', 'OnAnimationChange' }) do
+        handlers[eventName] = function(...)
+            return callRaidScript(M, eventName, ...)
+        end
     end
 
     local registerComplete = false
-    -- Argus 可能晚于本模块就绪；允许后续重试，bridge.registered 保证每类事件只注册一次。
-    local function registerArgus()
-        if Argus == nil then
-            return false
-        end
-        local registrations = {
-            { 'OnEntityChannel', Argus.registerOnEntityChannel },
-            { 'OnEntityCast', Argus.registerOnEntityCast },
-            { 'OnMarkerAdd', Argus.registerOnMarkerAdd },
-            { 'OnAOECreate', Argus.registerOnAOECreateFunc },
-            { 'OnAuraChange', Argus.registerOnAuraChangeFunc },
-            { 'OnEventObjectScriptFunc', Argus.registerOnEventObjectScriptFunc },
-            { 'OnMapEffect', Argus.registerOnMapEffect },
-            { 'OnAddEntityVFX', Argus.registerOnAddEntityVFXFunc },
-            { 'OnAddGroundEffect', Argus.registerOnAddGroundEffectFunc },
-            { 'OnTetherChange', Argus.registerOnTetherChange },
-            { 'OnEntityAdd', Argus.registerOnEntityAddFunc },
-            { 'OnVisibilityChange', Argus.registerOnVisibilityChangeFunc },
-            { 'OnAnimationChange', Argus.registerOnAnimationChangeFunc },
-        }
-
+    -- Argus 可能晚于本模块就绪，也可能在同一张表里换掉注册函数。
+    M.CheckArgusRegister = function()
+        local argus = Argus
+        if argus == nil then return end
         local allRegistered = true
         for _, registration in ipairs(registrations) do
             local eventName = registration[1]
-            local registerFunction = registration[2]
-            if not bridge.registered[eventName] then
-                if type(registerFunction) ~= 'function' then
-                    allRegistered = false
+            local registerFunction = argus[registration[2]]
+            local registered = bridge.registered[eventName]
+            if type(registerFunction) ~= 'function' then
+                allRegistered = false
+            elseif registered == true then
+                -- 旧 Lua 实例已注册；从当前宿主引用开始跟踪变化。
+                bridge.registered[eventName] = registerFunction
+            elseif registered ~= registerFunction then
+                local ok, err = pcall(registerFunction, createDispatcher(eventName))
+                if ok then
+                    bridge.registered[eventName] = registerFunction
                 else
-                    local ok, err = pcall(registerFunction, createDispatcher(eventName))
-                    if ok then
-                        bridge.registered[eventName] = true
-                    else
-                        allRegistered = false
-                        M.LogOnce('ArgusEvents', 'register_' .. eventName,
-                                'Argus事件注册失败', { event = eventName, err = tostring(err) }, true)
-                    end
+                    allRegistered = false
+                    M.LogOnce('ArgusEvents', 'register_' .. eventName,
+                            'Argus事件注册失败', { event = eventName, err = tostring(err) }, true)
                 end
             end
         end
-        return allRegistered
-    end
-
-    M.CheckArgusRegister = function()
-        if registerComplete then
-            return
-        end
-        if registerArgus() then
-            registerComplete = true
+        if allRegistered and not registerComplete then
             M.Debug('ArgusEvents:所有Argus事件函数注册完成')
         end
+        registerComplete = allRegistered
     end
 end
 

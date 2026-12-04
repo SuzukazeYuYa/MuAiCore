@@ -1,0 +1,5 @@
+MuAiCore/LuaFiles/MuAiGuideSubs/StartP5Worker.ps1
+MuAiCore/Native/MuAiNativeCore.dll
+MuAiCore/Native/MuAiNativeLoader.exe
+MuAiCore/Native/MuAiP5Worker.exe
+MuAiCore/Native/MinHook-LICENSE.txt
