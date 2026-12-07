@@ -16,7 +16,7 @@ function Dmu_P2.ResetState()
     return {
         Towers = {
             spawn = {}, temp = {}, guideDir = directions, markCnt = 0, Timer = 0, curMarks = {}, wave = 0,
-            groupA = {}, groupB = {}, groupAStandByOrder = {}, doing = {}, standBy = {}, markCache = {},
+            groupA = {}, groupB = {}, groupAStandByOrder = {}, doing = {}, standBy = {}, markCache = {}, markCacheAt = 0,
             GuideData = {}, GuideDataCache = {}, groupOrdersLast = {}, groupOrders = {},
             kickBoss = {}, kickPreSkill = 0, kickTimer = 0, kickDrawing = false, fixFlg = false, marked = {},
             logged = {},
@@ -267,10 +267,17 @@ local function calcGroupOrder(t, wave, cfg)
     if order then
         t.groupOrders[wave] = order
         if eighth then t.groupOrders[8] = eighth end
-        t.markCache = {}
+        t.markCache, t.markCacheAt = {}, 0
     elseif useEven then
         logOnce('P2Tower', 'even_cone_circle_incomplete_' .. wave,
             '偶数塔上扇下钢：点名或上轮站位不完整，暂不指路', {wave = wave})
+    elseif count(cache) >= 4 then
+        local cachedJobs = {}
+        for job in pairs(cache) do cachedJobs[#cachedJobs + 1] = job end
+        table.sort(cachedJobs)
+        logOnce('P2Tower', 'tower_order_incomplete_' .. wave,
+            '遗弃末世第' .. wave .. '轮点名与预期踩塔组不匹配，暂不指路',
+            {wave = wave, cached = table.concat(cachedJobs, ','), prior = prior and table.concat(prior, ',') or ''})
     end
 end
 
@@ -779,7 +786,14 @@ function Dmu_P2.OnMarkerAdd(entityID, marker)
             if ready or not t.curMarks[job] then t.markCnt = t.markCnt + 1 end
             t.curMarks[job] = marker
             if ready then
-                if t.markCache[job] or count(t.markCache) < 4 then t.markCache[job] = marker end
+                -- 未被消费的旧批次点名间隔超过 2 秒视为过期，避免错组或缺员永久堵死后续波次。
+                if next(t.markCache) and t.markCacheAt and t.markCacheAt > 0 and TimeSince(t.markCacheAt) > 2000 then
+                    t.markCache = {}
+                end
+                if t.markCache[job] or count(t.markCache) < 4 then
+                    t.markCache[job] = marker
+                    t.markCacheAt = Now()
+                end
             elseif t.markCnt >= 8 then
                 initGroups(t, cfg)
                 if DM.BeLowState('P2T8InitMark') then DM.ChangeState('P2T8InitMark') end

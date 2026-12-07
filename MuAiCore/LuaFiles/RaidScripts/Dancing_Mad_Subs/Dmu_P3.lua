@@ -289,18 +289,31 @@ local function lockFaceCheck(data, cfg)
     end
 end
 
-local bossFilters = { ExDeath = 'contentid=6052', Chaos = 'contentid=7691', Kefka = 'contentid=7131' }
+local function entityModel(entity)
+    local model = Argus and Argus.getEntityModel and Argus.getEntityModel(entity.id)
+    if model ~= nil then return model end
+    return entity.modelid
+end
+
+-- P3 场上存在大量同 ContentID 的隐形技能马甲与分身，只接受真身 ModelID。
+local bossFilters = {
+    ExDeath = { filter = 'contentid=6052', model = 19509 },
+    Chaos = { filter = 'contentid=7691', model = 19508 },
+    Kefka = { filter = 'contentid=7131', model = 19504 },
+}
 local function getBoss(data)
     if not TensorCore or not TensorCore.entityList then return end
-    for name, filter in pairs(bossFilters) do
+    for name, spec in pairs(bossFilters) do
         if not (data[name] and validID(data[name].id)) and (name ~= 'Kefka' or DM.OverState('P3BlackHolePre', true)) then
             local now = Now and Now() or 0
             data.bossPollAt = data.bossPollAt or {}
             local previous = data.bossPollAt[name]
             if not previous or now < previous or now - previous >= 250 then
                 data.bossPollAt[name] = now
-                for _, ent in pairs(TensorCore.entityList(filter) or empty) do
-                    if ent and validID(ent.id) and ent.alive ~= false then data[name] = ent; break end
+                for _, ent in pairs(TensorCore.entityList(spec.filter) or empty) do
+                    if ent and validID(ent.id) and ent.alive ~= false and entityModel(ent) == spec.model then
+                        data[name] = ent; break
+                    end
                 end
             end
         end
@@ -935,9 +948,12 @@ function Dmu_P3.OnEntityChannel(entityID, spellID)
     if key and validID(entityID) then
         data[key] = currentEntity(entityID) or { id = entityID }
         if DM.OverState('P3UltimaBlaster', true) and DM.ClearMarks then DM.ClearMarks() end
+    elseif spellID == 47845 and validID(entityID) then
+        -- 放大仅由大凯夫卡真身读条，早于第一次响亮亮耳光确立真身 ID。
+        data.Kefka = currentEntity(entityID) or { id = entityID }
     elseif shape then
         shape.OnDraw, shape.Timer, shape.CasterId, shape.SkillId = true, Now(), entityID, spellID
-        if timedChannels[spellID] == 'SlapHappy' and validID(entityID) and not (data.Kefka and data.Kefka.id) then
+        if timedChannels[spellID] == 'SlapHappy' and validID(entityID) then
             data.Kefka = currentEntity(entityID) or { id = entityID }
         end
     elseif (spellID == 47869 or spellID == 47870) and data.Implosion then
@@ -1432,11 +1448,6 @@ function Dmu_P3.Update()
     end
 end
 
-local function blackHoleModel(entity)
-    if Argus and Argus.getEntityModel then return Argus.getEntityModel(entity.id) end
-    return entity.modelid
-end
-
 function Dmu_P3.Init(dm, m)
     DM, MG = dm, m
     common = m.RaidCommon or dm.RaidCommon
@@ -1446,7 +1457,7 @@ function Dmu_P3.Init(dm, m)
     end
     dispatch = common.createStateDispatcher(handlers)
     holeResolver = common.createPendingEntityResolver({
-        filter = 'contentid=8343', timeoutMs = 1501, getModelID = blackHoleModel, allowMissingY = true,
+        filter = 'contentid=8343', timeoutMs = 1501, getModelID = entityModel, allowMissingY = true,
         validPosition = function(pos) return pos.x ~= 0 or pos.z ~= 0 end,
     })
     frameDrawers, towerStyle = {}, {}
