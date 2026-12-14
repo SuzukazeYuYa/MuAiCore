@@ -1,7 +1,9 @@
 -- 公开默认设置不包含个人身份或已保存队伍。实际配置位于 Configs/Reactions。
+-- 语音播报的音量、音色与输出设备统一由 TensorCore 设置管理，不再提供 ShotcallerVolume；
+-- 旧版 Configs/Reactions/Settings.lua 若仍保留该字段，加载时会自动忽略。
 return {
     DebugLevel=1, Shotcaller=true, ShotcallerTTS=true,
-    ShotcallerTextScale=0.8, ShotcallerVolume=0.8,
+    ShotcallerTextScale=0.8,
     ShotcallerColor={r=25,g=204,b=0}, ShotcallerImportantColor={r=204,g=0,b=0},
     Roster={enabled=true, nearMatchTolerance=1, maxRosters=20,
         labelRoleColors=true, labelScale=1.4, labelSelf=true, labelHeight=1,

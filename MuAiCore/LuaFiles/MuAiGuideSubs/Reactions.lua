@@ -37,6 +37,7 @@ local function loadSettings()
             return false
         end
     else saved = {Settings={}, Data={}, RosterProfiles={rosters={}}} end
+    -- 仅按默认表中的有效键合并与校验，兼容忽略旧配置里已废弃字段（如 ShotcallerVolume）。
     mergeDefaults(saved.Settings, defaults)
     for key, value in pairs(defaults) do
         if type(saved.Settings[key]) ~= type(value) then
@@ -108,6 +109,8 @@ function R.getJobAttackRange(value)
     local id = job(value); return (R.rangedJobs[id] or R.healJobs[id]) and 25 or 3
 end
 function R.cTimeSince(time, duration) return time ~= nil and Now() - time >= duration end
+-- 保留第 5 个可选参数（原 volume）以兼容旧调用方；
+-- 新版 TensorCore.addAlertText 仅接受 5 个参数，音量、音色与输出设备统一由 TensorCore 设置管理。
 function R.Shotcall(text, tts, seconds, important, volume)
     local s, t = R.Settings, Now()
     if not s.Shotcaller or text == nil then return end
@@ -115,7 +118,7 @@ function R.Shotcall(text, tts, seconds, important, volume)
     R.Data.lastShotcall, R.Data.lastShotcallTimer = text, t
     local color = important and s.ShotcallerImportantColor or s.ShotcallerColor
     local duration = type(seconds)=="number" and seconds>=0 and seconds<=100 and seconds*1000 or 5000
-    TensorCore.addAlertText(duration, tostring(text), s.ShotcallerTextScale, color, s.ShotcallerTTS and tts or false, volume or s.ShotcallerVolume*100)
+    TensorCore.addAlertText(duration, tostring(text), s.ShotcallerTextScale, color, s.ShotcallerTTS and tts and true or false)
 end
 
 -- 按需获取当前队伍，使用实体原值；同距时按实体 ID 排序。
