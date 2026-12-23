@@ -91,9 +91,9 @@ MsgUI.draw = function()
     GUI:SetNextWindowSize(screenWidth, screenHeight, GUI.SetCond_Appearing)
     local flags = GUI.WindowFlags_NoTitleBar + GUI.WindowFlags_NoMove + GUI.WindowFlags_NoScrollbar + GUI.WindowFlags_NoCollapse
     backgroundWindow.open = true
-    GUI:PushStyleColor(GUI.Col_WindowBg, 0, 0, 0, 0.3)
-    local ok, err = pcall(tools.WithWindow, 'MuAiMsgBoxBgWindow', backgroundWindow, emptyWindow, flags)
-    GUI:PopStyleColor(1)
+    -- 遮罩必须显式覆盖调色板的 windowBg，否则内层压入的不透明深色会把游戏画面盖住。
+    local ok, err = pcall(tools.WithWindow, 'MuAiMsgBoxBgWindow', backgroundWindow, emptyWindow,
+            { flags = flags, colors = { windowBg = tools.Theme.overlayBg } })
     if not ok then error(err, 0) end
 
     GUI:SetNextWindowPos((screenWidth - 350) / 2, (screenHeight - measureWindow.height) / 2 - 50, GUI.SetCond_Always)

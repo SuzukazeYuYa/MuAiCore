@@ -1,5 +1,7 @@
 local MainUI = {}
 local WIN_WIDE = 355
+-- 页签行上下的留白：上下给一样多，文字才在分割线之间看着居中（原来只在上方留空，字贴着上分割线）
+local TAB_PAD_Y = 6
 local slots4 = {'MT', 'H1', 'D1', 'D2'}
 local slots8 = {'MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4'}
 local roleColors = {MT = {0, 0.3, 1}, ST = {0, 0.3, 1}, H1 = {0, 1, 0}, H2 = {0, 1, 0}}
@@ -57,11 +59,6 @@ local function jobLabel(label, color)
     GUI:TextColored(color[1], color[2], color[3], 1, label)
 end
 
-local function selectableHovered()
-    return GUI:IsItemHovered(GUI.HoveredFlags_AllowWhenBlockedByPopup
-        + GUI.HoveredFlags_AllowWhenBlockedByActiveItem + GUI.HoveredFlags_AllowWhenOverlapped)
-end
-
 local function drawMultiSelect(M)
     local guide = M.MultiGuide
     if not guide.onMap() then return end
@@ -95,7 +92,7 @@ local function multiMember(M, label, info, styleColor)
     local enabled = not own and guide.isPlayerInGuide(info.id)
     GUI:SameLine(90)
     if styleColor then
-        GUI:PushStyleColor(GUI.Col_FrameBg, styleColor[1] * 1.5, styleColor[2] * 1.5, styleColor[3] * 1.5, styleColor[4])
+        GUI:PushStyleColor(GUI.Col_FrameBg, styleColor[1], styleColor[2], styleColor[3], styleColor[4])
     end
     local checked, value, changed = pcall(GUI.Checkbox, GUI, '##multiGuide_' .. label, enabled)
     if styleColor then GUI:PopStyleColor() end
@@ -139,16 +136,24 @@ local function movePartySlot(M, label)
     state.mousePosition, state.selected = label, label
 end
 
+-- 25px 职业图标放进 34px 的行内区时，GUI:Image 会把图贴上边（实测上 3、下 6，明显偏高），
+-- 所以布局只留 25x25 的 Dummy 占位，图改成屏幕坐标画在下移 2px 的位置。
+local function jobIcon(path)
+    local sx, sy = GUI:GetCursorScreenPos()
+    GUI:AddImage(path, sx, sy + 2, sx + 25, sy + 27)
+    GUI:Dummy(25, 25)
+end
 local function drawPartyRows(M, slots, partyCount, down)
+    GUI:Separator()
+    -- 一行的行高：职业图标 25px、Selectable 24px，取两者里矮的那个当名字的居中容器
+    local ROW_H = 24
+    -- 名字在行内的下移量。GetTextLineHeight 在这里返回行框高度(≈24)而不是墨迹高度，
+    -- 按它算恒为 0~2px 等于没动；实测 12 偏下、6 偏上，9 再量仍低 1px，取 8 与图标/职能字同心。
+    local NAME_DY = 8
     local multi, state = M.MultiGuide.enable, M.MainUI
-    local styleColor
-    if multi and partyCount > 0 then
-        local style = GUI.GetStyle()
-        for _, color in pairs(style and style.colors or {}) do
-            if color[5] == 'FrameBg' then styleColor = color; break end
-        end
-    end
-    local spaceWidth = GUI:CalcTextSize(' ')
+    local theme = M.UITool and M.UITool.Theme
+    -- 复选框底色用固定色：原先取宿主主题 FrameBg 再乘 1.5，是不同主题差异最大的一处。
+    local styleColor = (multi and partyCount > 0 and theme) and theme.multiCheck or nil
     for index, label in ipairs(slots) do
         local own = label == M.SelfPos
         if own then
@@ -167,26 +172,43 @@ local function drawPartyRows(M, slots, partyCount, down)
         GUI:SameLine(multi and 46 or 70)
         local member, text = M.Party[label]
         if member and member.job and member.name then
-            GUI:Image(jobImage(member.job), 25, 25)
+            jobIcon(jobImage(member.job))
             if multi then multiMember(M, label, member, styleColor) end
             GUI:SameLine(0, 25)
             text = member.name
             if own and M.IsVideo() then text = M.GetJobFullNameById(member.job) or tostring(member.job) end
-            if spaceWidth and spaceWidth > 0 then
-                local offset = (GUI:GetContentRegionAvailWidth() - GUI:CalcTextSize(text)) * 0.5
-                if offset > 0 then text = string.rep(' ', math.floor(offset / spaceWidth)) .. text end
-            end
         else
-            GUI:Image(jobImage(roleIcons[label] or 'DPSRole'), 25, 25)
+            jobIcon(jobImage(roleIcons[label] or 'DPSRole'))
             GUI:SameLine(0, 25)
-            text = '        未知玩家' .. index
+            text = '未知玩家' .. index
         end
-        GUI:Selectable(text, state.selected == label, GUI.SelectableFlags_DontClosePopups, 0, 24)
-        if partyCount > 0 and down and selectableHovered() then movePartySlot(M, label) end
-        if index < #slots then GUI:Separator() end
+        -- 名字不交给 Selectable 画：它的 label 贴着行顶，和旁边 25px 的图标不在同一重心上。
+        -- 这里让 Selectable 只当点击区，名字按行高自己算垂直居中位置。
+        local nameX, rowY = GUI:GetCursorPosX(), GUI:GetCursorPosY()
+        local rowW, rowSX, rowSY = GUI:GetContentRegionAvailWidth(), GUI:GetCursorScreenPos()
+        GUI:Selectable('##' .. label, state.selected == label, GUI.SelectableFlags_DontClosePopups, rowW, ROW_H)
+        -- 拖动命中按行矩形自己算：label 是隐藏的（'##'），ImGui 的 IsItemHovered 对这种项不可靠
+        if partyCount > 0 and down
+            and GUI:IsMouseHoveringRect(rowSX, rowSY, rowSX + rowW, rowSY + ROW_H, true) then
+            movePartySlot(M, label)
+        end
+        local nextX, nextY = GUI:GetCursorPosX(), GUI:GetCursorPosY()
+        -- 水平居中按像素算：以前靠拼空格近似，空格宽度和实际字距对不上，名字会整体偏左
+        GUI:SetCursorPos(nameX + math.max(0, math.floor((rowW - GUI:CalcTextSize(text)) * 0.5)), rowY + NAME_DY)
+        GUI:Text(text)
+        GUI:SetCursorPos(nextX, nextY)
+        if index <= #slots then GUI:Separator() end
     end
 end
 
+-- 和右侧 22px 按钮同一行时，TextColored 会把字贴在行顶，墨迹几乎与按钮框顶齐平（22px 框装 15px 墨迹，留白 1:6），
+-- 所以文字改用屏幕坐标画：实测 AddText 的 y 锚点比行首 sy 低 2px，取 sy+5 让墨迹落进按钮框内 3:4 的位置。
+-- Dummy 只负责撑住原来的行高，不动按钮位置。
+local function textBesideButton(r, g, b, text)
+    local sx, sy = GUI:GetCursorScreenPos()
+    GUI:AddText(sx, sy + 5, GUI:GetColorU32(r, g, b, 1), text)
+    GUI:Dummy(1, 24)
+end
 local drawJobTab = function(M)
     local count, state = M.GetPartyCnt(), M.MainUI
     M.Party = M.Party or {}
@@ -203,13 +225,13 @@ local drawJobTab = function(M)
         indent(10)
         drawMultiSelect(M)
         GUI:AlignFirstTextHeightToWidgets()
-        GUI:TextColored(0, 1, 0, 1, '   ※拖动角色名修改职能')
+        textBesideButton(0, 1, 0, '※拖动角色名修改职能')
     else
         GUI:AlignFirstTextHeightToWidgets()
-        GUI:TextColored(1, 0, 0, 1, '  当前没有加入队伍')
+        textBesideButton(1, 0, 0, '  当前没有加入队伍')
     end
     GUI:SameLine(195, 0)
-    if clicked('默认顺序设置', 135, 22) then M.DefaultJobsUI.open = not M.DefaultJobsUI.open end
+    if clicked('默认顺序设置>>', 135, 25) then M.DefaultJobsUI.open = not M.DefaultJobsUI.open end
     GUI:Dummy(1, 1); GUI:Separator(); GUI:Dummy(1, 1)
     GUI:Text(M.MultiGuide.enable and '  |职能|职业|指导|颜色|       小队成员      |'
         or '  | 职能 | 职业 |          小队成员         |')
@@ -217,9 +239,14 @@ local drawJobTab = function(M)
     local down = GUI:IsMouseDown(0) and not GUI:IsMouseReleased(0)
     if not down then state.mousePosition, state.selected = nil, nil end
     local tools = M.UITool
-    tools.WithWidth(303, tools.WithList, '##Jobs', 310, count == 4 and 130 or 280,
+    -- 拖动途中有 11px 的行间距，逐行命中断在那里，会永远换不了位；所以“还在拖”按整个列表判。
+    local listH = count == 4 and 130 or 290
+    local listSX, listSY = GUI:GetCursorScreenPos()
+    tools.WithWidth(303, tools.WithList, '##Jobs', 310, listH,
         drawPartyRows, M, count == 4 and slots4 or slots8, count, down)
-    if state.mousePosition and not selectableHovered() then state.mousePosition = nil end
+    if state.mousePosition and not GUI:IsMouseHoveringRect(listSX, listSY, listSX + 310, listSY + listH, true) then
+        state.mousePosition = nil
+    end
     indent()
     if clicked('重新加载小队列表', 310, 30) then M.LoadParty(true) end
 end
@@ -388,13 +415,75 @@ local drawBaseSettingTab = function(M)
     end
 end
 
-local timelines = {
-    '  1.绝亚: String\\TheEpicOfAlexander',
-    '  2.绝龙诗: String\\DragonsongsReprise',
-    '  3.绝欧米茄: MuAi\\MuAiGuideTop',
-    '  4.绝伊甸: MuAi\\MuaiGuideFru',
-    '  5.M11S|M12S, [全局]: MuAi\\MuAiGeneral',
+-- 原来堆在页签顶部的【使用说明】按副本拆成对应关系挂到各自的子页签里，内容一条不丢；
+-- 剩下两句通用说明移进标题的 tooltip，免得每次都要往上翻着对。
+-- 一个副本可能不止一条轴（绝伊甸的指路和绘图就是两条），所以每条副本给一列表
+local timelineHints = {
+    Alexander = { { path = 'String\\TheEpicOfAlexander' } },
+    Dragonsong = { { path = 'String\\DragonsongsReprise' } },
+    Omega = { { path = 'MuAi\\MuAiGuideTop' } },
+    Fru = {
+        { label = '指路', path = 'MuAi\\MuaiGuideFru' },
+        { label = '绘图', path = 'String\\FuturesRewritten' },
+    },
+    M11S = { { path = 'MuAi\\MuAiGeneral', global = true } },
+    M12S = { { path = 'MuAi\\MuAiGeneral', global = true } },
 }
+local timelineNote = '部分副本采用时间轴开发, 需要继承对应时间;\n上述外均无需继承, 到下面的设置中开启即可!'
+
+-- 子页签正文比页签标题再让进一个字符宽：贴死窗口左边框看着太挤。
+-- 宽度按当前字体实测，不写死像素；只在第一次用到时量。
+local bodyShift
+local function bodyIndent()
+    if not bodyShift then
+        local width = GUI:CalcTextSize('A')
+        bodyShift = math.floor((tonumber(width) or 8) + 0.5)
+    end
+    indent(bodyShift)
+end
+
+-- 只有真有对应时间轴的副本才写这几行（绝妖星没有，就不写）；
+-- M11S/M12S 用的是全局轴，属于特例，用黄字和普通时间轴区分开；
+-- 一个副本有多条轴时用括号里的名字区分是给哪个功能继承的。
+-- 缩进和收尾都在这里做完，免得上层多套一层 indent 让这一行和下面正文错位。
+local function timelineHint(key)
+    local hints = timelineHints[key]
+    if not hints then return end
+    for _, hint in ipairs(hints) do
+        bodyIndent()
+        GUI:AlignFirstTextHeightToWidgets()
+        local prefix = hint.global and '全局轴继承' or '时间轴继承'
+        if hint.label then prefix = prefix .. '(' .. hint.label .. ')' end
+        prefix = prefix .. ': '
+        if hint.global then
+            GUI:TextColored(1, 1, 0, 1, prefix .. hint.path)
+        else
+            GUI:TextColored(0, 1, 1, 1, prefix .. hint.path)
+        end
+    end
+    GUI:Dummy(0, 4)
+end
+
+-- 手风琴：同组标题互斥展开，点已展开的那个就整组收起（0 = 全收起）。
+-- 开合只认 state.open；点击先记 state.next、下一帧开头才生效，
+-- 这样同一帧里箭头和内容出自同一个状态，不会出现错位帧（错位帧会连带高度跳变，看着就是闪）。
+local function accordion(state, index, label, tooltip)
+    local shouldOpen = state.open == index
+    GUI:SetNextTreeNodeOpened(shouldOpen, GUI.SetCond_Always)
+    local nowOpen = GUI:CollapsingHeader(label)
+    -- 点击时 ImGui 已把标题翻转，返回值与期望不一致即说明被点了
+    if type(nowOpen) == 'boolean' and nowOpen ~= shouldOpen and state.next == nil then
+        state.next = nowOpen and index or 0
+    end
+    if tooltip and GUI:IsItemHovered() then GUI:SetTooltip(tooltip) end
+    return state.open == index
+end
+
+local function flushAccordion(state)
+    if state.next ~= nil then state.open, state.next = state.next, nil end
+end
+
+local raidGroup, ultimateGroup, savageGroup = {}, {}, {}
 local raids = {'FruConfigUI', 'FruMitigationUI', 'DancingMadUI', 'CatZDmuTankUI', 'DmuDpsUI'}
 local dmuWindows = {'DancingMadUI', 'CatZDmuTankUI', 'DmuDpsUI'}
 
@@ -409,47 +498,85 @@ local function toggleRaidWindow(M, name)
     closeWindows(M, raids, name)
 end
 
-local function drawUltimate(M, job)
-    local config = M.Config
-    GUI:BulletText('幻想龙诗绝境战 by String,')
-    GUI:Text('   无设置, 仅支持国服野队一套打法'); GUI:Dummy(0, 7)
-    GUI:BulletText('欧米茄绝境检定战')
-    GUI:Text('   无设置, 仅支持国服野队一套打法'); GUI:Dummy(0, 7)
-    GUI:BulletText('光暗未来绝境战')
-    indent(15)
-    if clicked('指路设置', 150, 25) then
-        M.ConfigFruInit = false
-        toggleRaidWindow(M, 'FruConfigUI')
-    end
-    GUI:SameLine()
-    if clicked('减伤设置', 150, 25) then
-        if not job then
-            M.InfoNoLog('当前玩家尚未就绪。')
-        elseif M.IsHealer(job) then
-            M.InfoNoLog('不支持治疗职业<se.1>')
-        else
-            toggleRaidWindow(M, 'FruMitigationUI')
-        end
-        closeWindows(M, dmuWindows)
-    end
-    GUI:Dummy(0, 7)
-    local enabled, changed = checkbox(config.DmuCfg, 'Enable', '妖星乱舞绝境战##DmuEnable', '是否开启妖星乱舞绝境战相关功能')
-    if enabled then
-        indent(15)
-        if clicked('设置绘制指路', 150, 25) then toggleRaidWindow(M, 'DancingMadUI') end
-        local child, label, other
-        if job and M.IsTank(job) then
-            child, label, other = 'CatZDmuTankUI', 'CatZTankUI', 'DmuDpsUI'
-        elseif job and M.IsDps(job) then
-            child, label, other = 'DmuDpsUI', 'DPS减伤UI', 'CatZDmuTankUI'
-        end
-        if child then
-            M[other].open = false
+-- 每个绝境战一个子页签，页签名承担了原来 BulletText 的作用，正文里不再重复副本名
+local ultimateSections = {
+    {
+        '亚历山大绝境战',
+        'Alexander',
+        function()
+            GUI:Text('由String开发, 无设置, 仅支持野队一套')
+        end,
+    },
+    {
+        '幻想龙诗绝境战',
+        'Dragonsong',
+        function()
+            GUI:Text('由String开发, 无设置, 仅支持野队一套')
+        end,
+    },
+    {
+        '欧米茄绝境检定战',
+        'Omega',
+        function()
+            GUI:Text('无设置, 仅支持野队一套')
+        end,
+    },
+    {
+        '光暗未来绝境战',
+        'Fru',
+        function(M, job)
+            if clicked('指路设置', 150, 25) then
+                M.ConfigFruInit = false
+                toggleRaidWindow(M, 'FruConfigUI')
+            end
             GUI:SameLine(0, 8)
-            if clicked(label, 150, 25) then toggleRaidWindow(M, child) end
+            if clicked('减伤设置', 150, 25) then
+                if not job then
+                    M.InfoNoLog('当前玩家尚未就绪。')
+                elseif M.IsHealer(job) then
+                    M.InfoNoLog('不支持治疗职业<se.1>')
+                else
+                    toggleRaidWindow(M, 'FruMitigationUI')
+                end
+                closeWindows(M, dmuWindows)
+            end
+        end,
+    },
+    {
+        '妖星乱舞绝境战',
+        'Dmu',
+        function(M, job)
+            local config = M.Config
+            local enabled, changed = checkbox(config.DmuCfg, 'Enable', '开启相关功能##DmuEnable', '是否开启妖星乱舞绝境战相关功能')
+            if enabled then
+                bodyIndent()
+                if clicked('设置绘制指路', 150, 25) then toggleRaidWindow(M, 'DancingMadUI') end
+                local child, label, other
+                if job and M.IsTank(job) then
+                    child, label, other = 'CatZDmuTankUI', 'CatZTankUI', 'DmuDpsUI'
+                elseif job and M.IsDps(job) then
+                    child, label, other = 'DmuDpsUI', 'DPS减伤UI', 'CatZDmuTankUI'
+                end
+                if child then
+                    M[other].open = false
+                    GUI:SameLine(0, 8)
+                    if clicked(label, 150, 25) then toggleRaidWindow(M, child) end
+                end
+            end
+            if changed then M.SaveConfig(config.DmuGuidePath, config.DmuGuideFile, 'DmuCfg') end
+        end,
+    },
+}
+
+local function drawUltimate(M, job)
+    for index, section in ipairs(ultimateSections) do
+        indent()
+        if accordion(ultimateGroup, index, section[1]) then
+            timelineHint(section[2])
+            bodyIndent()
+            section[3](M, job)
         end
     end
-    if changed then M.SaveConfig(config.DmuGuidePath, config.DmuGuideFile, 'DmuCfg') end
 end
 
 local m11sNotes = {
@@ -487,32 +614,34 @@ end
 local function drawSavage(M)
     local main, tools = M.Config.Main, M.UITool
     indent()
-    if GUI:CollapsingHeader('阿卡狄亚零式-重量级3') then
-        indent()
+    if accordion(savageGroup, 1, '阿卡狄亚零式-重量级3') then
+        timelineHint('M11S')
+        bodyIndent()
         if checkbox(main, 'M11SExDraw', '开启绘图') then notes(m11sNotes) end
-        indent()
+        bodyIndent()
         checkbox(main, 'M11SOrbitalOmenAllMelee', '星轨链远程职业也场中处理')
         for _, row in ipairs(m11sOptions) do
-            indent(); GUI:AlignFirstTextHeightToWidgets(); GUI:Text(row[3]); GUI:SameLine(0, row[4])
+            bodyIndent(); GUI:AlignFirstTextHeightToWidgets(); GUI:Text(row[3]); GUI:SameLine(0, row[4])
             setChoice(tools, main, row[1], row[2], row[5], 65)
         end
     end
     indent()
-    if not GUI:CollapsingHeader('阿卡狄亚零式-重量级4') then return end
-    indent()
+    if not accordion(savageGroup, 2, '阿卡狄亚零式-重量级4') then return end
+    timelineHint('M12S')
+    bodyIndent()
     local face = checkbox(main, 'M12SAutoFace1', '门神1运自动面向, 面向方式:')
     GUI:SameLine(0, 15)
     if face then setChoice(tools, main, 'M12SAutoFaceType', '##FaceType', m12sFaceOptions, 80) end
-    for _, row in ipairs(m12sToggles) do indent(); checkbox(main, row[1], row[2]) end
-    indent(); GUI:AlignFirstTextHeightToWidgets(); GUI:Text('本体4运打法：'); GUI:SameLine(0, 45)
+    for _, row in ipairs(m12sToggles) do bodyIndent(); checkbox(main, row[1], row[2]) end
+    bodyIndent(); GUI:AlignFirstTextHeightToWidgets(); GUI:Text('本体4运打法：'); GUI:SameLine(0, 45)
     setChoice(tools, main, 'M12SP4Type', '##M12SP4Type', m12sMethodOptions, 80)
-    indent()
+    bodyIndent()
     checkbox(main, 'M12SP4UpTime', '近战优化')
     GUI:SameLine(); GUI:Dummy(6, 0); GUI:SameLine(0, 36)
     if checkbox(main, 'M12SP4SendMacro', '发宏') then
         GUI:TextColored(1, 0, 0, 1, '   注意：宏的很快, 有被看出开了的风险！')
     end
-    indent()
+    bodyIndent()
     if checkbox(main, 'M12SExDraw', '追加绘图') then notes(m12sNotes) end
 end
 
@@ -549,17 +678,15 @@ local function drawMerchant(main)
 end
 
 local drawRaidSettingTab = function(M)
-    GUI:TextColored(1, 1, 0, 1, ' 使用说明:')
-    GUI:TextColored(1, 0, 0, 1, '  部分副本采用时间轴开发, 需要继承对应时间!')
-    GUI:TextColored(0, 1, 1, 1, '  具体对应关系如下:')
-    for _, timeline in ipairs(timelines) do GUI:TextColored(1, 1, 0, 1, timeline) end
-    GUI:TextColored(0, 1, 1, 1, '  上述外均无需继承, 到下面的设置中开启即可!')
-    if GUI:CollapsingHeader('绝本') then
+    flushAccordion(raidGroup)
+    flushAccordion(ultimateGroup)
+    flushAccordion(savageGroup)
+    if accordion(raidGroup, 1, '绝境战', timelineNote) then
         local player = playerSnapshot()
         drawUltimate(M, player and player.job)
     end
-    if GUI:CollapsingHeader('零式') then drawSavage(M) end
-    if GUI:CollapsingHeader('其他') then drawMerchant(M.Config.Main) end
+    if accordion(raidGroup, 2, '零式', timelineNote) then drawSavage(M) end
+    if accordion(raidGroup, 3, '其他') then drawMerchant(M.Config.Main) end
 end
 
 local function setSpeed(kind, value, backwards, strafe, walking)
@@ -874,13 +1001,14 @@ local function drawMainWindow(M, renderers, footer)
     end
     if M.MainUI.visible and not GUI:IsWindowCollapsed() then
         GUI:Separator()
+        GUI:Dummy(0, TAB_PAD_Y)
         GUI:Dummy(2, 2)
         GUI:SameLine()
         GUI:AlignFirstTextHeightToWidgets()
         GUI:Text('|')
         GUI:SameLine()
         local tabindex = GUI_DrawTabs(M.MainUI.tabs)
-        GUI:Dummy(0, 3)
+        GUI:Dummy(0, TAB_PAD_Y)
         if M.RaidLoadFailures and #M.RaidLoadFailures > 0 then
             GUI:TextWrapped('副本脚本加载失败：' .. table.concat(M.RaidLoadFailures, '、'))
             if GUI:Button('重新加载副本脚本') then M.LoadRaidScripts(true) end

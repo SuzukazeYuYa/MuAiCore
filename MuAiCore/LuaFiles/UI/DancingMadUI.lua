@@ -1,5 +1,6 @@
 local DancingMadUI = {}
-local width = 350
+-- 勾选框的标签整体右移了一个框宽(CTRL_W)，窗口同步加宽，右侧留白和以前一致
+local width = 380
 local phases = { 'P1', 'P2', 'P3', 'P4', 'P5' }
 local titles = {
     'P1 凯夫卡·众神之像', 'P2 凯夫卡·神', 'P3 艾克斯迪斯&卡奥斯',
@@ -37,30 +38,73 @@ local choices = {
 local lockTip = '开启后会完全禁止可能会改变面向的事, \n\n约等于停手, 请谨慎使用'
 local markTip = '标记自身(随机): 龙诗同款,自动123先到先得\n\n标记全队: 如果有人噶了导致没有BUFF会不标记\n\n标记自身(优先级): 按照设置的优先级分配123, 如果有人嘎了没BUFF可能会错\n\n  举例, 假设优先级为[MT,ST,D1,D2,D3,D4,H1,H2], \n\n  1.你是D3 buff为第2目标, 且同组点名为MT,D1,D3, 此时你标记为锁链3\n\n  2.你是H1 buff为第1目标, 且同组点名为MT,H1,H2, 此时你标记为攻击2 \n\n标记全队和标记自身(优先级)共用同一套标记优先级。\n原有优先级方案不自动修正被占用的号。\n\n补位标记: 本人先不标, 等同Buff组其余人标记齐后补唯一空号。\n攻击1和2 -> 攻击3; 锁链1和3 -> 锁链2; 禁止1 -> 禁止2。\n只补本人, 不改队友标记; 缺Buff或同组标记不齐时继续等待。'
 
-local function indent(x)
-    GUI:Dummy(0, 0)
-    GUI:SameLine(x or 20, 0)
+-- 行首对齐：勾选框、圆点这些"行首部件"都排在正文列左侧，文字统一落在 TEXT_X。
+-- 字号由用户系统决定，所以这些宽度都按当前字体实测，不写死像素。
+local BULLET_W, CTRL_W, PAD, TEXT_X, CHIP_X
+local GAP = 8                                   -- 标签文字与右侧控件的间隙
+local function measure()
+    if TEXT_X then return end
+    local style = GUI:GetStyle() or {}
+    local function styleOf(name)
+        local value = style[name]
+        return value and value.x
+    end
+    local lineH = tonumber(GUI:GetTextLineHeight()) or 0
+    if lineH <= 0 then lineH = 18 end
+    local frameH = tonumber(GUI:GetFrameHeight()) or 0
+    if frameH <= 0 then frameH = lineH + 8 end
+    local inner = styleOf('iteminnerspacing') or 4
+    BULLET_W = lineH + inner                    -- BulletText 圆点占的宽度
+    CTRL_W = frameH + inner                     -- 勾选框占的宽度
+    PAD = styleOf('windowpadding') or 8
+    TEXT_X = PAD + CTRL_W                       -- 正文文字列
+    CHIP_X = TEXT_X + math.floor(lineH * 5.4 + 0.5) -- 标签后面接拖拽标签的固定列
 end
 
-local function label(tool, text, x, offset)
-    indent(x)
-    tool.AddLabel(text, true, offset)
+local function indent(x)
+    GUI:Dummy(0, 0)
+    GUI:SameLine(x or TEXT_X, 0)
+end
+
+-- 小标题：黑点探到正文列之外，标题文字用绝对偏移钉死在 TEXT_X。
+-- BulletText 内部的前进量按字体自己算，和实测值差几像素，所以拆成 Bullet + SameLine。
+local function section(text)
+    indent(TEXT_X - BULLET_W)
+    GUI:Bullet()
+    GUI:SameLine(TEXT_X, 0)
+    GUI:Text(text)
+end
+
+-- 标签行：文字统一从 TEXT_X 起，右侧控件默认紧跟文字（间隙 GAP），不写死像素偏移
+local function label(tool, text, at)
+    indent()
+    text = (text:gsub('^ +', ''):gsub(' +$', ''))
+    tool.AddLabel(text, true, at or (TEXT_X + GUI:CalcTextSize(text) + GAP))
+end
+
+-- 一组"文本+下拉"共用的控件列：按组里最长的标签实测，标签列和下拉列因此各自对齐
+local function textColumn(names)
+    local maxW = 0
+    for _, name in ipairs(names) do
+        maxW = math.max(maxW, GUI:CalcTextSize((name:gsub('^ +', ''):gsub(' +$', ''))))
+    end
+    return TEXT_X + maxW + GAP
 end
 
 local function advice(text)
     indent()
-    GUI:TextColored(1, 0, 0, 1, text)
+    GUI:TextColored(1, 0, 0, 1, (text:gsub('^ +', '')))
 end
 
-local function checkbox(tool, cfg, field, title, tooltip, sameLine)
-    if sameLine then GUI:SameLine(sameLine, 0) else indent(10) end
+local function checkbox(tool, cfg, field, title, tooltip)
+    indent(TEXT_X)                  -- 框和上一行的文字左对齐，标签排在框后面
     cfg[field] = tool.Checkbox(title, cfg[field])
     if tooltip then tool.Tooltip(tooltip) end
     return cfg[field]
 end
 
 local function combo(tool, cfg, key, id, name, itemWidth, tooltip, offset)
-    label(tool, name, nil, offset)
+    label(tool, name, offset)
     local items = choices[key]
     local value, changed = tool.Combo(id, cfg[key], items, itemWidth, #items)
     cfg[key] = value
@@ -72,9 +116,9 @@ local function split(text)
     return MuAiGuide.StringSplit(text, ',')
 end
 
-local function csv(M, state, cfg, key, id, name, x, tooltip)
+local function csv(M, state, cfg, key, id, name, tooltip)
     local tool = M.UITool
-    label(tool, name, x)
+    label(tool, name)
     local value, changed = tool.CsvInput(state, id, id, M.StringJoin(cfg[key], ','), split, 175)
     if changed then cfg[key] = value end
     if tooltip then tool.Tooltip(tooltip) end
@@ -174,19 +218,19 @@ end
 
 local function drawMarkOrder(tool, state, cfg, order)
     local cache = orderState(state, order)
-    label(tool, ' 目标优先级', 12, 102)
+    label(tool, ' 目标优先级', CHIP_X)
     GUI:TextColored(0.75, 0.75, 0.75, 1, '左侧优先, 拖 H/D/T 调整, 点开细分')
-    label(tool, ' 标记目标 ', 12, 90)
+    label(tool, ' 标记目标 ', CHIP_X)
     local groups = drawChips(tool, state, cache.groups, 'group', cache.groupTips)
     if groups then
         saveOrder(cfg, groups, cache.roles)
         cache = orderState(state, cfg.markOrder)
     end
-    indent(90)
+    indent(CHIP_X)
     GUI:TextColored(0.75, 0.75, 0.75, 1, cache.summary)
     local group = state.orderGroup
     if group then
-        label(tool, orderDetailLabels[group], 12, 90)
+        label(tool, orderDetailLabels[group], CHIP_X)
         local moved = drawChips(tool, state, cache.roles[group], group, cache.roleTips[group])
         if moved then
             local roles = { T = cache.roles.T, D = cache.roles.D, H = cache.roles.H }
@@ -196,27 +240,40 @@ local function drawMarkOrder(tool, state, cfg, order)
     end
 end
 
+-- 开关表：不用 Columns（它按等分排，表头和框对不上），改成自己算位置。
+-- 阶段名在 TEXT_X，四个元素（阶段名 + 三个框）之间等间距。
+-- 宽度取窗口实际宽度，不取 width 常量：窗口被 ImGui 撑宽时整块才不会偏到左边。
 local function drawSwitches(tool, cfg)
+    local labelW = GUI:CalcTextSize('P1')
+    local innerW = tonumber(GUI:GetWindowWidth()) or width
+    local span = (innerW - TEXT_X) - TEXT_X             -- 左右留白对称
+    local gap = math.floor((span - labelW - CTRL_W * #switchTitles) / #switchTitles)
+    local function boxX(index)                          -- 第 index 个框的左边缘
+        return TEXT_X + labelW + gap * index + CTRL_W * (index - 1)
+    end
     for index, title in ipairs(switchTitles) do
-        GUI:AlignFirstTextHeightToWidgets()
-        if index == 1 then GUI:BulletText(title) else GUI:Text(title) end
-        GUI:NextColumn()
+        -- 表头压在各自框上方居中
+        local tx = boxX(index) + math.floor((CTRL_W - GUI:CalcTextSize(title)) / 2)
+        if index == 1 then
+            GUI:Dummy(0, 0)          -- 表头另起一行
+        end
+        GUI:SameLine(tx, 0)
+        GUI:TextColored(0.7, 0.7, 0.7, 1, title)
     end
     GUI:Separator()
     for _, phase in ipairs(phases) do
         local part = cfg[phase]
-        indent(15)
-        tool.AddLabel(phase, true)
+        GUI:Dummy(0, 0)
+        GUI:SameLine(TEXT_X, 0)
+        GUI:Text(phase)
+        GUI:SameLine(boxX(1), 0)
         part.enable = tool.Checkbox('##' .. phase .. 'enable', part.enable)
-        GUI:NextColumn()
-        indent(10)
+        GUI:SameLine(boxX(2), 0)
         part.draw = tool.Checkbox('##' .. phase .. 'draw', part.draw)
-        GUI:NextColumn()
-        indent(10)
+        GUI:SameLine(boxX(3), 0)
         part.guide = tool.Checkbox('##' .. phase .. 'guide', part.guide)
-        GUI:NextColumn()
-        GUI:Separator()
     end
+    GUI:Separator()
 end
 
 local function drawGlobal(M, state)
@@ -224,36 +281,34 @@ local function drawGlobal(M, state)
     tool.DrawPresetBar(M, {
         state = state, path = M.Config.DmuGuidePath, configKey = 'DmuCfg', explorer = true,
         listKey = 'DmuCustomList', indexKey = 'DmuCustomListIndex', reserved = 'GuideConfig',
-        default = M.CreateDmuDefaultCfg, rows = 30, indent = 20,
+        default = M.CreateDmuDefaultCfg, rows = 30, indent = TEXT_X,
     })
     local cfg = M.Config.DmuCfg
     GUI:Separator()
-    tool.WithColumns(3, 'switch', false, drawSwitches, tool, cfg)
-    GUI:BulletText('真假冰和雷')
+    drawSwitches(tool, cfg)
+    section('真假冰和雷')
     checkbox(tool, cfg, 'BindEffect', '屏蔽真假AOE特效##effectBind',
             '勾选后屏蔽特效, 并且采用A+画紫色危险区\n\n未勾选使用ImGui画图显示黄色危险区')
 end
 
 local function drawP1(M, state, cfg)
     local tool = M.UITool
-    GUI:BulletText('一神')
+    section('一神')
     cfg.Fire1Type = cfg.Fire1Type or 1
     combo(tool, cfg, 'Fire1Type', '##P1Fire1Type', ' 站位方案: ', 175,
             '上为场地北侧安全区，下为南侧安全区。\n按击退连线分组，分摊和分散均适用。\n击退前先去接击退位置，击退后去下方安全区。\n请在开战前选择。')
-    csv(M, state, cfg, 'BeamOrder', '##BeamOrder', ' 激光站位顺序  ', 15)
-    GUI:BulletText('二神')
-    label(tool, ' 站位方案: ', 15, 30)
+    csv(M, state, cfg, 'BeamOrder', '##BeamOrder', ' 激光站位顺序  ')
+    section('二神')
+    label(tool, ' 站位方案: ')
     local current = cfg.blackMudType == 2 and 3 or cfg.Line2Type
     local selected = tool.Combo('##P1Line2Type', current, choices.Line2Type, 165, #choices.Line2Type)
     if selected == 3 then cfg.blackMudType = 2 else cfg.Line2Type, cfg.blackMudType = selected, 1 end
     tool.Tooltip('八人先C再A：两轮在离场中12米的C、A侧放泥。\n放泥后重力组回中，石头组面向Boss左MT组、右ST组分散，第二轮整体旋转半圈。\n默认预站位TN上、DPS下；实际已组成的四人组优先。\n三名受击退者去对面踩泥，原击退源留在原侧，和对面过来的三人一起踩泥。\n八层全消后结束本段指路。请在开战前选择。')
-    GUI:Dummy(0, 0)
-    GUI:BulletText('唰啦啦传送')
+    section('唰啦啦传送')
     advice(' 攻略: 回转寿司, 相同buff优先正点放  ')
     checkbox(tool, cfg, 'transUnOpt', '开启近战负优化[寿司优化]##P1transUnOpt',
             '启动后混乱在外, 睡眠在内 \n\n纯粹是特么的负优化！')
-    GUI:Dummy(0, 0)
-    GUI:BulletText('最后雷火')
+    section('最后雷火')
     advice(' 攻略: 固定式')
     if checkbox(tool, cfg, 'autoLookAt', '自动调整面向##P1autoLookAt') then
         GUI:SameLine(0, 13)
@@ -265,7 +320,7 @@ end
 local function drawP2(M, _, cfg)
     local tool = M.UITool
     if cfg.fixType == 4 then cfg.fixType, cfg.completeConeLeft = 1, true end
-    GUI:BulletText('8次踩塔')
+    section('8次踩塔')
     advice(cfg.completeConeLeft and ' 攻略: 完全扇左钢右, 闲人随点名' or ' 攻略: 混合优化, 闲人固定')
     combo(tool, cfg, 'fixType', '##T8fixType', ' 固定方式: ', 165)
     checkbox(tool, cfg, 'completeConeLeft', '完全扇左钢右##P2CompleteConeLeft',
@@ -276,15 +331,15 @@ local function drawP2(M, _, cfg)
                 '偶数塔两边都是靠Boss扇形、靠外钢铁，不需要队伍编号标记。\n第2/6轮：同塔新点名不同留边，相同则后位换边。\n第4/8轮：同类点名按T、H、近战、远程优先分左右。\n闲人两侧接扇、对面引导分身；优先于BBY偶数站位。\n奇数塔仍按上方设置。请在开战前选择。')
     end
     combo(tool, cfg, 'endTower', '##endTower', ' 最后一脚: ', 120)
-    GUI:BulletText('异三角')
+    section('异三角')
     combo(tool, cfg, 'trineDrawType', '##trineDrawType', ' 画图方案: ', 140)
 end
 
 local function drawP3(M, state, cfg)
     local tool = M.UITool
-    GUI:BulletText('一运')
+    section('一运')
     advice(' 攻略: 逃课, 夜音式')
-    csv(M, state, cfg, 'fireBuffOrder', '##fireBuffOrder', ' 火BUFF左右优先级 ', 12)
+    csv(M, state, cfg, 'fireBuffOrder', '##fireBuffOrder', ' 火BUFF左右优先级 ')
     combo(tool, cfg, 'superJump', '##superJump', ' 谁引导超级跳:   ', 40)
     combo(tool, cfg, 'kickType', '##P3kickType', ' 击退站位方案:   ', 100)
     if checkbox(tool, cfg, 'LockFace', '自动调整面向##p3LockFace') then
@@ -294,7 +349,7 @@ local function drawP3(M, state, cfg)
     end
     checkbox(tool, cfg, 'autoTargetEx', '击退前自动切换到EX防止出现锁面向问题##autoTargetEx',
             'BUFF剩余10秒锁定, BUFF消失停止, 检查\n\n到目标不对会一直tab小艾, 谨慎使用!')
-    GUI:BulletText('二运')
+    section('二运')
     advice(' 攻略: 盗火, 按标记顺序')
     advice(' 以巨大凯夫卡为12点顺时针找线')
     checkbox(tool, cfg, 'slapHappyDraw', '响亮亮耳光-范围画图##slapHappyDraw', '分摊/分散60度扇形画图开关.')
@@ -312,18 +367,19 @@ local function drawP3(M, state, cfg)
     end
     if cfg.markType == 3 then drawMarkOrder(tool, state, cfg, cfg.markOrder) end
     if cfg.markType == 4 then drawMarkOrder(tool, state, cfg, cfg.markOrderSelf) end
-    GUI:AlignFirstTextHeightToWidgets()
-    GUI:BulletText('放圈踩塔')
+    section('放圈踩塔')
     advice(' 攻略: 盗火orCCHH, 其他请选择关闭')
+    -- 这四行共用一列，标签和下拉各自对齐
+    local col = textColumn({ ' 方案设置:  ', ' 踩塔12点:  ', ' 踩塔左右:  ', ' 冰封提示方式:' })
     local changed = combo(tool, cfg, 'takeTowerType', '##takeTowerType', ' 方案设置:  ', 100,
-            '修改这里选项为CCHH或者盗火时, 下面两个选项\n\n会自动修改, 如果你打的是标准的CCHH或者\n\n盗火, 请勿手动修改下方的两个设置')
+            '修改这里选项为CCHH或者盗火时, 下面两个选项\n\n会自动修改, 如果你打的是标准的CCHH或者\n\n盗火, 请勿手动修改下方的两个设置', col)
     if changed and cfg.takeTowerType >= 2 then
         cfg.towerGround, cfg.towerHeading = cfg.takeTowerType == 2 and 2 or 1, 1
     end
-    combo(tool, cfg, 'towerHeading', '##towerHeading', ' 踩塔12点:  ', 100)
+    combo(tool, cfg, 'towerHeading', '##towerHeading', ' 踩塔12点:  ', 100, nil, col)
     combo(tool, cfg, 'towerGround', '##P3towerGround', ' 踩塔左右:  ', 100,
-            '面基:以当前自身面向BOSS时的左右分组踩塔\n\n场基:以当前12点为基准进行左右分组踩塔')
-    combo(tool, cfg, 'moveEffect', '##P3moveEffect', ' 冰封提示方式:', 110)
+            '面基:以当前自身面向BOSS时的左右分组踩塔\n\n场基:以当前12点为基准进行左右分组踩塔', col)
+    combo(tool, cfg, 'moveEffect', '##P3moveEffect', ' 冰封提示方式:', 110, nil, col)
 end
 
 local function drawP4(M, _, cfg)
@@ -331,37 +387,41 @@ local function drawP4(M, _, cfg)
     advice(' 攻略: 盗火, MWW, 不同的地方做了选项')
     if checkbox(tool, cfg, 'sendMacro', '发宏##p4sendMacro',
             '在第三次大十字读条判定在小队频道发宏, \n\n发的是最终解法, 不是绿玩宏, 请谨慎使用！') then
-        checkbox(tool, cfg, 'useEcho', '不发小队而是发默语##p4useEcho', nil, 155)
+        checkbox(tool, cfg, 'useEcho', '不发小队而是发默语##p4useEcho', nil)
     end
-    combo(tool, cfg, 'moveEffect', '##P4moveEffect', ' 动静提示方式:', 120, nil, 155)
-    combo(tool, cfg, 'eyeEffect', '##P4eyeEffect', ' 石化眼提示方式:', 120, nil, 155)
-    combo(tool, cfg, 'disType', '##P4disType', ' 雷/水BUFF分散: ', 120, nil, 155)
+    -- 这四行共用一列，标签和下拉各自对齐
+    local col = textColumn({ ' 动静提示方式:', ' 石化眼提示方式:', ' 雷/水BUFF分散: ', ' 石化眼站位:  ' })
+    combo(tool, cfg, 'moveEffect', '##P4moveEffect', ' 动静提示方式:', 120, nil, col)
+    combo(tool, cfg, 'eyeEffect', '##P4eyeEffect', ' 石化眼提示方式:', 120, nil, col)
+    combo(tool, cfg, 'disType', '##P4disType', ' 雷/水BUFF分散: ', 120, nil, col)
     combo(tool, cfg, 'eyeType', '##P4eyeType', ' 石化眼站位:  ', 120,
-            '盗火固定式: 全员根据自己职能站位, 甚至不需要调整面向\n\n眼进人群出: 眼进圈, 其他人出去, 大家根据真假调整面向(只有眼睛有指路)\n\n眼动人前人后: 人群不动根据雷安全区站在AC方向目标圈上, 眼根据真假进圈或者人群背后(仅支持标准AC站位)', 155)
+            '盗火固定式: 全员根据自己职能站位, 甚至不需要调整面向\n\n眼进人群出: 眼进圈, 其他人出去, 大家根据真假调整面向(只有眼睛有指路)\n\n眼动人前人后: 人群不动根据雷安全区站在AC方向目标圈上, 眼根据真假进圈或者人群背后(仅支持标准AC站位)', col)
     if cfg.eyeType == 3 then
         checkbox(tool, cfg, 'baseOnDanger', '石化眼以危险直条为12点##p4baseOnDanger',
                 '勾选: 以危险直条为12点\n\n不勾: 原版AC固定站位')
     end
     if checkbox(tool, cfg, 'autoLook', '自动调整面向##p4LockFace',
             '看向/背对点名2人连线中点, 如果2人离得很远, \n\n且解法为非共线站位, 还是可能吃!') then
-        checkbox(tool, cfg, 'harkLock', '使用更严格的硬锁定##P4HardLockFace', lockTip, 155)
+        -- 硬锁定是"自动调整面向"的进阶项，跟同一行，别拆成两行
+        GUI:SameLine(0, 13)
+        cfg.harkLock = tool.Checkbox('使用更严格的硬锁定##P4HardLockFace', cfg.harkLock)
+        tool.Tooltip(lockTip)
     end
 end
 
 local function drawP5(M, state, cfg)
     local tool = M.UITool
-    GUI:BulletText('疯狂交响曲')
+    section('疯狂交响曲')
     checkbox(tool, cfg, 'isLeaning', '斜米站位##p5isLeaning', '不勾选就是常规八方')
-    csv(M, state, cfg, 'jobOrder', '##P5MaddeningOrchestraOrder', ' 站位顺序:  ', nil, '顺序：C（下）开始逆时针一周')
-    GUI:BulletText('混沌末世（地火）')
+    csv(M, state, cfg, 'jobOrder', '##P5MaddeningOrchestraOrder', ' 站位顺序:  ', '顺序: C（下）开始逆时针一周')
+    section('混沌末世（地火）')
     checkbox(tool, cfg, 'groundFireGuide', '两步法指路##P5groundFireGuide',
             '单独控制混沌末世的两步法动态指路；同时需要开启P5“是否指路”\n\nPS: 本功能由String佬开发, 感谢！~')
     label(tool, ' 预警次数:  ')
     local count, changed = tool.WithWidth(100, GUI.InputInt, GUI, '##P5groundCnt', cfg.groundCnt, 1, 1)
     tool.Tooltip('预警颜色: 第1~5个圈颜色分别为红、橙、黄、靛蓝、绿, 超过5个固定为绿色\n\n请根据自身情况调整数量, 建议3~4, 数量过多可能会花!\n\nPS: 设置为0表示关闭')
     if changed then cfg.groundCnt = math.max(0, math.min(7, count)) end
-    GUI:Dummy(0, 0)
-    GUI:BulletText('遗弃末世（软狂暴）')
+    section('遗弃末世（软狂暴）')
     advice(' 攻略: 斜点出发, 全顺, 其他方案请选择关闭!')
     checkbox(tool, cfg, 'showBlackHole', '显示黑洞范围##P5showBlackHole')
     combo(tool, cfg, 'forsakenType', '##P4ForsakenType', ' 跑位方案:  ', 100)
@@ -372,11 +432,33 @@ end
 
 local renderers = { drawP1, drawP2, drawP3, drawP4, drawP5 }
 
+-- 手风琴：分组互斥展开，点已展开的那个就全部收起（0 = 全收起，nil = 还没初始化）。
+-- 开合只认 state.section 一处，点击只记到 state.nextSection、下一帧开头才生效，
+-- 这样每一帧里箭头和内容都出自同一个状态，不会出现错位的那一帧闪烁。
+local function accordion(state, index, text)
+    local shouldOpen = state.section == index
+    GUI:SetNextTreeNodeOpened(shouldOpen, GUI.SetCond_Always)
+    local nowOpen = GUI:CollapsingHeader(text)
+    -- 点击时 ImGui 已把这个标题翻转，返回值与期望不一致即说明被点了；留到下一帧生效
+    if type(nowOpen) == 'boolean' and nowOpen ~= shouldOpen and state.nextSection == nil then
+        state.nextSection = nowOpen and index or 0
+    end
+    return state.section == index
+end
+
 local function drawContents(M, state)
-    if GUI:CollapsingHeader('全局设置') then drawGlobal(M, state) end
+    measure()
+    if state.section == nil then state.section = 1 end
+    -- 上一帧点下的开合在这里统一生效，之后整帧都按新状态画
+    if state.nextSection ~= nil then
+        state.section, state.nextSection = state.nextSection, nil
+    end
+    if accordion(state, 1, '全局设置') then drawGlobal(M, state) end
     for index, key in ipairs(phases) do
         local cfg = M.Config.DmuCfg[key]
-        if cfg.enable and GUI:CollapsingHeader(titles[index]) then renderers[index](M, state, cfg) end
+        if cfg.enable and accordion(state, index + 1, titles[index]) then
+            renderers[index](M, state, cfg)
+        end
     end
     GUI:SetWindowSize(width, 0)
 end

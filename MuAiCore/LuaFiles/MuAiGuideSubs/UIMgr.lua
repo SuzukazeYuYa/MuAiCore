@@ -1,5 +1,98 @@
 local UIMgr = {}
 
+-- 固定配色：控件颜色由宿主 ImGui style 决定，用户换主题时整窗外观会跟着变。
+-- 这里统一压一套常量色，保证不同环境看到的主界面一致。
+local palette = {
+    windowBg      = {0.055, 0.055, 0.070, 0.96},
+    childBg       = {0.050, 0.050, 0.062, 0.90},
+    popupBg       = {0.070, 0.070, 0.090, 0.96},
+    border        = {0.250, 0.260, 0.310, 1.00},
+    text          = {0.920, 0.920, 0.940, 1.00},
+    textDisabled  = {0.550, 0.560, 0.620, 1.00},
+    separator     = {0.240, 0.250, 0.300, 1.00},
+    button        = {0.160, 0.170, 0.210, 1.00},
+    buttonHovered = {0.230, 0.250, 0.310, 1.00},
+    buttonActive  = {0.310, 0.340, 0.430, 1.00},
+    frameBg       = {0.120, 0.130, 0.160, 1.00},
+    frameHovered  = {0.180, 0.200, 0.250, 1.00},
+    frameActive   = {0.230, 0.260, 0.330, 1.00},
+    checkMark     = {0.420, 0.820, 0.520, 1.00},
+    header        = {0.190, 0.210, 0.270, 1.00},
+    headerHovered = {0.260, 0.290, 0.370, 1.00},
+    headerActive  = {0.310, 0.350, 0.450, 1.00},
+    titleBg       = {0.080, 0.080, 0.100, 1.00},
+    titleActive   = {0.140, 0.150, 0.190, 1.00},
+    sliderGrab    = {0.340, 0.550, 0.860, 1.00},
+    sliderActive  = {0.450, 0.690, 1.000, 1.00},
+    scrollBg      = {0.060, 0.060, 0.075, 1.00},
+    scrollGrab    = {0.280, 0.300, 0.360, 1.00},
+    tableHeader   = {0.170, 0.190, 0.250, 1.00},
+    rowBg         = {0.000, 0.000, 0.000, 0.00},
+    rowBgAlt      = {0.140, 0.140, 0.170, 0.35},
+    tooltipBg     = {0.070, 0.070, 0.090, 0.95},
+    -- 指路成员复选框底色。原先取主题 FrameBg 再乘 1.5，不同主题下差异最大。
+    multiCheck    = {0.200, 0.460, 0.300, 1.00},
+    -- 全屏遮罩层：必须和窗口底色分开，否则遮罩会变成不透明深色、把游戏画面盖住。
+    overlayBg     = {0.000, 0.000, 0.000, 0.30},
+}
+
+-- 名称在前、索引在后：宿主缺少某个 Col_ 常量时索引为 nil，跳过即可，不报错。
+-- 首次绘制时才读 GUI.Col_*，避免本文件被加载时宿主 GUI 尚未就绪。
+local styleSlots
+
+local function paletteSlots()
+    if styleSlots ~= nil then return styleSlots end
+    styleSlots = {
+        {'windowBg', GUI.Col_WindowBg},
+        {'childBg', GUI.Col_ChildWindowBg},
+        {'popupBg', GUI.Col_PopupBg},
+        {'border', GUI.Col_Border},
+        {'text', GUI.Col_Text},
+        {'textDisabled', GUI.Col_TextDisabled},
+        {'separator', GUI.Col_Separator},
+        {'button', GUI.Col_Button},
+        {'buttonHovered', GUI.Col_ButtonHovered},
+        {'buttonActive', GUI.Col_ButtonActive},
+        {'frameBg', GUI.Col_FrameBg},
+        {'frameHovered', GUI.Col_FrameBgHovered},
+        {'frameActive', GUI.Col_FrameBgActive},
+        {'checkMark', GUI.Col_CheckMark},
+        {'header', GUI.Col_Header},
+        {'headerHovered', GUI.Col_HeaderHovered},
+        {'headerActive', GUI.Col_HeaderActive},
+        {'titleBg', GUI.Col_TitleBg},
+        {'titleActive', GUI.Col_TitleBgActive},
+        {'sliderGrab', GUI.Col_SliderGrab},
+        {'sliderActive', GUI.Col_SliderGrabActive},
+        {'scrollBg', GUI.Col_ScrollbarBg},
+        {'scrollGrab', GUI.Col_ScrollbarGrab},
+        {'tableHeader', GUI.Col_TableHeaderBg},
+        {'rowBg', GUI.Col_TableRowBg},
+        {'rowBgAlt', GUI.Col_TableRowBgAlt},
+        {'tooltipBg', GUI.Col_TooltipBg},
+    }
+    return styleSlots
+end
+
+local function pushPalette(overrides)
+    local pushed = 0
+    for _, slot in ipairs(paletteSlots()) do
+        local key = slot[1]
+        local index = slot[2]
+        local color = (overrides and overrides[key]) or palette[key]
+        if index ~= nil and color ~= nil then
+            GUI:PushStyleColor(index, color[1], color[2], color[3], color[4])
+            pushed = pushed + 1
+        end
+    end
+    return pushed
+end
+
+local function popPalette(pushed)
+    -- 逐个弹出，不依赖宿主对 PopStyleColor(count) 多参的支持。
+    for _ = 1, pushed do GUI:PopStyleColor() end
+end
+
 local function finishScope(close, fn, ...)
     local ok, a, b, c, d = pcall(fn, ...)
     close()
@@ -59,6 +152,7 @@ end
 function UIMgr.setupTools(M)
     local ui = {}
     M.UITool = ui
+    ui.Theme = palette
 
     function ui.WithWidth(width, fn, ...)
         GUI:PushItemWidth(width)
@@ -75,15 +169,23 @@ function UIMgr.setupTools(M)
         return finishScope(resetColumns, fn, ...)
     end
 
+    -- flags 传 table 时可带 colors 覆盖本次窗口的调色板项，用于需要特殊背景的窗口。
     function ui.WithWindow(name, state, fn, flags, ...)
-        local visible, open, drawWhenClipped
-        if type(flags) == 'table' then drawWhenClipped, flags = flags.drawWhenClipped, flags.flags end
+        local visible, open, drawWhenClipped, colors
+        if type(flags) == 'table' then
+            drawWhenClipped, flags, colors = flags.drawWhenClipped, flags.flags, flags.colors
+        end
+        local pushed = pushPalette(colors)
         if flags == nil then visible, open = GUI:Begin(name, state.open)
         else visible, open = GUI:Begin(name, state.open, flags) end
         state.visible = visible
         if open ~= nil then state.open = open end
-        if visible or drawWhenClipped then return finishScope(endWindow, fn, ...) end
-        endWindow()
+        local function closeScoped()
+            endWindow()
+            popPalette(pushed)
+        end
+        if visible or drawWhenClipped then return finishScope(closeScoped, fn, ...) end
+        closeScoped()
     end
 
     function ui.WithList(label, width, height, fn, ...)
@@ -207,7 +309,8 @@ function UIMgr.setupTools(M)
             return
         end
 
-        local selection, changed = ui.Combo('##configIndex', index, list, 300, opts.rows or 30)
+        -- presetWidth 供窄窗口的界面收窄下拉，不传仍按 300
+        local selection, changed = ui.Combo('##configIndex', index, list, opts.presetWidth or 300, opts.rows or 30)
         if changed and list[selection] then index, indexOwner[indexKey] = selection, selection end
         local name = index > 1 and list[index] or nil
         indent(opts.indent)

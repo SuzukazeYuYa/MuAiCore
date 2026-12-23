@@ -85,8 +85,8 @@ UpdateChannels.init = function(M)
             okText = '切换到 String'
         else
             lines = {
-                '切换到Muai主分支（main）？',
-                '后续更新将使用Muai主分支脚本，',
+                '切换到MuAi主分支（main）？',
+                '后续更新将使用MuAi主分支脚本，',
                 'String 分支的额外功能会被替换。',
                 '更新设置和分支选择入口会继续保留，',
                 '之后可在这里再次切换到 String 分支。',
@@ -145,7 +145,7 @@ UpdateChannels.init = function(M)
                 M.LatestVer = tonumber(logsData[1])
                 local switching = M.STRING_REVISION ~= nil
                 local infoTable = {
-                    '版本检查完毕（Muai主分支 main）：',
+                    '版本检查完毕（MuAi主分支 main）：',
                     (switching and 'Tab|当前安装：String ' or 'Tab|当前版本：') .. M.GetVersionLabel(),
                     'Tab|主分支在线版本：' .. tostring(M.LatestVer),
                 }
@@ -155,7 +155,7 @@ UpdateChannels.init = function(M)
                     table.insert(infoTable, ("Tab|" .. logsData[i]))
                 end
                 table.insert(infoTable, "")
-                table.insert(infoTable, switching and '是否切换到 Muai 主分支？' or '是否立刻进行更新？')
+                table.insert(infoTable, switching and '是否切换到 MuAi 主分支？' or '是否立刻进行更新？')
                 table.insert(infoTable, "更新在后台完成，安装成功后会重新加载。")
                 M.LogInfo = infoTable
             end
@@ -410,7 +410,7 @@ UpdateChannels.init = function(M)
         local branch = M.GetUpdateBranch()
         local branchIndex = branch == 'String' and 2 or 1
         local selectedBranch, branchChanged = GUI:Combo('##UpdateBranch', branchIndex,
-                { 'Muai主分支', 'String 测试分支' }, 2)
+                { 'MuAi主分支', 'String 测试分支' }, 2)
         if branchChanged then
             M.RequestUpdateBranch(selectedBranch == 2 and 'String' or 'main')
         end
@@ -472,7 +472,7 @@ UpdateChannels.init = function(M)
             end
             return
         end
-        GUI:Text('   来源：Muai主分支（main）')
+        GUI:Text('   来源：MuAi主分支（main）')
         local switching = M.STRING_REVISION ~= nil
         if switching then
             GUI:Text('   当前安装：String ' .. M.GetVersionLabel())
@@ -490,7 +490,7 @@ UpdateChannels.init = function(M)
         elseif mainUpdateAvailable() then
             if switching then
                 GUI:Text('   主分支在线版本：' .. M.LatestVer)
-                GUI:Button('切换到 Muai 主分支', 335, 20)
+                GUI:Button('切换到 MuAi 主分支', 335, 20)
             else
                 GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer)
                 GUI:SameLine(0, 20)

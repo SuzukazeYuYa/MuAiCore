@@ -31,19 +31,58 @@ local buffPositions = { 7, 3, 2, 8 }
 local buffOrder = { 1, 2, 4, 3 }
 local markKeys = { 'D', 'B', '4', '3' }
 local markPositions = { 7, 3, 8, 2 }
-local fixedTowers = { { 'FixTowerUp', ':上塔 ' }, { 'FixTowerMid', ':中塔 ' }, { 'FixTowerDown', ':下塔 ' } }
+local fixedTowers = { { 'FixTowerUp', '上塔: ' }, { 'FixTowerMid', '中塔: ' }, { 'FixTowerDown', '下塔: ' } }
 local wingSlots = { 'Down', 'Left', 'Right' }
-local fixedWingLabels = { '   正下塔：', '   左上塔：', '右上塔：' }
-local orderedWingLabels = { '   正下塔：', '   安全半场：', '危险半场：' }
-local polarizingLabels = { '   第1挡：', '第2挡：', '   第3挡：', '第4挡：' }
+local fixedWingLabels = { '正下塔: ', '左上塔: ', '右上塔: ' }
+local orderedWingLabels = { '正下塔: ', '安全半场: ', '危险半场: ' }
+local polarizingLabels = { '第1挡: ', '第2挡: ', '第3挡: ', '第4挡: ' }
+
+-- 版面尺寸：标签列宽按当前字体实测（字体随用户设置变化，写死只会留一片空白或挤掉控件），
+-- 窗口宽度按"标签列 + 最宽控件"收紧，不再按旧版 410 预留。
+local WIN_WIDTH = 360
+local COMBO_W = 110
+local INPUT_W = 130
+local GAP = 8
+
+local labelCol -- 首帧量出最宽标签后固定，避免每行各算一次导致列抖动
+local function labelWidth(text)
+    labelCol = math.max(labelCol or 0, GUI:CalcTextSize(text) + GAP)
+    return labelCol
+end
 
 local function hint(text)
     if text then GUI:TextColored(0, 1, 1, 1, text) end
 end
 
-local function combo(M, cfg, key, label, width, offset, items, inline)
-    M.UITool.AddLabel(label, inline or false, offset)
-    local value, changed = M.UITool.Combo('##' .. key, cfg[key], items or options[key], width, 4)
+-- 悬停提示：说明性长文本放在这里，不再占正文行。
+local function tip(text)
+    if text and GUI:IsItemHovered() then GUI:SetTooltip(text) end
+end
+
+-- 分组小标题（用作后面那组字段的标题）：BulletText 的圆点会把文字顶到正文右侧，
+-- 整行左移一点，让标题文字落在下面字段标签的左侧，层级看得出来。
+local TITLE_SHIFT = 24
+local function groupTitle(text)
+    GUI:SetCursorPosX(math.max(GUI:GetCursorPosX() - TITLE_SHIFT, 0))
+    GUI:BulletText(text)
+end
+
+-- 标签占固定一列，控件因此总从同一 x 起排；inline 表示紧接上一个控件排在同一行。
+local function field(text, inline)
+    if inline then
+        GUI:SameLine(0, 14)
+        GUI:Text(text)
+        GUI:SameLine(0, GAP)
+        return
+    end
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:Text(text)
+    GUI:SameLine(labelWidth(text))
+end
+
+local function combo(M, cfg, key, label, width, items, inline)
+    if label then field(label, inline) end
+    local value, changed = M.UITool.Combo('##' .. key, cfg[key], items or options[key], width or COMBO_W, 4)
     if changed then cfg[key] = value end
     return cfg[key]
 end
@@ -58,11 +97,11 @@ local function splitPositions(text)
     return nil, '场地标点必须填写 8 项。'
 end
 
-local function csv(M, state, cfg, key, width, label, offset, inline, id, parse)
-    if label then M.UITool.AddLabel(label, inline or false, offset) end
+local function csv(M, state, cfg, key, label, width, inline, id, parse)
+    if label then field(label, inline) end
     id = id or '##' .. key
     local text = cfg[key] and M.StringJoin(cfg[key], ',') or ''
-    local value, changed = M.UITool.CsvInput(state, id, id, text, parse or split, width)
+    local value, changed = M.UITool.CsvInput(state, id, id, text, parse or split, width or INPUT_W)
     if changed then cfg[key] = value end
 end
 
@@ -71,28 +110,35 @@ local function posLabel(cfg, index)
 end
 
 local function button(label, width)
-    GUI:Button(label, width, 20)
+    GUI:Button(label, width or 96, 22)
     return GUI:IsItemClicked(0)
 end
 
+local defaultExplain = table.concat({
+    '1.国服野队为当前主流，细节自行查看和修改。',
+    '2.基本上mmw仅需改动P2光爆和P3地火，默认为六芒星、车头法原版。',
+    '   其他均已自动调好，不需要修改设置。',
+    '3.MLM攻略目前在适配中，大体上已经完成，如果有问题',
+    '   请反馈时候帮忙提供一个卫月回放！',
+    '4.各类繁杂的设置仅供缝合攻略使用，能不动尽量别动。',
+}, '\n')
+
 local function defaults(M)
-    GUI:TextColored(1, 1, 0, 1, '※以下均为默认设置，有多种打法的部分仍需要设置！')
-    if button('国野主流', 130) then
+    GUI:TextColored(1, 1, 0, 1, '※以下为默认值，多打法部分需自调')
+    -- 四个一键配置排 2×2，一行四个会把窗口撑宽
+    if button('国野主流') then
         M.Config.FruCfg = M.CreateFruDefaultCfg()
         M.InfoNoLog('已切换为国服野队主流配置，但是细节仍需检查<se.3>。')
     end
-    GUI:SameLine(0, 30)
-    if button('日基', 130) then M.FastFruJapanConfig() end
-    if button('莫力/MMW', 130) then M.FastFruMgl() end
-    GUI:SameLine(0, 30)
-    if button('莫灵喵', 130) then M.FastFruMLM() end
-    GUI:TextColored(1, 1, 0, 1, '※一键配置说明※')
-    GUI:TextColored(1, 1, 0, 1, '1.国服野队为当前主流，细节自行查看和修改。')
-    GUI:TextColored(1, 1, 0, 1, '2.基本上mmw仅需改动P2光爆和P3地火，默认为六芒星、')
-    GUI:TextColored(1, 1, 0, 1, '车头法原版。其他均已自动调好，不需要修改设置。')
-    GUI:TextColored(1, 1, 0, 1, '3.MLM攻略目前在适配中，大体上已经完成，如果有问题')
-    GUI:TextColored(1, 1, 0, 1, '请反馈时候帮忙提供一个卫月回放！')
-    GUI:TextColored(1, 1, 0, 1, '4.各类繁杂的设置仅供缝合攻略使用，能不动尽量别动。')
+    GUI:SameLine(0, 12)
+    if button('日基') then M.FastFruJapanConfig() end
+
+    if button('莫力/MMW') then M.FastFruMgl() end
+    GUI:SameLine(0, 12)
+    if button('莫灵喵') then M.FastFruMLM() end
+    GUI:Dummy(0, 2)
+    GUI:TextColored(1, 1, 0, 1, '一键配置说明（悬停查看）')
+    tip(defaultExplain)
 end
 
 local function presets(M, state)
@@ -100,74 +146,70 @@ local function presets(M, state)
         state = state, path = M.Config.FruGuidePath, configKey = 'FruCfg',
         listKey = 'FruCustomList', indexKey = 'FruCustomListIndex',
         reserved = 'GuideConfig', default = M.CreateFruDefaultCfg, rows = 30, onInvalid = M.InfoNoLog,
+        presetWidth = 220,
     })
 end
 
 local function basics(M, state, cfg)
-    csv(M, state, cfg, 'JobPos', 180, '基础八方：', 115)
-    csv(M, state, cfg, 'PosInfo', 115, '场地标点：', nil, false, nil, splitPositions)
-    GUI:SameLine()
-    GUI:TextColored(1, 1, 0, 1, '※影响UI显示')
+    csv(M, state, cfg, 'JobPos', '基础八方: ', 168)
+    csv(M, state, cfg, 'PosInfo', '场地标点: ', 140, false, nil, splitPositions)
+    tip('按 C 开始逆时针一周填写，共 8 项。会影响 UI 上的站位显示。')
 end
 
 local function protean(M, state, cfg)
-    combo(M, cfg, 'ProteanType', '分散方式：', 80, 118)
-    csv(M, state, cfg, 'FruUtopainSkyPosInfo', 180, '雾龙站位：')
+    combo(M, cfg, 'ProteanType', '分散方式: ', 90)
+    csv(M, state, cfg, 'FruUtopainSkyPosInfo', '雾龙站位: ', 168)
 end
 
 local function catchTwo(M, state, cfg)
-    GUI:TextColored(1, 1, 0, 1, '※含优先级设置，如高换反着写即可')
-    csv(M, state, cfg, 'CatchTwoUp', 90, '上方分组：', 127)
-    csv(M, state, cfg, 'CatchTwoDown', 90, '下方分组：', 127)
-    csv(M, state, cfg, 'CatchTwoDownFall', 50, '需要换位时：')
-    GUI:SameLine()
+    GUI:TextColored(0, 1, 1, 1, '※含优先级设置，如高换反着写即可')
+    csv(M, state, cfg, 'CatchTwoUp', '上方分组: ', 100)
+    csv(M, state, cfg, 'CatchTwoDown', '下方分组: ', 100)
+    csv(M, state, cfg, 'CatchTwoDownFall', '需要换位时: ', 60)
+    GUI:SameLine(0, 6)
     GUI:Text('补位')
 end
 
 local function lightFire(M, state, cfg)
-    csv(M, state, cfg, 'FruLightFirePriority', 185, '优先级：', 113)
-    local direction = combo(M, cfg, 'FruLightFireDir', '处理方式：', 50)
-    GUI:SameLine(0, 2)
+    csv(M, state, cfg, 'FruLightFirePriority', '优先级: ', 168)
+    local direction = combo(M, cfg, 'FruLightFireDir', '处理方式: ', 60)
+    -- 方向分组单独占一行：和「处理方式」并排就是一行四元素，窗口会被撑宽
     if direction == 1 then
-        combo(M, cfg, 'FruLightFireType', '方向分组', 80, 218, nil, true)
+        combo(M, cfg, 'FruLightFireType', '方向分组: ', 90)
     else
         cfg.FruLightFireType = 1
-        GUI:TextColored(0, 1, 0, 1, '   ※仅支持内外互换')
+        GUI:TextColored(0, 1, 0, 1, '仅支持内外互换')
     end
     if cfg.FruLightFireType == 1 then
-        csv(M, state, cfg, 'FruLightFireRestPos', 70, '闲人站位：', 113)
-        GUI:TextColored(0, 1, 0, 1, direction == 1 and '   ※左上、右上、左下、右下分别对应几号闲人'
-                or '   ※左上、左下、右上、右下分别对应几号闲人')
+        csv(M, state, cfg, 'FruLightFireRestPos', '闲人站位: ', 80)
+        tip(direction == 1 and '左上、右上、左下、右下分别对应几号闲人'
+                or '左上、左下、右上、右下分别对应几号闲人')
     end
 end
 
 local function takeTower(M, state, cfg)
-    local strategy = combo(M, cfg, 'TakeTowerType', '基本方案：', 90, 130)
+    local strategy = combo(M, cfg, 'TakeTowerType', '基本方案: ', 100)
     if strategy == 1 then
-        csv(M, state, cfg, 'FallTowerOrder', 140, '填充优先级：')
+        csv(M, state, cfg, 'FallTowerOrder', '填充优先级: ', 150)
     elseif strategy == 2 or strategy == 3 then
-        GUI:BulletText('成员设置：')
-        GUI:SameLine()
-        GUI:TextColored(0, 1, 0, 1, strategy == 2 and '※第一个是固定，第二个是补位' or '※对应位置以及优先级')
-        GUI:Dummy(10, 0)
-        GUI:SameLine()
+        groupTitle('成员设置: ')
+        GUI:SameLine(0, 8)
+        GUI:TextColored(0, 1, 0, 1, strategy == 2 and '第一个固定，第二个补位' or '对应位置以及优先级')
         if strategy == 2 then
-            for i, row in ipairs(fixedTowers) do
-                if i > 1 then GUI:SameLine() end
-                csv(M, state, cfg, row[1], 45, nil, nil, nil, row[2])
+            -- 三行各占一行、标签走同一列，字体变大也不会互相挤掉
+            for _, row in ipairs(fixedTowers) do
+                csv(M, state, cfg, row[1], row[2], 60)
             end
         else
-            csv(M, state, cfg, 'JapanTowerFix', 65, nil, nil, nil, '固定  ')
-            GUI:SameLine()
-            csv(M, state, cfg, 'JapanTowerFall', 65, nil, nil, nil, '补位 ')
+            csv(M, state, cfg, 'JapanTowerFix', '固定: ', 70)
+            csv(M, state, cfg, 'JapanTowerFall', '补位: ', 70)
         end
     end
 end
 
 local function diamond(M, state, cfg)
-    combo(M, cfg, 'DDChangeType', '点名和冰花重叠时：', 90)
-    GUI:SameLine()
-    GUI:Text('处理')
+    combo(M, cfg, 'DDChangeType', '重叠时: ', 100)
+    tip('点名和冰花重叠时的处理方式')
     -- 标点不变时直接复用分组文案，仍识别同一张表中的外部编辑。
     local positions = state.diamondPositions or {}
     local changed = state.diamondGroups == nil
@@ -186,82 +228,96 @@ local function diamond(M, state, cfg)
             p[4] .. p[5] .. p[6] .. p[7] .. '/' .. p[3] .. p[2] .. p[1] .. p[8],
         }
     end
-    combo(M, cfg, 'DDGroupType', '左右分组方案：', 90, 165, state.diamondGroups)
-    combo(M, cfg, 'DDRunType', '逆时针跑圈方式：', 120, 165)
-    combo(M, cfg, 'SkatingHit', '滑冰倒计时提示：', 50, 165)
+    combo(M, cfg, 'DDGroupType', '左右分组: ', 120, state.diamondGroups)
+    combo(M, cfg, 'DDRunType', '跑圈方式: ', 130)
+    combo(M, cfg, 'SkatingHit', '滑冰提示: ', 70)
 end
 
 local function mirrors(M, state, cfg)
-    combo(M, cfg, 'MirrorSameDistanceType', '白镜子与两个红镜子等距时：', 90)
-    csv(M, state, cfg, 'MirrorPosRange', nil, '远程站位：')
-    GUI:SameLine()
-    GUI:TextColored(1, 0, 0, 1, '※面向红镜子')
-    GUI:BulletText('近战站位：')
-    csv(M, state, cfg, 'MirrorPosMelee1', nil, '    第一波：', 115, true)
-    GUI:SameLine()
-    hint('※背对蓝镜子')
-    csv(M, state, cfg, 'MirrorPosMelee2', nil, '    第二波：', 115, true)
-    GUI:SameLine()
-    GUI:TextColored(1, 0, 0, 1, '※面向红镜子')
+    local sameDistance = combo(M, cfg, 'MirrorSameDistanceType', '等距时: ', 100)
+    tip('白镜子与两个红镜子等距时的处理方式: ' .. (options.MirrorSameDistanceType[sameDistance or 1] or ''))
+    csv(M, state, cfg, 'MirrorPosRange', '远程站位: ', INPUT_W)
+    tip('远程站位: ※面向红镜子')
+    groupTitle('近战站位: ')
+    csv(M, state, cfg, 'MirrorPosMelee1', '第一波: ', 115)
+    tip('第一波站位: ※背对蓝镜子')
+    csv(M, state, cfg, 'MirrorPosMelee2', '第二波: ', 115)
+    tip('第二波站位: ※面向红镜子')
 end
 
 local function lightRampant(M, state, cfg)
-    if combo(M, cfg, 'FruLightRampantType', '基本方案：', 80) == 1 then
-        csv(M, state, cfg, 'FruLightRampantOrder', 180, '优先级：', 112)
-        combo(M, cfg, 'FruLightRampantDropType', '放圈方式：', 80)
+    if combo(M, cfg, 'FruLightRampantType', '基本方案: ', 100) == 1 then
+        csv(M, state, cfg, 'FruLightRampantOrder', '优先级: ', 168)
+        combo(M, cfg, 'FruLightRampantDropType', '放圈方式: ', 90)
     end
 end
 
-local relativityHints = { '   ※看小队列表获取优先级', '   ※日基自动摇号，根据摇到的号确定优先级' }
+local relativityHints = { '   ※看小队列表获取优先级', '   ※日基自动摇号定优先级' }
 local apocalypseGroupHints = {
-    '   ※左右预站位，低优先级交换，包含车头法等', '   ※莫灵喵标记攻击左非攻击右',
+    '   ※左右预站位，低优先级交换，含车头法', '   ※莫灵喵标记攻击左非攻击右',
     '   ※上下预站位，高优先级交换', '   ※双分组固定站位',
 }
 local apocalypseHints = {
-    '   ※车头固定，其他人去车头顺/逆下一个点',
-    '   ※人群固定，车头去人群顺/逆上一个点',
-    '   ※地火起点固定，人群去自己起点最近的一个点',
+    '   ※车头固定，其他人去下一点',
+    '   ※人群固定，车头去人群下一点',
+    '   ※地火起点固定，去自己起点最近点',
 }
 
 local function relativity(M, _, cfg)
-    hint(relativityHints[combo(M, cfg, 'UltimateRelativityType', '处理方案：', 80)])
+    hint(relativityHints[combo(M, cfg, 'UltimateRelativityType', '处理方案: ', 100)])
 end
 
 local function danceTaker(M, cfg, key)
-    combo(M, cfg, key, '暗夜舞蹈引导：', 40, nil, options.DanceTaker)
-    GUI:SameLine()
-    GUI:TextColored(1, 0, 0, 1, '※T玩家必填，其他人随意！')
+    combo(M, cfg, key, '暗夜引导: ', 60, options.DanceTaker)
+    GUI:SameLine(0, 8)
+    GUI:TextColored(1, 0, 0, 1, 'T 必填')
+    tip('※T 玩家必填，其他人随意！')
 end
 
 local function apocalypse(M, _, cfg)
-    local strategy = combo(M, cfg, 'ApocalypseGroupType', '处理方案：', 80)
+    local strategy = combo(M, cfg, 'ApocalypseGroupType', '处理方案: ', 100)
     hint(apocalypseGroupHints[strategy])
     if strategy <= 2 then
-        if strategy == 1 and combo(M, cfg, 'ApocalypseChangePos', '换位后：', 100, 113) == 2 then
-            hint('   ※根据第1次分摊时相对位置处理分散')
+        if strategy == 1 and combo(M, cfg, 'ApocalypseChangePos', '换位后: ', 110) == 2 then
+            hint('   ※按第1次分摊相对位置分散')
         end
-        hint(apocalypseHints[combo(M, cfg, 'ApocalypseType', '分散方案：', 80, 113)])
+        hint(apocalypseHints[combo(M, cfg, 'ApocalypseType', '分散方案: ', 100)])
     elseif strategy == 3 then
         if cfg.ApocalypseType > 2 then cfg.ApocalypseType = 1 end
-        combo(M, cfg, 'ApocalypseType', '分散方案：', 80, 113, options.ApocalypseJapan)
+        combo(M, cfg, 'ApocalypseType', '分散方案: ', 100, options.ApocalypseJapan)
     end
     danceTaker(M, cfg, 'P3DarkestDanceTaker')
 end
 
 local function darkLit(M, state, cfg)
-    csv(M, state, cfg, 'DarkLitOrder', 180, '优先级：')
-    combo(M, cfg, 'DarkLitChangeType', '翻花绳四边形时换位人：', 80, 204)
+    csv(M, state, cfg, 'DarkLitOrder', '优先级: ', 168)
+    combo(M, cfg, 'DarkLitChangeType', '翻花绳换位人: ', 100)
+    tip('翻花绳四边形时的换位人: ' .. (options.DarkLitChangeType[cfg.DarkLitChangeType or 1] or ''))
     danceTaker(M, cfg, 'P4DarkestDanceTaker')
 end
 
+-- 贡品 / 标记按场地相对位置摆（左列、右列、第二行右移），不是对齐用的表格：
+-- 行首缩进走 indent，同行第二个格子用 gap 承接上一个控件。
+local buffCells = { { indent = 12 }, { gap = 96 }, { indent = 38 }, { gap = 46 } }
+local markCells = { { indent = 12 }, { gap = 150 }, { indent = 46 }, { gap = 92 } }
+
+local function posCell(cellDef, pos)
+    if cellDef.indent then
+        GUI:Dummy(cellDef.indent, 0)
+        GUI:SameLine()
+    else
+        GUI:SameLine(0, cellDef.gap)
+    end
+    GUI:Text('[' .. pos .. ']')
+    GUI:SameLine(0, 6)
+end
+
 local function crystallizeBuffs(M, cfg)
-    GUI:Dummy(10, 0)
-    GUI:SameLine()
     local assignments = cfg.CrystallizeTimeByBuff
     for i, index in ipairs(buffOrder) do
         local buff = tonumber(assignments[index])
-        M.UITool.AddLabel('[' .. posLabel(cfg, buffPositions[index]) .. ']', true)
-        local choice, changed = M.UITool.Combo('##POS' .. index, math.max(1, M.IndexOf(buffIds, buff) or 0), buffNames, 50, 4)
+        posCell(buffCells[i], posLabel(cfg, buffPositions[index]))
+        local choice, changed = M.UITool.Combo('##POS' .. index, math.max(1, M.IndexOf(buffIds, buff) or 0), buffNames, 60, 4)
         if changed and buffIds[choice] then
             for oldIndex = 1, 4 do
                 if tonumber(assignments[oldIndex]) == buffIds[choice] then
@@ -269,12 +325,6 @@ local function crystallizeBuffs(M, cfg)
                     break
                 end
             end
-        end
-        if i == 2 then
-            GUI:Dummy(35, 0)
-            GUI:SameLine()
-        elseif i < 4 then
-            GUI:SameLine(0, i == 1 and 100 or 50)
         end
     end
 end
@@ -307,17 +357,10 @@ local function crystallizeMarks(M, state, cfg)
         state.markSource, state.markSaved, state.markDraft = source, saved, draft
         state.MarkInputRight = validMarks(draft)
     end
-    GUI:SameLine()
-    GUI:TextColored(0, 1, 0, 1, '※攻击1到4标记位置')
+    GUI:Text('※攻击 1 到 4 的标记位置')
     for index, key in ipairs(markKeys) do
-        if index % 2 == 1 then
-            GUI:Dummy(index == 1 and 10 or 45, 0)
-            GUI:SameLine()
-        else
-            GUI:SameLine(0, index == 2 and 160 or 90)
-        end
-        M.UITool.AddLabel('[' .. posLabel(cfg, markPositions[index]) .. ']', true)
-        local text, edited = M.UITool.WithWidth(20, GUI.InputText, GUI, '##CrystallizeMark' .. key,
+        posCell(markCells[index], posLabel(cfg, markPositions[index]))
+        local text, edited = M.UITool.WithWidth(26, GUI.InputText, GUI, '##CrystallizeMark' .. key,
                 draft[key], GUI.InputTextFlags_CharsNoBlank)
         if edited then
             draft[key] = text
@@ -336,96 +379,94 @@ local function crystallizeMarks(M, state, cfg)
     if not state.MarkInputRight then GUI:TextColored(1, 0, 0, 1, '错误，请检查填写的内容!') end
 end
 
+local pickupTakes = {
+    [2] = '※科技算法已更新，兼容所有科技，无需额外设置。\n1.仅攻击 1-4，仍需保证优先级正确。\n2.三种标记，会先看BUFF，再 1左2右，不必优先级正确。',
+    [3] = '※蓝BUFF自动给自己标攻击 1~4，根据标记指路。\n※红BUFF根据优先级分左右，请保证优先级正确！',
+}
+
 local function crystallize(M, state, cfg)
-    csv(M, state, cfg, 'CrystallizeTimePriority', 180, '优先级：')
-    if combo(M, cfg, 'CrystallizeTimeBuffType', '红冰不分摊人：', 100, 162) == 2 then
+    csv(M, state, cfg, 'CrystallizeTimePriority', '优先级: ', 168)
+    if combo(M, cfg, 'CrystallizeTimeBuffType', '红冰不分摊: ', 110) == 2 then
         hint('  ※赤暴走含自动疾跑')
     end
-    local pickup = combo(M, cfg, 'CrystallizeTimeType', '贡品拾取方式：', 110, 162)
-    if pickup == 2 then
-        GUI:TextColored(1, 1, 0, 1, '※科技算法已更新，兼容所有科技，无需额外设置。')
-        GUI:TextColored(1, 1, 0, 1, '1.仅攻击1-4，仍需保证优先级正确。')
-        GUI:TextColored(1, 1, 0, 1, '2.三种标记，会先看BUFF，再1左2右，不必优先级正确。')
-    elseif pickup == 3 then
-        GUI:TextColored(1, 1, 0, 1, '※蓝BUFF自动给自己标攻击1~4，根据标记指路。')
-        GUI:TextColored(1, 1, 0, 1, '※红BUFF根据优先级分左右，请保证优先级正确！')
-    end
-    GUI:Text('--------------------------------------')
-    GUI:BulletText('贡品拾取位置：')
+    local pickup = combo(M, cfg, 'CrystallizeTimeType', '贡品拾取: ', 120)
+    tip(pickupTakes[pickup])
+    GUI:Dummy(0, 2)
+    groupTitle('贡品拾取位置: ')
     if pickup == 1 then crystallizeBuffs(M, cfg) else crystallizeMarks(M, state, cfg) end
-    GUI:Text('--------------------------------------')
-    local knockBack = combo(M, cfg, 'CrystallizeTimeKnockBack', '击退方案：', 80, 140)
+    GUI:Separator()
+    local knockBack = combo(M, cfg, 'CrystallizeTimeKnockBack', '击退方案: ', 100)
     if knockBack == 1 then
         hint('   ※Y字击退自动开启防击退')
     elseif knockBack == 2 then
-        combo(M, cfg, 'CrystallizeTimeKnockCType', '回返位置：', 80, 140)
+        combo(M, cfg, 'CrystallizeTimeKnockCType', '回返位置: ', 100)
     end
 end
 
 local function wingTower(M, state, cfg)
-    if combo(M, cfg, 'DarkLightWingsType', '基本方案：', 80) == 1 then
+    if combo(M, cfg, 'DarkLightWingsType', '基本方案: ', 100) == 1 then
         hint('  ※MT无脑去1塔对面，人群看左右刀')
-        combo(M, cfg, 'DarkLightWingsTakeTowerType', '踩塔方案：', 80)
+        combo(M, cfg, 'DarkLightWingsTakeTowerType', '踩塔方案: ', 100)
     else
-        hint('  ※人群无脑下塔左边，坦克拉左右刀使下半场安全')
+        hint('  ※人群无脑下塔左，坦克拉刀保下半场')
         cfg.DarkLightWingsTakeTowerType = 1
     end
-    GUI:BulletText('踩塔位置： ')
+    groupTitle('踩塔位置: ')
     local fixed = cfg.DarkLightWingsTakeTowerType == 1
     if fixed then
-        hint('   ※点击下面按钮快速设置： ')
-        GUI:Dummy(10, 20)
+        GUI:Dummy(16, 2)
         GUI:SameLine()
-        if button('近战踩下塔', 115) then
+        if button('近战踩下塔', 110) then
             cfg.DarkLightWings = { Down = { 'D1', 'D2' }, Left = { 'H1', 'H2' }, Right = { 'D3', 'D4' } }
             M.InfoNoLog('近战踩1塔。')
         end
-        GUI:SameLine()
-        if button('治疗踩下塔', 115) then
+        GUI:SameLine(0, 10)
+        if button('治疗踩下塔', 110) then
             cfg.DarkLightWings = { Down = { 'H1', 'H2' }, Left = { 'D1', 'D2' }, Right = { 'D3', 'D4' } }
             M.InfoNoLog('治疗踩1塔。')
         end
-        GUI:Text('   ----------------------------------')
+        GUI:Dummy(0, 2)
     end
-    local field = fixed and 'DarkLightWings' or 'DarkLightWings2'
+    local fieldKey = fixed and 'DarkLightWings' or 'DarkLightWings2'
+    -- 旧存盘配置可能没有这张子表，补空表而不是让 csv 去索引 nil
+    if type(cfg[fieldKey]) ~= 'table' then cfg[fieldKey] = {} end
     local labels = fixed and fixedWingLabels or orderedWingLabels
     for i, slot in ipairs(wingSlots) do
-        if i == 3 then GUI:SameLine(0, fixed and 52 or 35) end
-        csv(M, state, cfg[field], slot, 45, labels[i], not fixed and i == 1 and 113 or nil,
-                true, '##' .. field .. '.' .. slot)
+        csv(M, state, cfg[fieldKey], slot, labels[i], 70, nil, '##' .. fieldKey .. '.' .. slot)
     end
 end
 
 local function polarizing(M, state, cfg)
+    -- 挡枪顺序是"每挡一组人"的嵌套表，key 是挡位序号；旧配置缺表时补空表，避免 csv 拿到 nil
+    if type(cfg.drawWinPolarizingOrder) ~= 'table' then cfg.drawWinPolarizingOrder = {} end
+    -- 一挡一行：两挡并排就是一行四元素
     for i, label in ipairs(polarizingLabels) do
-        if i % 2 == 0 then GUI:SameLine(0, 50) end
-        csv(M, state, cfg.drawWinPolarizingOrder, i, 50, label, nil, true, '##drawWinPolarizing' .. i)
+        csv(M, state, cfg.drawWinPolarizingOrder, i, label, 60, nil, '##drawWinPolarizing' .. i)
     end
 end
 
 local function diagrams(M, _, cfg)
     hint('※补充一些绘制')
+    -- 四个开关排 2×2，一行四个会把窗口撑宽
     cfg.drawShit = M.UITool.Checkbox('地火', cfg.drawShit)
-    GUI:SameLine(0, 120)
+    GUI:SameLine(0, 20)
     cfg.drawAknMorn = M.UITool.Checkbox('分摊', cfg.drawAknMorn)
     cfg.drawWinLight = M.UITool.Checkbox('左右刀&远近', cfg.drawWinLight)
-    GUI:SameLine(0, 75)
+    GUI:SameLine(0, 20)
     cfg.drawWinPolarizing = M.UITool.Checkbox('挡枪', cfg.drawWinPolarizing)
 end
 
 local warningLines = {
     '一、如果你用A轴绘制',
-    ' 1.如果你开启本工具[地火]，则需要关闭A轴中984.8、',
-    ' 1097.4、1187.6中带有[Draw]内容',
-    ' 2.如果你开启本工具[左右刀]，则需要关闭A轴中1029.9、',
-    ' 1033.6、1147.4、 1150.3 中带有[Draw]内容',
-    ' 3.如果你开启本工具[挡枪]且[非A+]，则需要关闭A轴中、',
-    ' 1051.2~1065.6、1162.6~1177中带有[Draw]全部内容',
+    ' 1.如果你开启本工具[地火]，则需要关闭A轴中984.8、1097.4、1187.6中带有[Draw]内容',
+    ' 2.如果你开启本工具[左右刀]，则需要关闭A轴中1029.9、1033.6、1147.4、1150.3 中带有[Draw]内容',
+    ' 3.如果你开启本工具[挡枪]且[非A+]，则需要关闭A轴中、1051.2~1065.6、1162.6~1177中带有[Draw]全部内容',
+    '二、如果你用NyaDraw, 地火和左右刀有重复，请酌情关闭。',
 }
+
 local function diagramWarnings()
-    GUI:TextColored(1, 0, 0, 1, '※重要提示(防瞎眼)※')
-    for _, line in ipairs(warningLines) do GUI:TextColored(1, 1, 0, 1, line) end
-    hint('二、如果你用NyaDraw, 地火和左右刀有重复，请酌情关闭。')
+    GUI:TextColored(1, 0, 0, 1, '※重要提示(防瞎眼)※（悬停查看）')
+    tip(table.concat(warningLines, '\n'))
 end
 
 local sections = {
@@ -434,9 +475,9 @@ local sections = {
         { '3.雷火线', lightFire }, { '4.踩塔', takeTower } },
     { 'P2.希瓦·米特隆', { '1.钻石星辰', diamond }, { '2.镜中奇遇', mirrors }, { '3.光之暴走', lightRampant } },
     { 'P3.暗之巫女', { '1.时间压缩·绝', relativity }, { '2.启示录', apocalypse } },
-    { 'P4.希瓦·米特隆&暗之巫女', { '1.光暗龙诗：', darkLit }, { '2.时间结晶：', crystallize } },
-    { 'P5.潘多拉·米特隆', { '1.踩塔：', wingTower }, { '2.挡枪：', polarizing },
-        { '3.绘图设置：', diagrams, diagramWarnings } },
+    { 'P4.希瓦·米特隆&暗之巫女', { '1.光暗龙诗: ', darkLit }, { '2.时间结晶: ', crystallize } },
+    { 'P5.潘多拉·米特隆', { '1.踩塔: ', wingTower }, { '2.挡枪: ', polarizing },
+        { '3.绘图设置: ', diagrams, diagramWarnings } },
 }
 local acknowledgements = {
     'megaminx、ppu、Shippo、kaze', 'Master Lee、String、SEA_Ai、倦、andraword', '各大挂群群友、DC群友',
@@ -447,24 +488,45 @@ local function drawTree(renderer, M, state, cfg)
     return true
 end
 
+-- 手风琴：分组互斥展开，点已展开的那个就全部收起（0 = 全收起，nil = 还没初始化）。
+-- 开合只认 state.section 一处，点击只记到 state.nextSection、下一帧开头才生效：
+-- 这样每一帧里箭头和内容都出自同一个状态，不会出现"箭头还是旧的、内容已经是新的"
+-- 那种错位帧（错位帧还会连带窗口高度二次跳变，看着就是闪）。
+local function accordion(state, index, label)
+    local shouldOpen = state.section == index
+    GUI:SetNextTreeNodeOpened(shouldOpen, GUI.SetCond_Always)
+    local nowOpen = GUI:CollapsingHeader(label)
+    -- 点击时 ImGui 已把这个标题翻转，返回值与期望不一致即说明被点了；留到下一帧生效。
+    -- 不再用 IsItemClicked：一次点击只认一个信号，避免和翻转重复触发。
+    if type(nowOpen) == 'boolean' and nowOpen ~= shouldOpen and state.nextSection == nil then
+        state.nextSection = nowOpen and index or 0
+    end
+    return state.section == index
+end
+
 local function drawContents(M, state)
     local main = M.Config.Main
     main.AnyOneReactionOn = M.UITool.Checkbox('关闭一些本插件和Anyone重复功能', main.AnyOneReactionOn)
-    GUI:TextColored(0, 1, 0, 1, '※包含：P2滑冰瞄准器，P3自动背对，引导灯画图')
+    tip('包含: P2 滑冰瞄准器、P3 自动背对、引导灯画图')
     GUI:Separator()
-    GUI:TextColored(1, 0, 0, 1, '※所有非优先级八方均按照C开始逆时针一周填写')
-    for _, section in ipairs(sections) do
-        if GUI:CollapsingHeader(section[1]) then
+    GUI:TextColored(1, 0, 0, 1, '※八方按 C 逆时针一周填写')
+    if state.section == nil then state.section = 1 end
+    -- 上一帧点下的开合在这里统一生效，之后整帧都按新状态画，避免同帧内一半旧一半新
+    if state.nextSection ~= nil then
+        state.section, state.nextSection = state.nextSection, nil
+    end
+    for index, section in ipairs(sections) do
+        if accordion(state, index, section[1]) then
             for i = 2, #section do
                 local tree = section[i]
-                if i > 2 and tree[1] ~= '2.挡枪：' then GUI:Separator() end
+                if i > 2 and tree[1] ~= '2.挡枪: ' then GUI:Separator() end
                 GUI:SetNextTreeNodeOpened(true, GUI.SetCond_Appearing)
                 local opened = M.UITool.WithTree(tree[1], nil, drawTree, tree[2], M, state, M.Config.FruCfg)
                 if opened and tree[3] then tree[3]() end
             end
         end
     end
-    if GUI:CollapsingHeader('特别鸣谢') then
+    if accordion(state, #sections + 1, '特别鸣谢') then
         hint('※顺序不代表排名')
         for _, name in ipairs(acknowledgements) do
             GUI:Dummy(20, 3)
@@ -472,7 +534,7 @@ local function drawContents(M, state)
             GUI:Text(name)
         end
     end
-    GUI:SetWindowSize(410, 0)
+    GUI:SetWindowSize(WIN_WIDTH, 0)
 end
 
 function FruConfigUI.draw()
@@ -484,7 +546,7 @@ function FruConfigUI.draw()
         return
     end
     M.UITool.PlaceNextToMain(M)
-    GUI:SetNextWindowSize(300, 0, GUI.SetCond_Appearing)
+    GUI:SetNextWindowSize(WIN_WIDTH, 0, GUI.SetCond_Appearing)
     M.UITool.WithWindow('Fru Setting', state, drawContents, nil, M, state)
     M.SaveConfig(M.Config.FruGuidePath, M.Config.FruGuideFile, 'FruCfg')
 end
