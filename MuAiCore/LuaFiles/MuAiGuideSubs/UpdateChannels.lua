@@ -40,6 +40,9 @@ UpdateChannels.init = function(M)
     if M.Config.Main.UpdateBranch ~= 'main' and M.Config.Main.UpdateBranch ~= 'String' then
         M.Config.Main.UpdateBranch = 'main'
     end
+    -- 版本检查状态：'idle' 未开始 / 'checking' 在途 / 'ok' 已取得 / 'fail' 失败。
+    -- 之前 UI 只能靠 LatestVer == nil 判断，把“在途”也显示成“获取失败”。
+    M.VersionState = 'idle'
     M.GetUpdateBranch = function()
         if M.Config.Main.UpdateBranch == 'String' then
             return 'String'
@@ -182,6 +185,15 @@ UpdateChannels.init = function(M)
     end
 
     local versionRequest
+    -- 自动检查失败后补两次：宿主 HttpRequest 刚加载时常有冷启动超时，
+    -- 以前只能手点按钮或重载插件才恢复，黄字会一直挂着。
+    local retryDelays = { 5000, 15000 }
+    local retryStep, retryAt = 0, nil
+    local function scheduleRetry()
+        retryStep = retryStep + 1
+        local delay = retryDelays[retryStep]
+        retryAt = delay and (Now() + delay) or nil
+    end
     ---@param isAuto boolean 是否为自动检查
     M.CheckVersion = function(isAuto)
         local branch = M.GetUpdateBranch()
@@ -190,7 +202,10 @@ UpdateChannels.init = function(M)
             versionRequest.manual = versionRequest.manual or not isAuto
             return true
         end
+        -- 手动检查当作新一轮，重试次数重新计。
+        if not isAuto then retryStep, retryAt = 0, nil end
         M.LatestVer, M.LatestStringRevision, M.LogInfo = nil, nil, nil
+        M.VersionState = 'checking'
         local request = { branch = branch, manual = not isAuto }
         versionRequest = request
         local function complete(resp, requestError)
@@ -200,6 +215,13 @@ UpdateChannels.init = function(M)
                 M.LogError('Update', '版本检查请求失败', { branch = branch, error = requestError })
             end
             applyVersionResponse(branch, not request.manual, resp)
+            if M.LatestVer ~= nil then
+                M.VersionState = 'ok'
+                retryStep, retryAt = 0, nil
+            else
+                M.VersionState = 'fail'
+                if not request.manual then scheduleRetry() end
+            end
         end
         local url = branch == 'String'
                 and 'https://raw.githubusercontent.com/SuzukazeYuYa/MuAiCore/String/MuAiCore/LuaFiles/MuAiGuide.lua'
@@ -333,6 +355,10 @@ UpdateChannels.init = function(M)
     end
     M.CheckNeedReload = function()
         if M.PollWebRequests then M.PollWebRequests() end
+        if retryAt ~= nil and Now() >= retryAt then
+            retryAt = nil
+            M.CheckVersion(true)
+        end
         if job then pollInstall() end
         if updateNeedReLoad and TimeSince(updateTime) >= 3000 and Now() >= nextReloadCheck then
             nextReloadCheck = Now() + 350
@@ -452,6 +478,8 @@ UpdateChannels.init = function(M)
                 else
                     GUI:Text(online)
                 end
+            elseif M.VersionState == 'checking' then
+                GUI:TextColored(0.85, 0.85, 0.85, 1, '   正在检查 String 分支在线版本…')
             else
                 GUI:TextColored(1, 1, 0, 1, '   尚未取得 String 分支在线版本。')
             end
@@ -478,8 +506,13 @@ UpdateChannels.init = function(M)
             GUI:Text('   当前安装：String ' .. M.GetVersionLabel())
         end
         if M.LatestVer == nil then
-            GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
-            GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
+            if M.VersionState == 'checking' then
+                GUI:TextColored(0.85, 0.85, 0.85, 1, '   正在检查在线版本，请稍候…')
+                GUI:TextColored(0.85, 0.85, 0.85, 1, '   失败会自动重试两次。')
+            else
+                GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
+                GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
+            end
             GUI:AlignFirstTextHeightToWidgets()
             if not switching then GUI:Text('                      ver.' .. M.VERSION .. ' ') end
             GUI:SameLine(0, 0)

@@ -60,6 +60,12 @@ end
 
 AsyncHttp.init = function(M)
     if type(M.CloseWebRequests) == 'function' then M.CloseWebRequests() end
+    -- 上一任实例（热重载前）留在全局表里的在途请求：宿主回调可能永远不来，
+    -- 按 URL 留着会挡住本实例对同地址的请求，直到 120s 僵死期限，表现为“重载也报超时”。
+    for url, flight in pairs(transport.flights) do
+        flight.retired, flight.body = true, nil
+        transport.flights[url] = nil
+    end
     local pending, lastPollAt, closed = {}, nil, false
 
     M.WebRequestAsync = function(key, url, callback)
@@ -109,11 +115,13 @@ AsyncHttp.init = function(M)
         local finished = {}
         for key, request in pairs(pending) do
             local flight = request.flight
-            if flight and flight.done and elapsed(flight.completedAt, request.queuedAt) < timeout then
+            -- 计时从“真正发出”算起：请求可能先排队等宿主槽位，从入队算会把等待时间也算进 15s。
+            local since = flight ~= nil and flight.startedAt or request.queuedAt
+            if flight and flight.done and elapsed(flight.completedAt, since) < timeout then
                 pending[key] = nil
                 finished[#finished + 1] = { request = request, body = flight.body, err = flight.err }
                 flight.body = nil
-            elseif elapsed(now, request.queuedAt) >= timeout then
+            elseif elapsed(now, since) >= timeout then
                 pending[key] = nil
                 if flight then flight.retired, flight.body = true, nil end
                 finished[#finished + 1] = { request = request, err = 'HTTP request timed out' }

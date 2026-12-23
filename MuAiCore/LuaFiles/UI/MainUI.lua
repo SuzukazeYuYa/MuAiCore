@@ -240,7 +240,7 @@ local drawJobTab = function(M)
     if not down then state.mousePosition, state.selected = nil, nil end
     local tools = M.UITool
     -- 拖动途中有 11px 的行间距，逐行命中断在那里，会永远换不了位；所以“还在拖”按整个列表判。
-    local listH = count == 4 and 130 or 290
+    local listH = count == 4 and 150 or 290
     local listSX, listSY = GUI:GetCursorScreenPos()
     tools.WithWidth(303, tools.WithList, '##Jobs', 310, listH,
         drawPartyRows, M, count == 4 and slots4 or slots8, count, down)
@@ -959,8 +959,13 @@ local drawCommon = function(M)
     end
     -- MUAI_UPDATE_CHANNELS_STATUS_END
     if M.LatestVer == nil then
-        GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
-        GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
+        if M.VersionState == 'checking' then
+            GUI:TextColored(0.85, 0.85, 0.85, 1, '   正在检查在线版本，请稍候…')
+            GUI:TextColored(0.85, 0.85, 0.85, 1, '   失败会自动重试两次。')
+        else
+            GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
+            GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
+        end
         GUI:AlignFirstTextHeightToWidgets()
         GUI:Text('                      ver.' .. M.VERSION .. ' ')
         GUI:SameLine(0, 0)
