@@ -167,7 +167,7 @@ UpdateChannels.init = function(M)
                 else
                     M.ShowMsgUI(1,
                             { M.LatestVer == M.VERSION and '版本检查完毕：没有发现新的版本！'
-                                    or ('当前版本高于主分支在线版本：ver.' .. M.LatestVer) },
+                                    or ('当前版本高于主分支在线版本: ver.' .. M.LatestVer) },
                             nil,
                             function()
                                 M.CloseAllUI()
@@ -509,11 +509,15 @@ UpdateChannels.init = function(M)
             GUI:AlignFirstTextHeightToWidgets()
             if M.LatestVer == M.VERSION then
                 GUI:TextColored(0, 1, 0, 1, '   当前已是最新版本: ver.' .. M.VERSION .. '   ')
+                GUI:SameLine(0, 0)
+                GUI:Button('检查更新', 100, 20)
             else
                 GUI:Text('   当前版本高于主分支在线版本：ver.' .. M.LatestVer)
+                GUI:Dummy(240, 0)
+                GUI:SameLine(0, 0)
+                GUI:Button('检查更新', 100, 20)
             end
-            GUI:SameLine(0, 0)
-            GUI:Button('检查更新', 100, 20)
+           
             if GUI:IsItemClicked(0) then
                 M.CheckVersion()
             end
