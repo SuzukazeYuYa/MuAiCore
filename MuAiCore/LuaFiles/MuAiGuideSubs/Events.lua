@@ -542,6 +542,7 @@ Events.init = function(M)
         local afterTarget = started and PerfClock()
         M.DrawAllLink()
         M.CheckNeedReload()
+        if type(M.TickSponsors) == 'function' then M.TickSponsors() end
         onBotSateChange()
         if started and stageWindow == window and mapId == window.summary.mapId and M.CurRaidScript == window.raid then
             local finish = PerfClock()

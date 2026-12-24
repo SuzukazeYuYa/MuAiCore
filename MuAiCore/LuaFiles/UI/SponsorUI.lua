@@ -49,6 +49,12 @@ local function drawContents(M)
     drawSection(M.UITool, 'thx_title.png', '          感谢在开发中的帮助', 'ThanksList', thanksRows)
     GUI:Dummy(20, 20)
     drawSection(M.UITool, 'sponsor_title.png', '                感谢支持', 'SponsorList', sponsorRows)
+    local sponsorTip = M.SponsorState == 'loading' and '   正在获取最新赞助名单…'
+            or (M.SponsorState == 'fail' and '   在线名单获取失败，当前为本地名单，稍后自动重试' or nil)
+    if sponsorTip then
+        GUI:Dummy(20, 5)
+        GUI:TextColored(1, 1, 0, 1, sponsorTip)
+    end
     GUI:Dummy(20, 10); GUI:Separator(); GUI:Dummy(20, 10)
     GUI:Text(' 如果您也登上赞助名单, 可通过以下两种方式:')
     GUI:Text('   1.请在打赏后截图给作者进行添加(金额不限)')

@@ -85,19 +85,23 @@ MsgUI.draw = function()
     GUI:SetNextWindowPos(-9999, -9999, GUI.SetCond_Always)
     GUI:SetNextWindowSize(350, 0, GUI.SetCond_Always)
     measureWindow.open, measureWindow.height = true, 0
-    tools.WithWindow('居中使用的隐藏窗口', measureWindow, measure, GUI.WindowFlags_NoInputs, M, state, text)
+    tools.WithWindow('居中使用的隐藏窗口', measureWindow, measure,
+            { flags = GUI.WindowFlags_NoInputs, border = false }, M, state, text)
 
     GUI:SetNextWindowPos(0, 0, GUI.SetCond_Always)
     GUI:SetNextWindowSize(screenWidth, screenHeight, GUI.SetCond_Appearing)
     local flags = GUI.WindowFlags_NoTitleBar + GUI.WindowFlags_NoMove + GUI.WindowFlags_NoScrollbar + GUI.WindowFlags_NoCollapse
     backgroundWindow.open = true
     -- 遮罩必须显式覆盖调色板的 windowBg，否则内层压入的不透明深色会把游戏画面盖住。
+    -- 整屏遮罩不要描边，否则屏幕四边会出现一圈线。
     local ok, err = pcall(tools.WithWindow, 'MuAiMsgBoxBgWindow', backgroundWindow, emptyWindow,
-            { flags = flags, colors = { windowBg = tools.Theme.overlayBg } })
+            { flags = flags, colors = { windowBg = tools.Theme.overlayBg }, border = false })
     if not ok then error(err, 0) end
 
     GUI:SetNextWindowPos((screenWidth - 350) / 2, (screenHeight - measureWindow.height) / 2 - 50, GUI.SetCond_Always)
     GUI:SetNextWindowSize(350, 0, GUI.SetCond_Appearing)
-    tools.WithWindow('MuAiMsgBoxTopWindow', state, drawTop, flags + GUI.WindowFlags_NoResize, M, state, text)
+    local topOk, topErr = pcall(tools.WithWindow, 'MuAiMsgBoxTopWindow', state, drawTop,
+            flags + GUI.WindowFlags_NoResize, M, state, text)
+    if not topOk then error(topErr, 0) end
 end
 return MsgUI

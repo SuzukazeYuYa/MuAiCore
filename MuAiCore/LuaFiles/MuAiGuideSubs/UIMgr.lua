@@ -6,7 +6,7 @@ local palette = {
     windowBg      = {0.055, 0.055, 0.070, 0.96},
     childBg       = {0.050, 0.050, 0.062, 0.90},
     popupBg       = {0.070, 0.070, 0.090, 0.96},
-    border        = {0.250, 0.260, 0.310, 1.00},
+    border        = {0.430, 0.470, 0.590, 1.00},
     text          = {0.920, 0.920, 0.940, 1.00},
     textDisabled  = {0.550, 0.560, 0.620, 1.00},
     separator     = {0.240, 0.250, 0.300, 1.00},
@@ -169,19 +169,30 @@ function UIMgr.setupTools(M)
         return finishScope(resetColumns, fn, ...)
     end
 
-    -- flags 传 table 时可带 colors 覆盖本次窗口的调色板项，用于需要特殊背景的窗口。
+    -- flags 传 table 时可带 colors 覆盖本次窗口的调色板项，border=false 关掉描边，
+    -- 用于全屏遮罩、离屏测量这类不需要边框的窗口。
     function ui.WithWindow(name, state, fn, flags, ...)
-        local visible, open, drawWhenClipped, colors
+        local visible, open, drawWhenClipped, colors, border
         if type(flags) == 'table' then
-            drawWhenClipped, flags, colors = flags.drawWhenClipped, flags.flags, flags.colors
+            local opts = flags
+            drawWhenClipped, flags, colors = opts.drawWhenClipped, opts.flags, opts.colors
+            border = opts.border ~= false
+        else
+            border = true
         end
         local pushed = pushPalette(colors)
+        -- 宿主默认 WindowBorderSize 为 0，只压边框颜色画不出线来，必须显式给宽度；
+        -- 老版本 ImGui 不认这条样式变量时才退回 ShowBorders 标志。
+        local borderVar = border and GUI.StyleVar_WindowBorderSize
+        if borderVar then GUI:PushStyleVar(borderVar, 1) end
+        if borderVar == nil and border then flags = (flags or 0) + (GUI.WindowFlags_ShowBorders or 0) end
         if flags == nil then visible, open = GUI:Begin(name, state.open)
         else visible, open = GUI:Begin(name, state.open, flags) end
         state.visible = visible
         if open ~= nil then state.open = open end
         local function closeScoped()
             endWindow()
+            if borderVar then GUI:PopStyleVar() end
             popPalette(pushed)
         end
         if visible or drawWhenClipped then return finishScope(closeScoped, fn, ...) end

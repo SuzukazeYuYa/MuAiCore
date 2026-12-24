@@ -2,6 +2,11 @@ local MainUI = {}
 local WIN_WIDE = 355
 -- 页签行上下的留白：上下给一样多，文字才在分割线之间看着居中（原来只在上方留空，字贴着上分割线）
 local TAB_PAD_Y = 6
+-- 基本页右对齐基准：SameLine 的偏移是从窗口左边算的，332 让按钮右边缘落在 380，
+-- 与『恢复本页默认设置』(310 宽, indent 起点 70) 的右边缘完全重合。
+local PANEL_RIGHT = 332
+-- 说明性文字统一用这套灰：不抢主内容的视线，又比禁用色清楚。公共区也分享同一份。
+local HINT_TEXT = {0.62, 0.64, 0.71}
 local slots4 = {'MT', 'H1', 'D1', 'D2'}
 local slots8 = {'MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4'}
 local roleColors = {MT = {0, 0.3, 1}, ST = {0, 0.3, 1}, H1 = {0, 1, 0}, H2 = {0, 1, 0}}
@@ -278,7 +283,7 @@ local function drawerSettings(M, main, tools)
     GUI:Separator(); GUI:Dummy(0, 3); GUI:NextColumn()
     indent(3); GUI:Text('A+画图设置:')
     GUI:NextColumn(); GUI:Dummy(); GUI:NextColumn()
-    indent(15)
+    indent()
     local mix, changed = checkbox(main, 'DrawerMix', '混合模式##DrawerMix', '使用多个画图模式进行混合, 由于部分效果优先级过高可能混合无效')
     GUI:NextColumn(); GUI:Dummy(); GUI:NextColumn()
     if mix then
@@ -328,7 +333,7 @@ local function drawBaseOptions(M)
         main.TargetPosSize = tools.WithWidth(85, GUI.SliderFloat, GUI, '##TargetPointSize', main.TargetPosSize, 1, 30)
     end
     GUI:NextColumn()
-    indent(15)
+    indent()
     checkbox(main, 'LogEnable', '输出调试日志##LogEnable', '战斗日志写入MuAiCore\\Log；关键诊断始终写入Log\\Diagnostics，并脱敏队员名称')
     GUI:NextColumn()
     checkbox(main, 'ShowBotState', '显示BOT状态##ShowBotState', 'BOT状态切换时, 在默语终显示当前状态')
@@ -367,34 +372,52 @@ local function editCurrentMap(M, mapId, add)
     end)
 end
 
-local function drawBlacklist(M)
-    local main, tools = M.Config.Main, M.UITool
-    GUI:Separator(); GUI:Dummy(0, 0)
-    indent()
-    if not checkbox(main, 'DrawBlackListEnable', '开启绘制黑名单', '在指定地图自动关闭Argus自动绘图') then return end
-    indent(); GUI:Text('黑名单地图ID:'); indent()
-    local text, changed = tools.WithWidth(315, GUI.InputText, GUI, '##DrawBlackList',
-        M.StringJoin(main.DrawBlackList, ','), GUI.InputTextFlags_CharsNoBlank)
-    if changed and text ~= nil then
-        local ids = {}
-        for _, value in ipairs(M.StringSplit(text, ',') or {}) do
-            local id = tonumber(value)
-            if id then ids[#ids + 1] = id end
-        end
-        main.DrawBlackList = ids
-    end
-    indent()
-    if clicked('快速添加', 150, 25) then
+-- 三个 100 宽按钮平分 310 内容框：间隙 5，右边缘与下面的『恢复本页默认设置』齐平。
+-- 关掉开关时这一行只当占位提示，不接任何点击。
+local function blacklistActions(M, enabled)
+    local tools = M.UITool
+    if clicked('快速添加', 100, 25) and enabled then
         local player = playerSnapshot()
         editCurrentMap(M, player and player.localmapid, true)
     end
     tools.Tooltip('将当前地图ID添加到黑名单')
-    GUI:SameLine(190)
-    if clicked('快速移除', 150, 25) then
+    GUI:SameLine(0, 5)
+    if clicked('快速移除', 100, 25) and enabled then
         local player = playerSnapshot()
         editCurrentMap(M, player and player.localmapid, false)
     end
     tools.Tooltip('将当前地图ID从黑名单移除')
+    GUI:SameLine(0, 5)
+    if clicked('管理黑名单', 100, 25) and enabled then
+        if M.DrawBlackListUI then
+            M.OpenUI('DrawBlackListUI')
+        else
+            M.ShowMsgUI(3, {'黑名单界面没有加载成功，请重载 MuAiCore 后再试。'})
+        end
+    end
+    tools.Tooltip('按副本名或类型挑选')
+end
+
+local function drawBlacklist(M)
+    local main = M.Config.Main
+    GUI:Separator(); GUI:Dummy(0, 0)
+    indent()
+    local enabled = checkbox(main, 'DrawBlackListEnable', '开启绘制黑名单', '在指定地图自动关闭Argus自动绘图\n\n在副本内添加需要再进一次副本才有效\n\n副本外添加后立刻生效')
+    local list = main.DrawBlackList or {}
+    -- 只报数量，具体是哪些副本去『管理黑名单』里看；没开开关就直说
+    indent()
+    GUI:TextColored(HINT_TEXT[1], HINT_TEXT[2], HINT_TEXT[3], 1,
+        enabled and string.format('已屏蔽 %d 个', #list) or '当前未开启黑名单')
+    indent()
+    if enabled then
+        blacklistActions(M, true)
+        return
+    end
+    -- 关着的时候按钮留着当占位，压暗且点不动
+    GUI:PushStyleVar(GUI.StyleVar_Alpha, 0.45)
+    local ok, err = pcall(blacklistActions, M, false)
+    GUI:PopStyleVar()
+    if not ok then error(err, 0) end
 end
 
 local drawBaseSettingTab = function(M)
@@ -894,6 +917,8 @@ end
 
 local supportImages = {{'wechatPay', 'WeChatPay.png'}, {'alipay', 'AliPay.png'}}
 local supportWindows = {'QRCodeUI', 'SponsorUI'}
+-- 黑名单管理挂在基本页，切走别的页签就一起收起，免得留在屏幕上盖住别的内容
+local blacklistWindows = {'DrawBlackListUI'}
 local drawSupportTab = function(M)
     GUI:TextColored(0, 1, 0, 1, '如果您觉得本插件很棒, 可以点击下方按钮进行打赏.')
     for index, row in ipairs(supportImages) do
@@ -918,40 +943,48 @@ local function closeLinkHandle(M, linkName, handle, err)
     M.LogError('UI', '打开网页失败', { link = linkName, error = err })
 end
 
+-- 公共区在六个页签底部重复出现，样式上刻意和页面设置项拉开距离：
+-- 一条双分隔线切出独立的底部条，正文压成灰字，动作用的按钮收小一号。
+-- 这样切页签时它读起来是窗口的公共信息，而不是本页自己的设置项。
+local COMMON_TEXT = HINT_TEXT
+local COMMON_BTN_W, COMMON_BTN_H = 120, 18
+
+local function commonLine(text)
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:TextColored(COMMON_TEXT[1], COMMON_TEXT[2], COMMON_TEXT[3], 1, text)
+end
+
 ---@param M MuAiGuide
 local drawCommon = function(M)
+   -- GUI:Separator()
+    GUI:Dummy(0, 1)
     GUI:Separator()
-    GUI:Dummy(10, 2)
-    GUI:AlignFirstTextHeightToWidgets()
-    GUI:BulletText('BUG反馈,QQ群1106367633')
-    GUI:SameLine(200)
-    GUI:Button('点此加入', 145, 20)
-    if GUI:IsItemClicked(0) then
+    GUI:Dummy(0, 6)
+
+    commonLine('· BUG反馈,QQ群1106367633')
+    GUI:SameLine(PANEL_RIGHT - COMMON_BTN_W, 0)
+    if clicked('点此加入', COMMON_BTN_W, COMMON_BTN_H) then
         closeLinkHandle(M, 'QQ群', io.popen('start "" "https://qm.qq.com/q/BGzv02jsiI"'))
         M.InfoNoLog('加群答案为：MuAiCore(注意大小写)<se.1>')
     end
 
-    GUI:SameLine()
-    GUI:Dummy(10, 1)
-    GUI:AlignFirstTextHeightToWidgets()
-    GUI:BulletText('GitHub主页（说明书）')
-    GUI:SameLine(200)
-    GUI:Button('点击打开', 145, 20)
-    if GUI:IsItemClicked(0) then
+    commonLine('· GitHub主页（说明书）')
+    GUI:SameLine(PANEL_RIGHT - COMMON_BTN_W, 0)
+    if clicked('点击打开', COMMON_BTN_W, COMMON_BTN_H) then
         closeLinkHandle(M, 'GitHub 主页', io.popen('start "" "https://github.com/SuzukazeYuYa/MuAiCore"'))
     end
-    GUI:AlignFirstTextHeightToWidgets()
-    GUI:BulletText('更新日志：')
-    GUI:SameLine(200)
-    GUI:Button('点击查看', 145, 20)
-    if GUI:IsItemClicked(0) then
+
+    commonLine('· 更新详细版本日志')
+    GUI:SameLine(PANEL_RIGHT - COMMON_BTN_W, 0)
+    if clicked('点击查看', COMMON_BTN_W, COMMON_BTN_H) then
         -- MUAI_INSTALLER_V4_LOG_LINK: io.popen('start ' .. M.GetUpdateLogUrl())
         closeLinkHandle(M, '更新日志', io.popen('start "" "' .. M.GetUpdateLogUrl() .. '"'))
     end
-    GUI:Dummy(10, 2)
+
+    GUI:Dummy(0, 4)
     GUI:Separator()
-    GUI:Dummy(10, 2)
-    GUI:BulletText('版本信息')
+    GUI:Dummy(0, 3)
+    commonLine('· 版本信息')
     -- MUAI_UPDATE_CHANNELS_STATUS_BEGIN
     if type(M.DrawUpdateBranchStatus) == 'function' then
         M.DrawUpdateBranchStatus()
@@ -960,39 +993,37 @@ local drawCommon = function(M)
     -- MUAI_UPDATE_CHANNELS_STATUS_END
     if M.LatestVer == nil then
         if M.VersionState == 'checking' then
-            GUI:TextColored(0.85, 0.85, 0.85, 1, '   正在检查在线版本，请稍候…')
-            GUI:TextColored(0.85, 0.85, 0.85, 1, '   失败会自动重试两次。')
+            commonLine('   正在检查在线版本，请稍候…')
+            commonLine('   失败会自动重试两次。')
         else
             GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
             GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
         end
         GUI:AlignFirstTextHeightToWidgets()
-        GUI:Text('                      ver.' .. M.VERSION .. ' ')
-        GUI:SameLine(0, 0)
-        GUI:Button('尝试检查版本', 120, 20)
-        if GUI:IsItemClicked(0) then
+        commonLine('                      ver.' .. M.VERSION .. ' ')
+        GUI:SameLine(PANEL_RIGHT - 120, 0)
+        if clicked('尝试检查版本', 120, COMMON_BTN_H) then
             M.CheckVersion()
         end
     else
         if M.LatestVer > M.VERSION then
-            GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer)
-            GUI:SameLine(0, 20)
-            GUI:TextColored(1, 0, 0, 1, ' 当前版本: ver.' .. M.VERSION .. ' ')
-            GUI:Button('点击此处进行更新', 335, 20)
-            if GUI:IsItemClicked(0) then
+            GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer .. '   当前版本: ver.' .. M.VERSION)
+            GUI:TextColored(1, 1, 0, 1, '  提示：如无法正常更新，请点击上方链接手动覆盖！')
+            -- 更新按钮单独一行右对齐，跟公共区其它按钮同一条右边缘
+            GUI:Dummy(0, 0)
+            GUI:SameLine(PANEL_RIGHT - 200, 0)
+            if clicked('点击此处进行更新', 200, COMMON_BTN_H) then
                 if M.LogInfo ~= nil then
                     M.ShowMsgUI(2, M.LogInfo)
                 else
                     M.ForceUpdate()
                 end
             end
-            GUI:TextColored(1, 1, 0, 1, '提示：如无法正常更新，请点击上方链接手动覆盖！')
         else
             GUI:AlignFirstTextHeightToWidgets()
             GUI:TextColored(0, 1, 0, 1, '   当前已是最新版本: ver.' .. M.VERSION .. '   ')
-            GUI:SameLine(0, 0)
-            GUI:Button('检查更新', 100, 20)
-            if GUI:IsItemClicked(0) then
+            GUI:SameLine(PANEL_RIGHT - 100, 0)
+            if clicked('检查更新', 100, COMMON_BTN_H) then
                 M.CheckVersion()
             end
         end
@@ -1023,6 +1054,7 @@ local function drawMainWindow(M, renderers, footer)
         if tabindex ~= 1 then M.DefaultJobsUI.open = false end
         if tabindex ~= 6 then closeWindows(M, supportWindows) end
         if tabindex ~= 3 then closeWindows(M, raids) end
+        if tabindex ~= 2 then closeWindows(M, blacklistWindows) end
         footer(M)
     end
     GUI:SetWindowSize(WIN_WIDE, 0)
@@ -1032,6 +1064,10 @@ local drawTabs
 local windowOptions = { drawWhenClipped = true }
 MainUI.draw = function()
     local M = MuAiGuide
+    -- 公共区（drawCommon）和更新状态区（UpdateChannels）共用同一套右对齐基准与灰字色
+    if M.MainUI then
+        M.MainUI.panelRight, M.MainUI.commonText = PANEL_RIGHT, COMMON_TEXT
+    end
     if not drawTabs then drawTabs = {drawJobTab, drawBaseSettingTab, drawRaidSettingTab, drawToolsTab, drawDeveloperTab, drawSupportTab} end
     if not M.MainUI.tabs then M.MainUI.tabs = GUI_CreateTabs('职能,基本,副本,辅助,开发,赞助') end
     GUI:SetNextWindowSize(WIN_WIDE, 0, GUI.SetCond_Appearing)

@@ -205,6 +205,7 @@ end
 ---@param M MuAiGuide
 NetWork.init = function(M)
     M.FinalSponsorList = nil
+    M.SponsorState = 'idle'
     M.SponsorIconsRevision = M.SponsorIconsRevision or 0
     M.LocalSponsorList = {
         { id = 'W', icon = 'W' },
@@ -232,56 +233,120 @@ NetWork.init = function(M)
     M.ShuffleListInPlace(M.LocalSponsorList)
     M.ShuffleListInPlace(M.ThxList)
     M.ParseSponsorsList = parseSponsorsList
-    -- 只补下载本地缺失的头像。
-    local downloadSponsorIcons = function()
-        local iconUrl = "https://muai-guide-main-1435131442.cos.ap-shanghai.myqcloud.com/HeadIcons/"
-        local iconDirectory = (GetLuaModsPath() .. 'MuAiCore/Image/HeadIcons'):gsub('\\', '/')
-        local scheduledDownloads = 0
-        for _, spName in pairs(M.FinalSponsorList) do
-            local iconPath = iconDirectory .. '/' .. spName.icon .. '.png'
-            if not FileExists(iconPath) and scheduledDownloads < 4 then
-                local url = iconUrl .. spName.icon .. '.png'
-                local started, startError = M.WebRequestAsync('sponsor_icon_' .. spName.icon, url,
+
+    -- 名单请求失败后按 5s / 15s 重试两次：冷启动第一帧的 HTTP 通道常常还没就绪，
+    -- 只发一次就会整局停在本地 6 人名单上（日志：远端赞助名单不可用|HTTP request timed out）。
+    local sponsorRetryDelays = { 5000, 15000 }
+    local sponsorRetryStep, sponsorRetryAt = 0, nil
+    local sponsorLoading = false
+
+    -- 只补下载本地缺失的头像。一次最多 4 个在途，其余排队等后续帧继续补，
+    -- 不再像以前那样一次调用只排 4 个、之后整局不再补。
+    local iconUrl = "https://muai-guide-main-1435131442.cos.ap-shanghai.myqcloud.com/HeadIcons/"
+    local iconDirectory = (GetLuaModsPath() .. 'MuAiCore/Image/HeadIcons'):gsub('\\', '/')
+    local iconQueue, iconTracked, iconInFlight, iconScanAt = {}, {}, 0, nil
+    local iconConcurrency = 4
+
+    local function queueMissingIcons()
+        for _, spName in pairs(M.FinalSponsorList or {}) do
+            local icon = spName.icon
+            -- 同一个头像一局只补一次：失败就按缺失处理，避免每秒重扫时无限重试。
+            if iconTracked[icon] == nil and not FileExists(iconDirectory .. '/' .. icon .. '.png') then
+                iconTracked[icon] = true
+                iconQueue[#iconQueue + 1] = icon
+            end
+        end
+    end
+
+    local function pumpIconDownloads()
+        while iconInFlight < iconConcurrency and #iconQueue > 0 do
+            local icon = table.remove(iconQueue, 1)
+            local iconPath = iconDirectory .. '/' .. icon .. '.png'
+            if not FileExists(iconPath) then
+                local started, startError = M.WebRequestAsync('sponsor_icon_' .. icon, iconUrl .. icon .. '.png',
                         function(body, requestError)
+                            iconInFlight = iconInFlight - 1
                             local saved, saveError = false, requestError
                             if body ~= nil then saved, saveError = saveSponsorIcon(iconDirectory, iconPath, body) end
                             if saved then
                                 M.SponsorIconsRevision = M.SponsorIconsRevision + 1
                             else
-                                M.LogOnce('Network', 'sponsor-icon-' .. spName.icon,
-                                        '赞助头像下载失败，已跳过缺失头像', { icon = spName.icon, err = saveError }, true)
+                                M.LogOnce('Network', 'sponsor-icon-' .. icon,
+                                        '赞助头像下载失败，已跳过缺失头像', { icon = icon, err = saveError }, true)
                             end
                         end)
-                if not started then
-                    M.LogOnce('Network', 'sponsor-icon-download-unavailable',
-                            '赞助头像下载未启动，已跳过缺失头像',
-                            { icon = spName.icon, err = startError }, true)
+                if started then
+                    iconInFlight = iconInFlight + 1
+                else
+                    -- 传输层队列满或通道未就绪：放回队首，下一帧再试。
+                    iconTracked[icon] = nil
+                    table.insert(iconQueue, 1, icon)
+                    if startError ~= nil then
+                        M.LogOnce('Network', 'sponsor-icon-download-unavailable',
+                                '赞助头像下载未启动，稍后重试', { icon = icon, err = startError }, true)
+                    end
                     break
                 end
-                scheduledDownloads = scheduledDownloads + 1
             end
         end
+    end
+
+    local function scheduleSponsorRetry()
+        sponsorRetryStep = sponsorRetryStep + 1
+        local delay = sponsorRetryDelays[sponsorRetryStep]
+        if delay ~= nil then sponsorRetryAt = Now() + delay end
+    end
+
+    local requestSponsors
+    requestSponsors = function(isAuto)
+        if sponsorLoading then return end
+        sponsorLoading = true
+        if not isAuto then sponsorRetryStep, sponsorRetryAt = 0, nil end
+        M.SponsorState = 'loading'
+        local function complete(resp, requestError)
+            sponsorLoading = false
+            local sponsors, parseError
+            if resp ~= nil then sponsors, parseError = parseSponsorsList(resp) end
+            if sponsors ~= nil then
+                M.FinalSponsorList = sponsors
+                M.ShuffleListInPlace(M.FinalSponsorList)
+                M.SponsorState = 'ok'
+                sponsorRetryStep, sponsorRetryAt = 0, nil
+            else
+                M.SponsorState = 'fail'
+                if requestError ~= nil or parseError ~= nil then
+                    M.LogError('Network', '远端赞助名单不可用，已使用本地名单',
+                            { err = requestError or parseError }, true)
+                end
+                if isAuto then scheduleSponsorRetry() end
+            end
+            queueMissingIcons()
+            pumpIconDownloads()
+        end
+        local accepted, err = M.WebRequestAsync('sponsors',
+                'https://muai-guide-main-1435131442.cos.ap-shanghai.myqcloud.com/sponsorsList.txt', complete)
+        if not accepted then complete(nil, err) end
     end
 
     M.GetSponsorsList = function()
         -- 启动后先显示本地名单，等远端请求完成再更新。
         M.FinalSponsorList = M.LocalSponsorList
         M.ShuffleListInPlace(M.FinalSponsorList)
-        local function complete(resp, requestError)
-            local sponsors, parseError
-            if resp ~= nil then sponsors, parseError = parseSponsorsList(resp) end
-            if sponsors ~= nil then
-                M.FinalSponsorList = sponsors
-                M.ShuffleListInPlace(M.FinalSponsorList)
-            elseif requestError ~= nil or parseError ~= nil then
-                M.LogError('Network', '远端赞助名单不可用，已使用本地名单',
-                        { err = requestError or parseError }, true)
-            end
-            downloadSponsorIcons()
+        requestSponsors(true)
+    end
+
+    -- 每帧调用：到点重发名单请求，并把还没下载的头像分批补完。
+    M.TickSponsors = function()
+        if sponsorRetryAt ~= nil and Now() >= sponsorRetryAt then
+            sponsorRetryAt = nil
+            requestSponsors(true)
         end
-        local accepted, err = M.WebRequestAsync('sponsors',
-                'https://muai-guide-main-1435131442.cos.ap-shanghai.myqcloud.com/sponsorsList.txt', complete)
-        if not accepted then complete(nil, err) end
+        local nowSec = os.time()
+        if iconScanAt == nil or nowSec ~= iconScanAt then
+            iconScanAt = nowSec
+            queueMissingIcons()
+        end
+        if #iconQueue > 0 then pumpIconDownloads() end
     end
 
 end
