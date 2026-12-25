@@ -18,6 +18,7 @@ local function drawList(M, state, down)
         end
         if index < #order then GUI:Separator() end
     end
+    return GUI:GetCursorPosY()
 end
 
 -- 主窗口右侧第三栏用：只画列表，窗口本身、宽高都由 MainUI 决定，
@@ -28,7 +29,6 @@ DefaultJobsUI.drawPane = function(M, listWidth, listHeight)
     local state = M.DefaultJobsUI
     local down = GUI:IsMouseDown(0) and not GUI:IsMouseReleased(0)
     if not down then state.dragStartIndex, state.selectedIndex = nil, nil end
-    local contentH = 0
     -- 宽度用栏里实测的可用宽，不用外面算的 paneW - panePadX*2：
     -- 这一栏的 WindowPadding 实际没生效（内容从栏左缘起排），外面减掉的那截就成了一条只有右侧才有的空白。
     -- 左边留白从「那条竖线」算起：竖线画在栏起点内侧几个像素，按栏起点垫内容还是贴着线；
@@ -61,14 +61,15 @@ DefaultJobsUI.drawPane = function(M, listWidth, listHeight)
     GUI:PushStyleColor(GUI.Col_ScrollbarGrab, 0.40, 0.43, 0.52, 1)
     GUI:PushStyleColor(GUI.Col_ScrollbarGrabHovered, 0.50, 0.54, 0.64, 1)
     GUI:PushStyleColor(GUI.Col_ScrollbarGrabActive, 0.60, 0.65, 0.76, 1)
-    GUI:BeginChild('##DefaultJobs', listW, listHeight, true, 0)
-    drawList(M, state, down)
-    local y = GUI:GetCursorPosY()
-    if type(y) == 'number' then contentH = y end
+    -- 列表被裁掉时仍要配对结束子窗口。绘制失败也先恢复外栏的样式，再交给主窗口记录。
+    local visible = GUI:BeginChild('##DefaultJobs', listW, listHeight, true, 0)
+    local ok, result = true, nil
+    if visible then ok, result = pcall(drawList, M, state, down) end
     GUI:EndChild()
     GUI:PopStyleColor(4)
     GUI:PopStyleVar(1)
-    return contentH
+    if not ok then error(result, 0) end
+    return type(result) == 'number' and result or 0
 end
 
 DefaultJobsUI.draw = function()

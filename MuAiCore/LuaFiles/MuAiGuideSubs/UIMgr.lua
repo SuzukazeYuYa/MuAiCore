@@ -180,8 +180,7 @@ function UIMgr.setupTools(M)
 
     -- flags 传 table 时可带 colors 覆盖本次窗口的调色板项，border=false 关掉描边，
     -- 用于全屏遮罩、离屏测量这类不需要边框的窗口。
-    -- beginStyle 给「只该在 Begin 那一下生效」的样式用：标题栏高度是按 FramePadding 算出来的，
-    -- Begin 之后立刻弹掉，免得同一份内边距把窗里的按钮也一起撑高。
+    -- beginStyle 只在 Begin 时生效，不改变正文里按钮和输入框的内边距。
     function ui.WithWindow(name, state, fn, flags, ...)
         local visible, open, drawWhenClipped, colors, border, beginStyle
         if type(flags) == 'table' then
@@ -205,11 +204,11 @@ function UIMgr.setupTools(M)
                 flags = (flags or 0) + (GUI.WindowFlags_ShowBorders or 0)
             end
             if GUI.StyleVar_FrameRounding then
-                GUI:PushStyleVar(GUI.StyleVar_FrameRounding, 4)
+                GUI:PushStyleVar(GUI.StyleVar_FrameRounding, 6)
                 stylePushes = stylePushes + 1
             end
             if GUI.StyleVar_WindowRounding then
-                GUI:PushStyleVar(GUI.StyleVar_WindowRounding, 6)
+                GUI:PushStyleVar(GUI.StyleVar_WindowRounding, 14)
                 stylePushes = stylePushes + 1
             end
         end
@@ -237,36 +236,76 @@ function UIMgr.setupTools(M)
         closeScoped()
     end
 
-    -- 「厚标题栏 + 紧贴的一条分割线」这套窗口外观，主设置窗口和小队列表共用：
-    -- 标题栏高度 = 字号 + 2×FramePadding.y，宿主默认那条偏薄，Begin 期临时加 3（高度 +6）；
-    -- 同时把内容内边距压 0，第一个控件才能贴着标题栏、从窗口左缘一直画到右缘。
-    -- 这两条只该在 Begin 那一下生效（走 WithWindow 的 beginStyle），窗里的控件仍用宿主原样式。
-    local chromeStyle
-    function ui.WindowBeginStyle()
-        if chromeStyle then return chromeStyle end
-        local px, py = 4, 4
-        local ok, style = pcall(GUI.GetStyle, GUI)
-        local fp = ok and type(style) == 'table' and style.framepadding
-        if type(fp) == 'table' then
-            px = tonumber(fp.x or fp[1]) or px
-            py = tonumber(fp.y or fp[2]) or py
+    -- 标题用原窗口的坐标和 ID，主窗口和小队列表仍由宿主记住各自的拖动位置。
+    local titleOptions
+    function ui.TitleOptions()
+        if not titleOptions then
+            titleOptions = {
+                flags = GUI.WindowFlags_NoTitleBar + GUI.WindowFlags_NoCollapse + GUI.WindowFlags_NoResize,
+                beginStyle = {{ GUI.StyleVar_WindowPadding, 0, 0 }},
+                drawWhenClipped = true,
+            }
         end
-        chromeStyle = {
-            { GUI.StyleVar_FramePadding, px, py + 3 },
-            { GUI.StyleVar_WindowPadding, 0, 0 },
-        }
-        return chromeStyle
+        return titleOptions
     end
 
-    -- 配合上面「内边距 0」：在标题栏正下方画那条压暗的分割线，再把光标挪回正常排版的起点
-    -- （padX 对应窗口原内边距，padY 是线到正文的留白）。内边距被压成 0 之后，窗口底部原本
-    -- 自动的 padX 也没了，调用方记得在末尾自己补回来。
-    function ui.WindowTitleSeparator(padX, padY)
-        padX, padY = padX or 8, padY or 6
-        GUI:PushStyleColor(GUI.Col_Separator, 0.165, 0.180, 0.212, 1)
-        GUI:Separator()
-        GUI:PopStyleColor()
-        GUI:SetCursorPos(padX, GUI:GetCursorPosY() + padY)
+    local brandPath
+    local function drawBrand(x, y)
+        if brandPath == nil then
+            local path = GetLuaModsPath() .. 'MuAiCore\\Image\\WindowBrand.png'
+            brandPath = FileExists(path) and path or false
+        end
+        if brandPath then
+            GUI:AddImage(brandPath, x + 13, y + 9, x + 141, y + 35)
+            return x + 150
+        end
+        -- 单独更新 Lua 时即使漏装了图片，窗口仍能打开。
+        GUI:AddText(x + 13, y + 15, GUI:GetColorU32(1, 1, 1, 1), 'MuAiCore')
+        return x + 22 + GUI:CalcTextSize('MuAiCore')
+    end
+
+    local function titleButton(id, left, x, y, close, folded)
+        GUI:SetCursorPos(left, 6)
+        local hit = GUI:InvisibleButton(id, 32, 32)
+        local mid = x + left + 16
+        local hovered = GUI:IsItemHovered()
+        if hovered then
+            local bg = close and GUI:GetColorU32(0.75, 0.22, 0.24, 1) or GUI:GetColorU32(0.20, 0.22, 0.30, 1)
+            GUI:AddRectFilled(mid - 14, y + 8, mid + 14, y + 36, bg, 7, 15)
+        end
+        local color = hovered and GUI:GetColorU32(1, 1, 1, 1) or GUI:GetColorU32(0.73, 0.76, 0.83, 1)
+        if close then
+            GUI:AddLine(mid - 5, y + 17, mid + 5, y + 27, color, 1.7)
+            GUI:AddLine(mid + 5, y + 17, mid - 5, y + 27, color, 1.7)
+        else
+            GUI:AddLine(mid - 6, y + 22, mid + 6, y + 22, color, 1.7)
+            if folded then GUI:AddLine(mid, y + 16, mid, y + 28, color, 1.7) end
+        end
+        return hit
+    end
+
+    function ui.WindowTitle(state, padX, padY, subtitle)
+        local x, y = GUI:GetWindowPos()
+        local width = GUI:GetWindowSize()
+        local labelX = drawBrand(x, y)
+        local label = subtitle or (M.GetVersionLabel and M.GetVersionLabel()) or tostring(M.VERSION or '')
+        GUI:AddText(labelX, y + (subtitle and 15 or 18), GUI:GetColorU32(0.69, 0.72, 0.81, 1), label)
+        if titleButton('##closeWindow', width - 40, x, y, true) then
+            state.open, state.titleFolded = false, nil
+            return false
+        end
+        -- 只有独立小队列表能收起。主设置始终展开，保留作者原有的操作方式。
+        if subtitle then
+            local toggle = titleButton('##foldWindow', width - 76, x, y, false, state.titleFolded)
+            if toggle or (GUI:IsWindowHovered() and GUI:IsMouseDoubleClicked(0)
+                    and GUI:IsMouseHoveringRect(x, y, x + width - 78, y + 43, true)) then
+                state.titleFolded = not state.titleFolded
+            end
+            if state.titleFolded then GUI:SetWindowSize(width, 44); return false end
+        end
+        GUI:AddLine(x + 1, y + 43, x + width - 1, y + 43, GUI:GetColorU32(0.19, 0.20, 0.24, 1), 1)
+        GUI:SetCursorPos(padX, 44 + padY)
+        return true
     end
 
     function ui.WithList(label, width, height, fn, ...)

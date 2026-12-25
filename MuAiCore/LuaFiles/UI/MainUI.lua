@@ -49,7 +49,7 @@ local navIcons = {'Jobs', 'Basic', 'Raid', 'Tools', 'Dev', 'Sponsor'}
 local quickIcons = {'Group', 'Home', 'Log'}
 -- 页内所有 SameLine 偏移都是「正文起点 = 8」时代写的，统一走 sameLine() 留一个偏移口子
 local PAD_X = 0
--- 页签行上下的留白：上下给一样多，文字才在分割线之间看着居中（原来只在上方留空，字贴着上分割线）
+-- 标题分割线和下方各栏之间的留白。
 local TAB_PAD_Y = 6
 -- 正文列右对齐基准（相对正文起点）：330 = 正文内宽，右对齐元素的右边缘落在栏尾；
 -- 页内内容框统一从 indent 10 起、到 320 收尾，所以栏尾和内容框右缘不是同一条线
@@ -1445,11 +1445,8 @@ local function drawMainWindow(M, renderers, footer)
     local winW = WIN_WIDE
     local x, y = GUI:GetWindowPos()
     if M.MainUI.visible and not GUI:IsWindowCollapsed() then
-        -- 标题栏底下那条线：Begin 期内容内边距按 0 算，所以光标起点就在标题栏底边，
-        -- 这里什么都不用挪，Separator 直接贴着标题栏、从窗口左边缘顶到右边缘（参考样式就是这样）。
-        -- 线以下由工具把光标挪回 WIN_PAD / TAB_PAD_Y 的排版起点。
-        M.UITool.WindowTitleSeparator(WIN_PAD, TAB_PAD_Y)
-        -- 正文栏以上的固定高度（页签行 + 分割线 + 留白），和底部版本区一起构成整窗除正文外的开销
+        if not M.UITool.WindowTitle(M.MainUI, WIN_PAD, TAB_PAD_Y) then return end
+        -- 标题、分割线和正文上方留白都已经计入光标位置。
         local chromeTop = GUI:GetCursorPosY()
         local bodyH = M.MainUI.bodyH or BODY_H_DEFAULT
         -- 本帧的加宽请求由页内容写入（下面画内容前先清空），宽度用上一帧收集到的值
@@ -1565,16 +1562,12 @@ local function drawMainWindow(M, renderers, footer)
         footerRight = PANEL_RIGHT
         M.MainUI.panelRight = panelRightSaved
         -- 实测这一帧除正文栏以外的固定高度，下一帧用它给正文栏算可用高度（整窗不超 MAX_WIN_H）。
-        -- +26 是标题栏和底部内边距：这两块不算在光标坐标里，但不给它们留量窗口就会顶破上限
-        M.MainUI.chromeH = chromeTop + (GUI:GetCursorPosY() - footerTopY) + 26
+        M.MainUI.chromeH = chromeTop + (GUI:GetCursorPosY() - footerTopY)
     end
     GUI:SetWindowSize(winW, 0)
 end
 
 local drawTabs
--- 主设置窗口不允许折叠（标题栏没有收起箭头，双击标题也不会缩成一条）：
--- 折起来之后整窗只剩标题和白框，看着像界面坏了，这个窗口本来也不需要腾地方
-local windowOptions = { drawWhenClipped = true, flags = GUI.WindowFlags_NoCollapse }
 -- 独立「小队列表」窗口（UI\RosterWindow.lua）复用这个页的内容
 MainUI.drawJobTab = drawJobTab
 MainUI.draw = function()
@@ -1589,8 +1582,7 @@ MainUI.draw = function()
     GUI:SetNextWindowSize(WIN_WIDE, 0, GUI.SetCond_Appearing)
     -- 之前可能被折起来过（折叠状态存在宿主的窗口布局里），这里强制展开一次
     GUI:SetNextWindowCollapsed(false, GUI.SetCond_Always)
-    windowOptions.beginStyle = M.UITool.WindowBeginStyle()
-    M.UITool.WithWindow('MuAiCore Setting', M.MainUI, drawMainWindow, windowOptions, M, drawTabs, drawCommon)
+    M.UITool.WithWindow('MuAiCore Setting', M.MainUI, drawMainWindow, M.UITool.TitleOptions(), M, drawTabs, drawCommon)
     M.SaveConfig(M.Config.MainPath, M.Config.MainFile, 'Main')
 end
 return MainUI

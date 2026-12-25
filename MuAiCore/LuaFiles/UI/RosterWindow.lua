@@ -3,7 +3,7 @@
 -- 底部补一个「打开设置窗口」进主界面；主界面一开，本窗口自己关掉。
 local RosterWindow = {}
 
--- 内容内边距在 Begin 期被压成 0（见 UITool.WindowBeginStyle），窗口不再自动给两侧留白，
+-- 内容内边距在 Begin 期被压成 0（见 UITool.TitleOptions），窗口不再自动给两侧留白，
 -- 宽度必须按内容自己算，否则整块内容会往左偏、右边空出一大条：
 -- 内容右缘 324 = 缩进 WIN_PAD(8) + 6 + 页面里那排 310 宽的控件（列表、「重新加载小队列表」），
 -- 窗口宽再把左边同样的距离补到右边，左右留白才对称。
@@ -28,10 +28,9 @@ function RosterWindow.draw()
     local tool = M.UITool
     -- 位置一律不设：交给 Minion 自己记（拖动后的位置下次打开还在），这里只管宽度
     GUI:SetNextWindowSize(WINDOW_W, 0, GUI.SetCond_Appearing)
-    -- 外观跟主设置窗口一致：厚标题栏 + 紧贴标题栏、从窗口左缘拉满的压暗分割线
-    -- （Begin 期临时把 FramePadding 加厚、内容内边距压 0，见 UITool.WindowBeginStyle）
+    GUI:SetNextWindowCollapsed(false, GUI.SetCond_Always)
     tool.WithWindow('MuAiCore 小队列表', state, function()
-        tool.WindowTitleSeparator(WIN_PAD, TITLE_GAP)
+        if not state.visible or not tool.WindowTitle(state, WIN_PAD, TITLE_GAP, '小队列表') then return end
         if main and main.drawJobTab then
             main.drawJobTab(M, { hideDefaultOrder = true })
         else
@@ -63,7 +62,7 @@ function RosterWindow.draw()
         -- 宽度固定、高度每帧按内容自适应：队伍 4 人/8 人、有没有职能行都会变，
         -- 只在出现那帧 SetNextWindowSize 的话高度会被锁死在当次内容上。
         GUI:SetWindowSize(WINDOW_W, 0)
-    end, { beginStyle = tool.WindowBeginStyle() })
+    end, tool.TitleOptions())
 end
 
 return RosterWindow

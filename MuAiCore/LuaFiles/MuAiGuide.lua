@@ -9,7 +9,7 @@ M.GlobalGuideY = nil
 M.IsInit = false;
 -- String 修订号独立保存，避免 353.10 被当作浮点数 353.1。
 -- 主分支更新时候，需要置空，否则影响分支切换
-M.STRING_REVISION = nil
+M.STRING_REVISION = 1
 --- 输出信息到控制台 
 --- @param msg string
 M.Debug = function(msg)
