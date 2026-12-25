@@ -252,7 +252,10 @@ function UIMgr.setupTools(M)
     local brandPath
     local function drawBrand(x, y)
         if brandPath == nil then
-            local path = GetLuaModsPath() .. 'MuAiCore\\Image\\WindowBrand.png'
+            -- 路径统一用正斜杠（宿主 FileExists/AddImage 对分隔符宽容度不一样，
+            -- 赞助页头像那一套用的就是 '/'），并且拿不到就重试，别把「第一次没装上图」
+            -- 这个结果永久缓存下来，补装图片后重载插件还得重启一次
+            local path = (GetLuaModsPath() .. 'MuAiCore/Image/WindowBrand.png'):gsub('\\', '/')
             brandPath = FileExists(path) and path or false
         end
         if brandPath then
