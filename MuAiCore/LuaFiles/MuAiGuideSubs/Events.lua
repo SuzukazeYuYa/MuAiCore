@@ -222,7 +222,12 @@ Events.init = function(M)
                 M.MainUI.tabs.tabs[i].isselected = i == 1
             end
         end
-        M.OpenUI("MainUI")
+        -- 进本弹的是「小队列表」独立窗口（设置窗口从它底部的按钮进）
+        if M.RosterWindow then
+            M.RosterWindow.open = true
+        else
+            M.OpenUI('MainUI')
+        end
     end
 
     local checkAndPopMainUI = function()
@@ -358,7 +363,16 @@ Events.init = function(M)
         if GUI:IsKeyDown(M.Config.Main.KeyBindFirst)
                 and GUI:IsKeyPressed(M.Config.Main.KeyBindSecond)
         then
-            M.MainUI.open = not M.MainUI.open
+            -- 快捷键改成呼出独立的「小队列表」窗口；主界面在它里面用按钮打开
+            local roster = M.RosterWindow
+            if not roster then
+                M.MainUI.open = not M.MainUI.open
+            elseif roster.open then
+                roster.open = false
+            else
+                M.MainUI.open = false
+                roster.open = true
+            end
         end
     end
 
@@ -539,6 +553,7 @@ Events.init = function(M)
         onWipeCheck()
         local beforeTarget = started and PerfClock()
         M.DrawTargetPos()
+        if type(M.DrawConePreViewFrame) == 'function' then M.DrawConePreViewFrame() end
         local afterTarget = started and PerfClock()
         M.DrawAllLink()
         M.CheckNeedReload()

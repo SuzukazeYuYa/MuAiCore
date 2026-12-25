@@ -27,16 +27,7 @@ local function drawGrid(rows)
     end
 end
 
-local function drawSection(tools, title, description, columns, rows)
-    GUI:Dummy(20, 20); GUI:SameLine()
-    GUI:Image(imageRoot .. title, 330, 35)
-    GUI:TextColored(0, 1, 0, 1, description); GUI:SameLine()
-    GUI:TextColored(1, 1, 0, 1, '(不分先后)')
-    GUI:Dummy(20, 5)
-    tools.WithColumns(3, columns, false, drawGrid, rows)
-end
-
-local function drawContents(M)
+local function prepareRows(M)
     if not imageRoot then imageRoot = (GetLuaModsPath() .. 'MuAiCore/Image/'):gsub('\\', '/') end
     M.FinalSponsorList = M.FinalSponsorList or M.LocalSponsorList
     if not sponsorRows or sponsorList ~= M.FinalSponsorList or iconRevision ~= M.SponsorIconsRevision then
@@ -45,30 +36,60 @@ local function drawContents(M)
     if not thanksRows or thanksList ~= M.ThxList then
         thanksRows, thanksList = buildRows(M.ThxList, false), M.ThxList
     end
-    GUI:Dummy(20, 5)
-    drawSection(M.UITool, 'thx_title.png', '          感谢在开发中的帮助', 'ThanksList', thanksRows)
-    GUI:Dummy(20, 20)
-    drawSection(M.UITool, 'sponsor_title.png', '                感谢支持', 'SponsorList', sponsorRows)
-    local sponsorTip = M.SponsorState == 'loading' and '   正在获取最新赞助名单…'
-            or (M.SponsorState == 'fail' and '   在线名单获取失败，当前为本地名单，稍后自动重试' or nil)
-    if sponsorTip then
-        GUI:Dummy(20, 5)
-        GUI:TextColored(1, 1, 0, 1, sponsorTip)
+end
+
+-- 手风琴：两个名单小节互斥展开，点已展开的那个就收起（0 = 全收起）。
+-- 开合只认 state.open；点击先记 state.next、本帧末尾才生效，
+-- 这样同一帧里箭头和内容出自同一个状态，不会出现错位帧（错位帧会连带高度跳变，看着就是闪）。
+local function accordion(state, index, label)
+    local shouldOpen = state.open == index
+    GUI:SetNextTreeNodeOpened(shouldOpen, GUI.SetCond_Always)
+    local nowOpen = GUI:CollapsingHeader(label)
+    if type(nowOpen) == 'boolean' and nowOpen ~= shouldOpen and state.next == nil then
+        state.next = nowOpen and index or 0
     end
-    GUI:Dummy(20, 10); GUI:Separator(); GUI:Dummy(20, 10)
-    GUI:Text(' 如果您也登上赞助名单, 可通过以下两种方式:')
-    GUI:Text('   1.请在打赏后截图给作者进行添加(金额不限)')
-    GUI:Text('   2.以前打赏过的朋友, 可以直接联系作者添加')
-    GUI:TextColored(1, 0, 0, 1, ' 注意:赞助仅代表您个人支持本插件, 无任何特殊权限')
-    GUI:Dummy(20, 5); GUI:Text(' 祝大家玩的开心！'); GUI:Dummy(20, 15)
-    GUI:SetWindowSize(400, 0)
+    return state.open == index
+end
+
+local SPONSOR_EXTRA_W = 20
+
+-- 并进赞助页：两段名单各做成一个可折叠小节，放在两张打赏图下面。
+-- 窗口本身、宽度都由 MainUI 决定，所以这里只画名单内容和说明文字。
+SponsorUI.drawInline = function(M)
+    prepareRows(M)
+    local tools = M.UITool
+    local state = M.SponsorUI
+    if not state then state = {}; M.SponsorUI = state end
+    if type(state.open) ~= 'number' then state.open = 0 end
+    local prevOpen = state.open
+    GUI:Dummy(0, 2)
+    if accordion(state, 1, '鸣谢名单') then
+        GUI:TextColored(0, 1, 0, 1, '感谢在开发中的帮助'); GUI:SameLine()
+        GUI:TextColored(1, 1, 0, 1, '(不分先后)')
+        tools.WithColumns(3, 'ThanksList', false, drawGrid, thanksRows)
+    end
+    if accordion(state, 2, '赞助者名单') then
+        GUI:TextColored(0, 1, 0, 1, '感谢支持'); GUI:SameLine()
+        GUI:TextColored(1, 1, 0, 1, '(不分先后)')
+        tools.WithColumns(3, 'SponsorList', false, drawGrid, sponsorRows)
+        local sponsorTip = M.SponsorState == 'loading' and '   正在获取最新赞助名单…'
+                or (M.SponsorState == 'fail' and '   在线名单获取失败，当前为本地名单，稍后自动重试' or nil)
+        if sponsorTip then GUI:TextColored(1, 1, 0, 1, sponsorTip) end
+        GUI:Dummy(0, 4)
+        GUI:TextColored(1, 0, 0, 1, '注意:赞助仅代表您个人支持本插件, 无任何特殊权限')
+    end
+    if state.next ~= nil then state.open, state.next = state.next, nil end
+    -- 展开名单那一下就把第三栏二维码收起来：两个都开着，窗口又宽又得挤，看名单还得关一次码
+    if state.open ~= 0 and state.open ~= prevOpen and M.QRCodeUI then
+        M.QRCodeUI.open = false
+    end
+    -- 展开任一名单时主窗口加宽 20px 给名单腾地方；收起就还原（跨帧生效，与副本页加宽同一套机制）
+    if state.open ~= 0 and M.MainUI and not (M.QRCodeUI and M.QRCodeUI.open) then
+        M.MainUI.bodyExtra = SPONSOR_EXTRA_W
+    end
 end
 
 SponsorUI.draw = function()
-    local M = MuAiGuide
-    if not M.SponsorUI.open then return end
-    M.UITool.PlaceNextToMain(M)
-    GUI:SetNextWindowSize(400, 0, GUI.SetCond_Appearing)
-    M.UITool.WithWindow('鸣谢&赞助者名单', M.SponsorUI, drawContents, nil, M)
+    -- 已经并进赞助页（见 MainUI 的 drawSupportTab），这里不再单独开窗
 end
 return SponsorUI

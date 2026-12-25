@@ -123,12 +123,22 @@ local function drawTankRows(cfg, keys, first, last, p3, phase)
 end
 
 local teamFields = { 'Target', 'Field', 'Passage' }
-local function drawTeamRows(cfg, keys, first, last, jobSkills, _, tank)
-    GUI:SetColumnWidth(0, 68)
-    GUI:SetColumnWidth(1, 100)
-    GUI:SetColumnWidth(2, 80)
-    if jobSkills[1] and jobSkills[2] then GUI:SetColumnWidth(3, tank and 100 or 80) end
-    if jobSkills[3] then GUI:SetColumnWidth(4, 100) end
+-- 列宽的基准比例（原来按 360~480 的独立窗口写死）。内嵌进正文栏后可用宽度只有三百出头，
+-- 写死宽度会让最后一列溢出被裁，所以按实际可用宽度等比缩放，列之间的比例保持不变。
+local function teamColumnBase(tank)
+    return { 68, 100, 80, tank and 100 or 80, 100 }
+end
+local function drawTeamRows(cfg, keys, first, last, jobSkills, _, tank, avail)
+    local base, count = teamColumnBase(tank), 2
+    for column = 1, #teamFields do
+        if jobSkills[column] then count = count + 1 end
+    end
+    local total = 0
+    for index = 1, count do total = total + (base[index] or 100) end
+    local factor = (avail and avail > 0 and total > avail) and (avail / total) or 1
+    for index = 1, count - 1 do
+        GUI:SetColumnWidth(index - 1, math.floor((base[index] or 100) * factor))
+    end
     for i = first, last do
         local key = keys[i]
         local row = cfg[key]
@@ -156,7 +166,8 @@ local function drawPhases(ui, cfg, keys, columns, id, border, render, context, t
         GUI:Separator()
         GUI:BulletText('P' .. phase)
         GUI:Separator()
-        ui.WithColumns(columns, id, border, render, cfg, keys, first, last, context, phase, tank)
+        local avail = tonumber(GUI:GetContentRegionAvailWidth()) or 0
+        ui.WithColumns(columns, id, border, render, cfg, keys, first, last, context, phase, tank, avail)
         first = last + 1
     end
 end
@@ -175,31 +186,99 @@ function DmuMitigationUI.init(M)
         return cfg
     end
 
-    local function drawContents(ui, window, state, opts, skill, p3, width)
+    -- 「死刑」和「团减」互斥：同组标题只能开一个，点已展开的那个就收起。
+    -- 和主界面同一套写法：点击只记待生效的 index，下一帧开头才生效，箭头和内容不会出自不同状态而闪。
+    local function flushSection(state)
+        if state.nextSection ~= nil then state.section, state.nextSection = state.nextSection, nil end
+        state.section = state.section or 0
+    end
+
+    local function sectionHeader(state, index, label)
+        local shouldOpen = state.section == index
+        GUI:SetNextTreeNodeOpened(shouldOpen, GUI.SetCond_Always)
+        local nowOpen = GUI:CollapsingHeader(label)
+        if type(nowOpen) == 'boolean' and nowOpen ~= shouldOpen and state.nextSection == nil then
+            state.nextSection = nowOpen and index or 0
+        end
+        return state.section == index
+    end
+
+    local function drawBody(ui, window, state, opts, skill, p3)
         local paladin, tank = skill[3] ~= nil, window.tank
+        -- 换配置/换人后强制回到「团减」展开、「死刑」收起（互斥组只认 state.section 一处）
+        if paladin and state.revealTeam == true then
+            state.section, state.nextSection = 2, nil
+            state.revealTeam = nil
+        end
+        flushSection(state)
         for _, line in ipairs(window.help) do GUI:TextColored(1, 1, 0, 1, line) end
         ui.DrawPresetBar(M, opts)
         local cfg = M.Config[window.config]
-        local reveal = paladin and state.revealTeam == true
         if tank then
             if paladin and roleOf(ACR_RikuPLD3_TankStance) == 'ot' then
                 GUI:TextColored(1, 0.8, 0, 1, '枪刃搭档需另排 P1 无敌, P3 仍为 1/4.')
             end
-            if reveal then GUI:SetNextTreeNodeOpened(false, GUI.SetCond_Always) end
-            if GUI:CollapsingHeader('死刑') then
+            if sectionHeader(state, 1, '死刑') then
                 drawPhases(ui, cfg, tankKeys, 2, 'CNName and Value', false, drawTankRows, p3)
             end
-            if reveal then
-                GUI:SetNextTreeNodeOpened(true, GUI.SetCond_Always)
-                state.revealTeam = nil
-            end
         end
-        if not tank or GUI:CollapsingHeader('团减') then
+        if not tank or sectionHeader(state, 2, '团减') then
             if paladin then GUI:Text('羽翼: ACR 自动覆盖最多队友, 单跳后取消.') end
             local columns = 2 + (skill[1] and 1 or 0) + (skill[2] and 1 or 0) + (paladin and 1 or 0)
             drawPhases(ui, cfg, teamKeys, columns, 'TeamValue', not tank, drawTeamRows, skill, tank)
         end
+    end
+
+    -- 独立窗口版：内容画完再把窗口收到固定宽（内嵌进页里时不能改窗口尺寸）
+    local function drawContents(ui, window, state, opts, skill, p3, width)
+        drawBody(ui, window, state, opts, skill, p3)
         GUI:SetWindowSize(width, 0)
+    end
+
+    -- 内嵌进主界面正文栏用：不做窗口尺寸、不依赖 state.open，其余（职业校验、配置修复、
+    -- 预设工具、表格）和独立窗口完全一致。
+    function M.DrawDmuMitigationInline(name)
+        local state, window = M[name], windows[name]
+        if not state or not window then return end
+        local player = TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player
+        local job = player and player.job
+        local skill, tank = job and skills[job], window.tank
+        if not skill or (tank and not M.IsTank(job)) or (not tank and not M.IsDps(job)) then
+            GUI:Text(tank and '当前职业没有 CatZ 坦克减伤配置。' or '当前职业没有妖星减伤配置。')
+            return
+        end
+        local paladin, ui, config = skill[3] ~= nil, M.UITool, M.Config
+        local key = window.config
+        local cfg = ensure(config[key], tank, paladin)
+        config[key] = cfg
+        local p3 = config.DmuCfg and config.DmuCfg.P3
+        if paladin then captureAssignment(cfg, p3) end
+        local opts = state.presetOptions
+        if not opts or opts.job ~= job then
+            opts = {
+                state = state, configKey = key, job = job, reserved = 'Config',
+                listKey = 'DmuMitigJobConfigs', newModeKey = 'DmuMitigNewMode', indent = 20, explorer = true,
+                default = M.CreateDmuMigCfg,
+                afterLoad = function(loaded)
+                    local fixed = ensure(loaded, tank, paladin)
+                    config[key] = fixed
+                    if paladin then loadAssignment(fixed, config.DmuCfg and config.DmuCfg.P3) end
+                end,
+            }
+            state.presetOptions = opts
+        end
+        opts.path = config.DmuMitig .. '\\' .. job
+        drawBody(ui, window, state, opts, skill, p3)
+        cfg = config[key]
+        if paladin then captureAssignment(cfg, p3) end
+        local previousKey = key .. 'Previous'
+        if M.SaveConfigJob(opts.path, 'Config.lua', cfg, config[previousKey]) then
+            config[previousKey] = table.deepcopy(cfg)
+        end
+        local previous = config.DmuCfgPrevious and config.DmuCfgPrevious.P3
+        if tank and p3 and previous and p3.ExDeathTank ~= previous.ExDeathTank then
+            M.SaveConfig(config.DmuGuidePath, config.DmuGuideFile, 'DmuCfg')
+        end
     end
 
     function M.DrawDmuMitigationUI(name)

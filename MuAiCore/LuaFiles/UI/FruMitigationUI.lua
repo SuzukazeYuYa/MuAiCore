@@ -56,7 +56,7 @@ local function drawTeamRows(aoes, first, last, cfg, skills, tool)
         local target = row and row.Target ~= nil and skills[1]
         local field = row and row.Field ~= nil and skills[2]
         if target or field then
-            alignedText(aoe.name, 15, true)
+            alignedText(aoe.name, 2, false)
             GUI:NextColumn()
             if target then
                 alignedText(target, 25)
@@ -114,9 +114,11 @@ local function drawTeam(M, state, cfg, role, skills)
         cfg.AutoLB2 = tool.Checkbox('##AutoLB2', cfg.AutoLB2)
     end
     GUI:Separator()
+    GUI:PushTextWrapPos(0)
     GUI:TextColored(1, 0, 0, 1, '※请谨慎使用，慎防挂友认亲！')
     GUI:TextColored(1, 0, 0, 1, '※默语默认打钩，此状态下发送到默语，可以复制出去做宏。')
     GUI:TextColored(1, 0, 0, 1, '※默语取消打钩，则直接发送到小队频道！（慎用）')
+    GUI:PopTextWrapPos()
     GUI:Button('发送团队减伤', 270, 20)
     local send = GUI:IsItemClicked(0)
     GUI:SameLine()
@@ -150,8 +152,9 @@ end
 
 local function drawDefaults(M, job, role)
     GUI:Separator()
-    GUI:BulletText('使用默认配置：')
-    GUI:Dummy(10, 20)
+    -- 普通文本（不带圆点）：和上面三个小节里的条目区分开，不再看起来像某一节的子项
+    GUI:Text('使用默认配置：')
+    GUI:Dummy(0, 20)
     GUI:SameLine()
     GUI:Button('清空选择', 90, 20)
     if GUI:IsItemClicked(0) then M.Config.FruMitigation = M.FruMitigation.LoadDefault(job) end
@@ -167,32 +170,65 @@ local function drawDefaults(M, job, role)
     end
 end
 
+-- 内部小节互斥：同组标题只能开一个，点已展开的那个收起（0 = 全收起）。
+-- 和主界面同一套写法：点击只记待生效的 index，下一帧开头才生效，避免箭头与内容出自不同状态而闪。
+local function flushAccordion(state)
+    if state.nextSection ~= nil then
+        state.section, state.nextSection = state.nextSection, nil
+    end
+    state.section = state.section or 0
+end
+
+local function accordion(state, index, label)
+    local shouldOpen = state.section == index
+    GUI:SetNextTreeNodeOpened(shouldOpen, GUI.SetCond_Always)
+    local nowOpen = GUI:CollapsingHeader(label)
+    if type(nowOpen) == 'boolean' and nowOpen ~= shouldOpen and state.nextSection == nil then
+        state.nextSection = nowOpen and index or 0
+    end
+    return state.section == index
+end
+
 local function drawContents(M, state, job, role, skills, jobName, path)
     local tool, cfg = M.UITool, M.Config.FruMitigation
+    -- 内嵌进主界面正文栏后可用宽度只有三百多，长提示按窗口右边缘折行，不再被裁掉半句
+    GUI:PushTextWrapPos(0)
     GUI:TextColored(1, 0, 0, 1, '※请勿盲目勾选，需要根据技能CD情况合理设置。')
     GUI:TextColored(1, 0, 0, 1, '※如果你使用A轴且需要本工具，那么不要继承A轴的减伤!')
     GUI:TextColored(1, 0, 0, 1, '※需要对应的时间轴，请确认好继承自己职业的时间轴。')
+    GUI:PopTextWrapPos()
     GUI:TextColored(1, 1, 0, 1, ' 当前职业：' .. jobName)
     GUI:TextColored(1, 1, 0, 1, timelines[job] or timelines[role])
-    GUI:SetNextTreeNodeOpened(true, GUI.SetCond_Appearing + GUI.SetCond_Once)
-    if GUI:CollapsingHeader('团队减伤') then drawTeam(M, state, cfg, role, skills) end
-    if role == 'tank' and type(cfg.Tank) == 'table' and GUI:CollapsingHeader('坦克死刑') then drawTank(cfg.Tank, tool) end
-    if GUI:CollapsingHeader('开发人员') then
-        for _, credit in ipairs(credits) do
-            GUI:BulletText(credit[1])
-            GUI:SameLine()
-            GUI:Text(credit[2])
-        end
-    end
+    local hasTank = role == 'tank' and type(cfg.Tank) == 'table'
+    if not hasTank and state.section == 2 then state.section = 0 end
+    flushAccordion(state)
+    -- 默认配置与配置文件工具放在三个小节之上：选/读一套配置是「先进这页先做的事」，
+    -- 原来压在页面最底部，长表格展开后要滚到很下面才找得到
     drawDefaults(M, job, role)
-    GUI:BulletText('配置文件工具：')
+    GUI:Separator()
+    GUI:Text('配置文件工具：')
     tool.DrawPresetBar(M, {
         state = state, path = path, configKey = 'FruMitigation', job = job,
         listKey = 'FruMitigationCustomList', indexKey = 'FruMitigationCustomListIndex',
         reserved = 'FruMitigation', default = function() return M.FruMitigation.LoadDefault(job) end,
         rows = 4, indent = 10, onInvalid = M.InfoNoLog,
     })
+    GUI:Separator()
+    if accordion(state, 1, '团队减伤') then drawTeam(M, state, cfg, role, skills) end
+    if hasTank and accordion(state, 2, '坦克死刑') then drawTank(cfg.Tank, tool) end
+    if accordion(state, 3, '开发人员') then
+        for _, credit in ipairs(credits) do
+            GUI:BulletText(credit[1])
+            GUI:SameLine()
+            GUI:Text(credit[2])
+        end
+    end
     M.SaveConfig(path, M.Config.FruMitigationFile, 'FruMitigation')
+end
+
+-- 独立窗口版：内容画完再把窗口收到 410 宽（内嵌进页里时不能改窗口尺寸）
+local function drawContentsInWindow(M, state, job, role, skills, jobName, path)
+    drawContents(M, state, job, role, skills, jobName, path)
     GUI:SetWindowSize(410, 0)
 end
 
@@ -212,7 +248,31 @@ function FruMitigationUI.draw()
     M.UITool.PlaceNextToMain(M)
     GUI:SetNextWindowSize(300, 0, GUI.SetCond_Appearing)
     local path = M.Config.FruMitigationPath .. '\\' .. jobName
-    M.UITool.WithWindow('Fru Mitigation Setting', state, drawContents, nil, M, state, job, role, skills, jobName, path)
+    M.UITool.WithWindow('Fru Mitigation Setting', state, drawContentsInWindow, nil, M, state, job, role, skills, jobName, path)
+end
+
+-- 内嵌用入口：不开独立窗口，把减伤设置内容直接画在当前窗口（主界面正文子窗口）里
+function FruMitigationUI.drawInline(M)
+    local state = M.FruMitigationUI
+    local player = M.MainUI and M.MainUI.open and (TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player)
+    local job = player and player.job
+    if not job then
+        GUI:Text('当前玩家尚未就绪。')
+        return
+    end
+    if M.IsHealer(job) then
+        GUI:Text('不支持治疗职业')
+        return
+    end
+    local skills = M.FruMitigation.JobMap[job]
+    local role = skills and jobRole(M, job)
+    local jobName = role and M.GetJobNameById(job)
+    if not jobName or type(M.Config.FruMitigation) ~= 'table' then
+        GUI:Text('当前职业没有对应的减伤配置。')
+        return
+    end
+    local path = M.Config.FruMitigationPath .. '\\' .. jobName
+    drawContents(M, state, job, role, skills, jobName, path)
 end
 
 return FruMitigationUI

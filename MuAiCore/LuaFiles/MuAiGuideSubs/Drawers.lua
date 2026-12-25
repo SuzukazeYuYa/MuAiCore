@@ -620,6 +620,28 @@ Drawers.init = function(M)
         M.DirectTo(testPos.x, testPos.z, 5000)
     end
 
+    -- A+画图设置里的「画图预览」：从玩家当前位置、按当前朝向画一个 90 度扇形。
+    -- 用 CreateDrawer 建 drawer，画图模式（DrawerType）/渐变都跟 A+ 实际画的一致，
+    -- 所以改完画图类型点一下就能看出地面贴合、覆盖渲染这些差别。
+    -- 只在点击后的一小段时间里逐帧提交（这类绘制每帧调用才显示，不做常驻）。
+    local CONE_PREVIEW_SECONDS = 5
+    local CONE_PREVIEW_RADIUS = 10
+    local CONE_PREVIEW_ANGLE = math.rad(90)
+    local conePreviewUntil = 0
+    local conePreviewCache = {}
+
+    M.DrawConePreView = function()
+        conePreviewUntil = os.time() + CONE_PREVIEW_SECONDS
+    end
+
+    M.DrawConePreViewFrame = function()
+        if os.time() >= conePreviewUntil then return end
+        local pos = Player and Player.pos
+        if not pos or type(pos.x) ~= 'number' or type(pos.h) ~= 'number' then return end
+        local drawer = M.GetFrameDrawer(conePreviewCache, 'conePreview', 1, 0.82, 0.25, 0.28, 1, 2)
+        drawer:addCone(pos.x, pos.y, pos.z, CONE_PREVIEW_RADIUS, CONE_PREVIEW_ANGLE, pos.h, false)
+    end
+
     M.DrawGuidePreViewGather = function()
         local entities = TensorCore.entityList("All")
         if entities ~= nil then

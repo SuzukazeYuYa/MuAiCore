@@ -42,12 +42,24 @@ local polarizingLabels = { '第1挡: ', '第2挡: ', '第3挡: ', '第4挡: ' }
 local WIN_WIDTH = 360
 local COMBO_W = 110
 local INPUT_W = 130
-local GAP = 8
+local GAP = 4
 
 local labelCol -- 首帧量出最宽标签后固定，避免每行各算一次导致列抖动
 local function labelWidth(text)
-    labelCol = math.max(labelCol or 0, GUI:CalcTextSize(text) + GAP)
+    -- 标签文本统一以「: 」结尾，量列宽时去掉尾随空格，省出来的都留给控件
+    local trimmed = text:gsub('%s+$', '')
+    labelCol = math.max(labelCol or 0, GUI:CalcTextSize(trimmed) + GAP)
     return labelCol
+end
+
+-- 控件宽度收口：room 是本行起点处的可用宽度（含块缩进）。
+-- 传 0 表示吃满标签列以外的剩余宽度（8 个站位的长列表用），其余按需求宽度但不超过剩余宽度，
+-- 免得尾巴被正文子窗口右边缘裁掉。
+local function controlWidth(width, room)
+    local avail = (tonumber(room) or 0) - (labelCol or 0)
+    if avail < 40 then avail = 40 end
+    if not width or width <= 0 then return avail end
+    return math.min(width, avail)
 end
 
 local function hint(text)
@@ -59,15 +71,9 @@ local function tip(text)
     if text and GUI:IsItemHovered() then GUI:SetTooltip(text) end
 end
 
--- 分组小标题（用作后面那组字段的标题）：BulletText 的圆点会把文字顶到正文右侧，
--- 整行左移一点，让标题文字落在下面字段标签的左侧，层级看得出来。
-local TITLE_SHIFT = 24
-local function groupTitle(text)
-    GUI:SetCursorPosX(math.max(GUI:GetCursorPosX() - TITLE_SHIFT, 0))
-    GUI:BulletText(text)
-end
-
 -- 标签占固定一列，控件因此总从同一 x 起排；inline 表示紧接上一个控件排在同一行。
+-- 注意：控件列必须用「相对间距」定位（labelCol - 本行标签宽），不能用 GUI:SameLine(labelCol)：
+-- 那个入参是窗口左边缘的绝对 x，不随 GUI:Indent 的块缩进走，一缩进控件就会压到标签上。
 local function field(text, inline)
     if inline then
         GUI:SameLine(0, 14)
@@ -77,12 +83,14 @@ local function field(text, inline)
     end
     GUI:AlignFirstTextHeightToWidgets()
     GUI:Text(text)
-    GUI:SameLine(labelWidth(text))
+    GUI:SameLine(0, labelWidth(text) - GUI:CalcTextSize(text))
 end
 
 local function combo(M, cfg, key, label, width, items, inline)
+    local room = GUI:GetContentRegionAvailWidth()
     if label then field(label, inline) end
-    local value, changed = M.UITool.Combo('##' .. key, cfg[key], items or options[key], width or COMBO_W, 4)
+    local value, changed = M.UITool.Combo('##' .. key, cfg[key], items or options[key],
+        controlWidth(width or COMBO_W, room), 4)
     if changed then cfg[key] = value end
     return cfg[key]
 end
@@ -98,10 +106,12 @@ local function splitPositions(text)
 end
 
 local function csv(M, state, cfg, key, label, width, inline, id, parse)
+    local room = GUI:GetContentRegionAvailWidth()
     if label then field(label, inline) end
     id = id or '##' .. key
     local text = cfg[key] and M.StringJoin(cfg[key], ',') or ''
-    local value, changed = M.UITool.CsvInput(state, id, id, text, parse or split, width or INPUT_W)
+    local value, changed = M.UITool.CsvInput(state, id, id, text, parse or split,
+        controlWidth(width or INPUT_W, room))
     if changed then cfg[key] = value end
 end
 
@@ -151,14 +161,14 @@ local function presets(M, state)
 end
 
 local function basics(M, state, cfg)
-    csv(M, state, cfg, 'JobPos', '基础八方: ', 168)
+    csv(M, state, cfg, 'JobPos', '基础八方: ', 0)
     csv(M, state, cfg, 'PosInfo', '场地标点: ', 140, false, nil, splitPositions)
     tip('按 C 开始逆时针一周填写，共 8 项。会影响 UI 上的站位显示。')
 end
 
 local function protean(M, state, cfg)
     combo(M, cfg, 'ProteanType', '分散方式: ', 90)
-    csv(M, state, cfg, 'FruUtopainSkyPosInfo', '雾龙站位: ', 168)
+    csv(M, state, cfg, 'FruUtopainSkyPosInfo', '雾龙站位: ', 0)
 end
 
 local function catchTwo(M, state, cfg)
@@ -171,7 +181,7 @@ local function catchTwo(M, state, cfg)
 end
 
 local function lightFire(M, state, cfg)
-    csv(M, state, cfg, 'FruLightFirePriority', '优先级: ', 168)
+    csv(M, state, cfg, 'FruLightFirePriority', '优先级: ', 0)
     local direction = combo(M, cfg, 'FruLightFireDir', '处理方式: ', 60)
     -- 方向分组单独占一行：和「处理方式」并排就是一行四元素，窗口会被撑宽
     if direction == 1 then
@@ -190,11 +200,11 @@ end
 local function takeTower(M, state, cfg)
     local strategy = combo(M, cfg, 'TakeTowerType', '基本方案: ', 100)
     if strategy == 1 then
-        csv(M, state, cfg, 'FallTowerOrder', '填充优先级: ', 150)
+        csv(M, state, cfg, 'FallTowerOrder', '填充优先级: ', 0)
     elseif strategy == 2 or strategy == 3 then
-        groupTitle('成员设置: ')
-        GUI:SameLine(0, 8)
-        GUI:TextColored(0, 1, 0, 1, strategy == 2 and '第一个固定，第二个补位' or '对应位置以及优先级')
+        --GUI:Text('成员设置: ')
+        --GUI:SameLine(0, 8)
+        --GUI:TextColored(0, 1, 0, 1, strategy == 2 and '第一个固定，第二个补位' or '对应位置以及优先级')
         if strategy == 2 then
             -- 三行各占一行、标签走同一列，字体变大也不会互相挤掉
             for _, row in ipairs(fixedTowers) do
@@ -238,16 +248,17 @@ local function mirrors(M, state, cfg)
     tip('白镜子与两个红镜子等距时的处理方式: ' .. (options.MirrorSameDistanceType[sameDistance or 1] or ''))
     csv(M, state, cfg, 'MirrorPosRange', '远程站位: ', INPUT_W)
     tip('远程站位: ※面向红镜子')
-    groupTitle('近战站位: ')
-    csv(M, state, cfg, 'MirrorPosMelee1', '第一波: ', 115)
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:Text('近战站位: ')
+    csv(M, state, cfg, 'MirrorPosMelee1', '  第一波: ', 115)
     tip('第一波站位: ※背对蓝镜子')
-    csv(M, state, cfg, 'MirrorPosMelee2', '第二波: ', 115)
+    csv(M, state, cfg, 'MirrorPosMelee2', '  第二波: ', 115)
     tip('第二波站位: ※面向红镜子')
 end
 
 local function lightRampant(M, state, cfg)
     if combo(M, cfg, 'FruLightRampantType', '基本方案: ', 100) == 1 then
-        csv(M, state, cfg, 'FruLightRampantOrder', '优先级: ', 168)
+        csv(M, state, cfg, 'FruLightRampantOrder', '优先级: ', 0)
         combo(M, cfg, 'FruLightRampantDropType', '放圈方式: ', 90)
     end
 end
@@ -290,7 +301,7 @@ local function apocalypse(M, _, cfg)
 end
 
 local function darkLit(M, state, cfg)
-    csv(M, state, cfg, 'DarkLitOrder', '优先级: ', 168)
+    csv(M, state, cfg, 'DarkLitOrder', '优先级: ', 0)
     combo(M, cfg, 'DarkLitChangeType', '翻花绳换位人: ', 100)
     tip('翻花绳四边形时的换位人: ' .. (options.DarkLitChangeType[cfg.DarkLitChangeType or 1] or ''))
     danceTaker(M, cfg, 'P4DarkestDanceTaker')
@@ -385,14 +396,15 @@ local pickupTakes = {
 }
 
 local function crystallize(M, state, cfg)
-    csv(M, state, cfg, 'CrystallizeTimePriority', '优先级: ', 168)
+    csv(M, state, cfg, 'CrystallizeTimePriority', '优先级: ', 0)
     if combo(M, cfg, 'CrystallizeTimeBuffType', '红冰不分摊: ', 110) == 2 then
         hint('  ※赤暴走含自动疾跑')
     end
     local pickup = combo(M, cfg, 'CrystallizeTimeType', '贡品拾取: ', 120)
     tip(pickupTakes[pickup])
     GUI:Dummy(0, 2)
-    groupTitle('贡品拾取位置: ')
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:Text('贡品拾取位置: ')
     if pickup == 1 then crystallizeBuffs(M, cfg) else crystallizeMarks(M, state, cfg) end
     GUI:Separator()
     local knockBack = combo(M, cfg, 'CrystallizeTimeKnockBack', '击退方案: ', 100)
@@ -411,7 +423,9 @@ local function wingTower(M, state, cfg)
         hint('  ※人群无脑下塔左，坦克拉刀保下半场')
         cfg.DarkLightWingsTakeTowerType = 1
     end
-    groupTitle('踩塔位置: ')
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:Text('踩塔位置: ')
+    GUI:Text('  快捷设置: ')
     local fixed = cfg.DarkLightWingsTakeTowerType == 1
     if fixed then
         GUI:Dummy(16, 2)
@@ -479,13 +493,17 @@ local sections = {
     { 'P5.潘多拉·米特隆', { '1.踩塔: ', wingTower }, { '2.挡枪: ', polarizing },
         { '3.绘图设置: ', diagrams, diagramWarnings } },
 }
-local acknowledgements = {
-    'megaminx、ppu、Shippo、kaze', 'Master Lee、String、SEA_Ai、倦、andraword', '各大挂群群友、DC群友',
-}
+-- 内层小标题的标签色：取主界面底部「版本信息」那一档灰（MainUI 的 HINT_TEXT 同值），
+-- 小标题和下面的正文白字就分得开。外层 CollapsingHeader 不压色，用宿主默认色。
+local SUB_R, SUB_G, SUB_B = 0.62, 0.64, 0.71
 
-local function drawTree(renderer, M, state, cfg)
-    renderer(M, state, cfg)
-    return true
+-- 内层小标题（1.八方分散&雾龙 …）：不用可折叠的树节点，就是一行普通文本，
+-- 右移 12px 表示它属于上面那个分组，颜色取灰档和正文区分。
+local function subTitle(text)
+    GUI:Dummy(12, 0)
+    GUI:SameLine(0, 0)
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:TextColored(SUB_R, SUB_G, SUB_B, 1, text)
 end
 
 -- 手风琴：分组互斥展开，点已展开的那个就全部收起（0 = 全收起，nil = 还没初始化）。
@@ -505,12 +523,12 @@ local function accordion(state, index, label)
 end
 
 local function drawContents(M, state)
-    local main = M.Config.Main
+    local main, cfg = M.Config.Main, M.Config.FruCfg
     main.AnyOneReactionOn = M.UITool.Checkbox('关闭一些本插件和Anyone重复功能', main.AnyOneReactionOn)
     tip('包含: P2 滑冰瞄准器、P3 自动背对、引导灯画图')
     GUI:Separator()
     GUI:TextColored(1, 0, 0, 1, '※八方按 C 逆时针一周填写')
-    if state.section == nil then state.section = 1 end
+    if state.section == nil then state.section = 0 end
     -- 上一帧点下的开合在这里统一生效，之后整帧都按新状态画，避免同帧内一半旧一半新
     if state.nextSection ~= nil then
         state.section, state.nextSection = state.nextSection, nil
@@ -520,22 +538,27 @@ local function drawContents(M, state)
             for i = 2, #section do
                 local tree = section[i]
                 if i > 2 and tree[1] ~= '2.挡枪: ' then GUI:Separator() end
-                GUI:SetNextTreeNodeOpened(true, GUI.SetCond_Appearing)
-                local opened = M.UITool.WithTree(tree[1], nil, drawTree, tree[2], M, state, M.Config.FruCfg)
-                if opened and tree[3] then tree[3]() end
+                -- 内层小标题只是一行灰字，内容始终展开，不再折叠；
+                -- 内容再压一级块缩进：TreeNode 以前自带 TreePush，去掉它之后要手动补回来，
+                -- 否则正文会退到小标题左边，看着像没有层级
+                subTitle(tree[1])
+                GUI:Indent()
+                tree[2](M, state, cfg)
+                if tree[3] then tree[3]() end
+                GUI:Unindent()
             end
         end
     end
-    if accordion(state, #sections + 1, '特别鸣谢') then
-        hint('※顺序不代表排名')
-        for _, name in ipairs(acknowledgements) do
-            GUI:Dummy(20, 3)
-            GUI:SameLine()
-            GUI:Text(name)
-        end
-    end
+end
+
+-- 独立窗口版：内容画完再按 WIN_WIDTH 收紧窗口；内嵌进页里时不能改窗口尺寸，所以拆开
+local function drawContentsInWindow(M, state)
+    drawContents(M, state)
     GUI:SetWindowSize(WIN_WIDTH, 0)
 end
+
+-- 内嵌用入口：把指路设置内容直接画在当前窗口（主界面正文子窗口）里
+FruConfigUI.drawContents = drawContents
 
 function FruConfigUI.draw()
     local M = MuAiGuide
@@ -547,7 +570,7 @@ function FruConfigUI.draw()
     end
     M.UITool.PlaceNextToMain(M)
     GUI:SetNextWindowSize(WIN_WIDTH, 0, GUI.SetCond_Appearing)
-    M.UITool.WithWindow('Fru Setting', state, drawContents, nil, M, state)
+    M.UITool.WithWindow('Fru Setting', state, drawContentsInWindow, nil, M, state)
     M.SaveConfig(M.Config.FruGuidePath, M.Config.FruGuideFile, 'FruCfg')
 end
 

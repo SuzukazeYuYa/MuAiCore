@@ -2,10 +2,12 @@ local UIMgr = {}
 
 -- 固定配色：控件颜色由宿主 ImGui style 决定，用户换主题时整窗外观会跟着变。
 -- 这里统一压一套常量色，保证不同环境看到的主界面一致。
+-- 底色一律 alpha 1.00：窗口/子窗口/弹窗都不透出游戏画面（之前 0.96 / 0.90 放大看能明显看到底图）
 local palette = {
-    windowBg      = {0.055, 0.055, 0.070, 0.96},
-    childBg       = {0.050, 0.050, 0.062, 0.90},
-    popupBg       = {0.070, 0.070, 0.090, 0.96},
+    windowBg      = {0.055, 0.055, 0.070, 1.00},
+    -- 与 windowBg 完全同色：子窗口铺满窗口内容区，两者只要差一点，放大就能看出「框比栏亮」的色差
+    childBg       = {0.055, 0.055, 0.070, 1.00},
+    popupBg       = {0.070, 0.070, 0.090, 1.00},
     border        = {0.430, 0.470, 0.590, 1.00},
     text          = {0.920, 0.920, 0.940, 1.00},
     textDisabled  = {0.550, 0.560, 0.620, 1.00},
@@ -29,11 +31,18 @@ local palette = {
     tableHeader   = {0.170, 0.190, 0.250, 1.00},
     rowBg         = {0.000, 0.000, 0.000, 0.00},
     rowBgAlt      = {0.140, 0.140, 0.170, 0.35},
-    tooltipBg     = {0.070, 0.070, 0.090, 0.95},
+    tooltipBg     = {0.070, 0.070, 0.090, 1.00},
     -- 指路成员复选框底色。原先取主题 FrameBg 再乘 1.5，不同主题下差异最大。
     multiCheck    = {0.200, 0.460, 0.300, 1.00},
-    -- 全屏遮罩层：必须和窗口底色分开，否则遮罩会变成不透明深色、把游戏画面盖住。
-    overlayBg     = {0.000, 0.000, 0.000, 0.30},
+    -- 全屏遮罩层：弹窗时轻轻压暗游戏画面，让提示框跳出来；同时负责挡住鼠标。
+    -- 必须和窗口底色 windowBg 分开（这里只有它允许半透明），否则遮罩会变成不透明深色把画面盖死；
+    -- 反过来 alpha 设成 0 就等于没有遮罩，弹窗会像浮在游戏画面上，看着就是「黑色背景没了」。
+    overlayBg     = {0.000, 0.000, 0.000, 0.45},
+    -- 左侧竖排导航（新版主界面外观）：未选中深灰、悬停提亮、选中深蓝底
+    navItem       = {0.115, 0.120, 0.165, 1.00},
+    navItemHover  = {0.170, 0.185, 0.250, 1.00},
+    navSelected   = {0.160, 0.210, 0.500, 1.00},
+    navText       = {0.760, 0.780, 0.840, 1.00},
 }
 
 -- 名称在前、索引在后：宿主缺少某个 Col_ 常量时索引为 nil，跳过即可，不报错。
@@ -171,41 +180,106 @@ function UIMgr.setupTools(M)
 
     -- flags 传 table 时可带 colors 覆盖本次窗口的调色板项，border=false 关掉描边，
     -- 用于全屏遮罩、离屏测量这类不需要边框的窗口。
+    -- beginStyle 给「只该在 Begin 那一下生效」的样式用：标题栏高度是按 FramePadding 算出来的，
+    -- Begin 之后立刻弹掉，免得同一份内边距把窗里的按钮也一起撑高。
     function ui.WithWindow(name, state, fn, flags, ...)
-        local visible, open, drawWhenClipped, colors, border
+        local visible, open, drawWhenClipped, colors, border, beginStyle
         if type(flags) == 'table' then
             local opts = flags
             drawWhenClipped, flags, colors = opts.drawWhenClipped, opts.flags, opts.colors
             border = opts.border ~= false
+            beginStyle = opts.beginStyle
         else
             border = true
         end
         local pushed = pushPalette(colors)
-        -- 宿主默认 WindowBorderSize 为 0，只压边框颜色画不出线来，必须显式给宽度；
-        -- 老版本 ImGui 不认这条样式变量时才退回 ShowBorders 标志。
-        local borderVar = border and GUI.StyleVar_WindowBorderSize
-        if borderVar then GUI:PushStyleVar(borderVar, 1) end
-        if borderVar == nil and border then flags = (flags or 0) + (GUI.WindowFlags_ShowBorders or 0) end
+        -- 新版外观：窗口描边 + 圆角。宿主默认 WindowBorderSize 为 0，只压边框颜色画不出线来，
+        -- 必须显式给宽度；遮罩、离屏测量这类窗口传 border=false，这些样式一并跳过。
+        local stylePushes = 0
+        if border then
+            if GUI.StyleVar_WindowBorderSize then
+                GUI:PushStyleVar(GUI.StyleVar_WindowBorderSize, 1)
+                stylePushes = stylePushes + 1
+            else
+                -- 老版本 ImGui 不认上面那条样式变量，退回 ShowBorders 标志
+                flags = (flags or 0) + (GUI.WindowFlags_ShowBorders or 0)
+            end
+            if GUI.StyleVar_FrameRounding then
+                GUI:PushStyleVar(GUI.StyleVar_FrameRounding, 4)
+                stylePushes = stylePushes + 1
+            end
+            if GUI.StyleVar_WindowRounding then
+                GUI:PushStyleVar(GUI.StyleVar_WindowRounding, 6)
+                stylePushes = stylePushes + 1
+            end
+        end
+        local beginPushed = 0
+        if beginStyle then
+            for _, item in ipairs(beginStyle) do
+                if item[1] ~= nil and pcall(GUI.PushStyleVar, GUI, item[1], item[2], item[3]) then
+                    beginPushed = beginPushed + 1
+                end
+            end
+        end
         if flags == nil then visible, open = GUI:Begin(name, state.open)
         else visible, open = GUI:Begin(name, state.open, flags) end
+        -- Begin 期样式只用来定窗口几何（标题栏高度、内容内边距），拿到结果立刻弹掉：
+        -- 否则同一份 FramePadding 会把窗里的按钮、输入框一起撑高
+        for _ = 1, beginPushed do pcall(GUI.PopStyleVar, GUI) end
         state.visible = visible
         if open ~= nil then state.open = open end
         local function closeScoped()
             endWindow()
-            if borderVar then GUI:PopStyleVar() end
+            for _ = 1, stylePushes do GUI:PopStyleVar() end
             popPalette(pushed)
         end
         if visible or drawWhenClipped then return finishScope(closeScoped, fn, ...) end
         closeScoped()
     end
 
+    -- 「厚标题栏 + 紧贴的一条分割线」这套窗口外观，主设置窗口和小队列表共用：
+    -- 标题栏高度 = 字号 + 2×FramePadding.y，宿主默认那条偏薄，Begin 期临时加 3（高度 +6）；
+    -- 同时把内容内边距压 0，第一个控件才能贴着标题栏、从窗口左缘一直画到右缘。
+    -- 这两条只该在 Begin 那一下生效（走 WithWindow 的 beginStyle），窗里的控件仍用宿主原样式。
+    local chromeStyle
+    function ui.WindowBeginStyle()
+        if chromeStyle then return chromeStyle end
+        local px, py = 4, 4
+        local ok, style = pcall(GUI.GetStyle, GUI)
+        local fp = ok and type(style) == 'table' and style.framepadding
+        if type(fp) == 'table' then
+            px = tonumber(fp.x or fp[1]) or px
+            py = tonumber(fp.y or fp[2]) or py
+        end
+        chromeStyle = {
+            { GUI.StyleVar_FramePadding, px, py + 3 },
+            { GUI.StyleVar_WindowPadding, 0, 0 },
+        }
+        return chromeStyle
+    end
+
+    -- 配合上面「内边距 0」：在标题栏正下方画那条压暗的分割线，再把光标挪回正常排版的起点
+    -- （padX 对应窗口原内边距，padY 是线到正文的留白）。内边距被压成 0 之后，窗口底部原本
+    -- 自动的 padX 也没了，调用方记得在末尾自己补回来。
+    function ui.WindowTitleSeparator(padX, padY)
+        padX, padY = padX or 8, padY or 6
+        GUI:PushStyleColor(GUI.Col_Separator, 0.165, 0.180, 0.212, 1)
+        GUI:Separator()
+        GUI:PopStyleColor()
+        GUI:SetCursorPos(padX, GUI:GetCursorPosY() + padY)
+    end
+
     function ui.WithList(label, width, height, fn, ...)
         if GUI:ListBoxHeader(label, width, height) then return finishScope(endList, fn, ...) end
     end
 
+    -- 只在窗口「刚出现」时贴到主界面旁边。宿主 SetNextWindowPos 的 condition 默认是 Always，
+    -- 不传条件会每帧强行复位，窗口就拖不动了（主界面开过一次、uiPos 有值之后必现）。
     function ui.PlaceNextToMain(guide)
         local pos = guide.MainUI and guide.MainUI.uiPos
-        if positionReady(pos) then GUI:SetNextWindowPos(pos.x, pos.y) end
+        if positionReady(pos) then
+            GUI:SetNextWindowPos(pos.x, pos.y, GUI.SetCond_Appearing)
+        end
     end
 
     function ui.AddLabel(label, normal, space)
@@ -361,15 +435,47 @@ function UIMgr.init(M)
             return false
         end
         local map, names = {}, {}
+        -- 宿主的 FileLoad 是把整段源码当 chunk source 调用的，个别文件它会把源码行当成返回值交回来
+        -- （表现为返回 table 但没有 draw）。这里先 FileLoad，不认再退回标准 loadfile 重试一次。
+        local function loadWindowFile(fullPath)
+            local ok, module = pcall(FileLoad, fullPath)
+            if ok and type(module) == 'table' and type(module.draw) == 'function' then
+                return module
+            end
+            local failure = {
+                error = not ok and tostring(module) or nil,
+                result = ok and tostring(module) or nil,
+            }
+            if type(loadfile) == 'function' then
+                local chunk
+                chunk, failure.loadfileError = loadfile(fullPath)
+                if chunk then
+                    local ok2, reloaded = pcall(chunk)
+                    if not ok2 then
+                        failure.loadfileError = tostring(reloaded)
+                    elseif type(reloaded) == 'table' and type(reloaded.draw) == 'function' then
+                        return reloaded
+                    else
+                        failure.loadfileError = '返回值不是带 draw 的表：' .. tostring(reloaded)
+                    end
+                end
+            end
+            return nil, failure
+        end
         for _, fileName in pairs(fileNames) do
             local name = type(fileName) == 'string' and fileName:match('^([^/\\]+)%.lua$')
             if name then
-                local ok, module = pcall(FileLoad, path .. '\\' .. fileName)
-                if ok and type(module) == 'table' and type(module.draw) == 'function' then
+                local module, failure = loadWindowFile(path .. '\\' .. fileName)
+                if module then
                     M[name] = M[name] or { open = false, visible = false }
                     map[name], names[#names + 1] = module, name
                 elseif M.LogError then
-                    M.LogError('UI', '加载界面失败', { window = name, error = not ok and tostring(module) or nil })
+                    M.LogError('UI', '加载界面失败', {
+                        window = name,
+                        error = failure and failure.error or nil,
+                        result = failure and failure.result or nil,
+                        loadfileError = failure and failure.loadfileError or nil,
+                    })
                 end
             end
         end
@@ -403,7 +509,8 @@ function UIMgr.init(M)
                 end
             end
         end
-        if not allClosed and M.MainUI and not M.MainUI.open then M.CloseAllUI({ 'MsgUI' }) end
+        -- 小队列表窗口和 MsgUI 一样是独立窗口：主界面没开时它要能单独留着
+        if not allClosed and M.MainUI and not M.MainUI.open then M.CloseAllUI({ 'MsgUI', 'RosterWindow' }) end
     end
 
     --- 弹窗类型 1 为确认/取消，2 为更新，3 为单确认。

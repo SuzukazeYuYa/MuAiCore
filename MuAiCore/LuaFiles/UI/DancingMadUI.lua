@@ -41,6 +41,10 @@ local markTip = '标记自身(随机): 龙诗同款,自动123先到先得\n\n标
 -- 行首对齐：勾选框、圆点这些"行首部件"都排在正文列左侧，文字统一落在 TEXT_X。
 -- 字号由用户系统决定，所以这些宽度都按当前字体实测，不写死像素。
 local BULLET_W, CTRL_W, PAD, TEXT_X, CHIP_X
+-- 这套排版全部是按「窗口左边 + 绝对 x」写的，内嵌进主界面正文栏并加了 Indent 之后，
+-- 绝对 x 不会跟着 Indent 走（SameLine 的绝对偏移不认 Indent），整块会歪回左边。
+-- 所以块内所有绝对 x 统一加一个 BLOCK_X：内嵌时等于当前缩进量，独立窗口时为 0。
+local BLOCK_X = 0
 local GAP = 8                                   -- 标签文字与右侧控件的间隙
 local function measure()
     if TEXT_X then return end
@@ -63,7 +67,7 @@ end
 
 local function indent(x)
     GUI:Dummy(0, 0)
-    GUI:SameLine(x or TEXT_X, 0)
+    GUI:SameLine(BLOCK_X + (x or TEXT_X), 0)
 end
 
 -- 小标题：黑点探到正文列之外，标题文字用绝对偏移钉死在 TEXT_X。
@@ -71,7 +75,7 @@ end
 local function section(text)
     indent(TEXT_X - BULLET_W)
     GUI:Bullet()
-    GUI:SameLine(TEXT_X, 0)
+    GUI:SameLine(BLOCK_X + TEXT_X, 0)
     GUI:Text(text)
 end
 
@@ -79,7 +83,7 @@ end
 local function label(tool, text, at)
     indent()
     text = (text:gsub('^ +', ''):gsub(' +$', ''))
-    tool.AddLabel(text, true, at or (TEXT_X + GUI:CalcTextSize(text) + GAP))
+    tool.AddLabel(text, true, BLOCK_X + (at or (TEXT_X + GUI:CalcTextSize(text) + GAP)))
 end
 
 -- 一组"文本+下拉"共用的控件列：按组里最长的标签实测，标签列和下拉列因此各自对齐
@@ -246,10 +250,17 @@ end
 local function drawSwitches(tool, cfg)
     local labelW = GUI:CalcTextSize('P1')
     local innerW = tonumber(GUI:GetWindowWidth()) or width
-    local span = (innerW - TEXT_X) - TEXT_X             -- 左右留白对称
+    local left = BLOCK_X + TEXT_X
+    local right = innerW - TEXT_X
+    -- 内嵌进正文栏后可用宽度只有三百多，按原来的左右留白算会把框挤出去，窄的时候右侧只留内边距
+    if right - left < labelW + CTRL_W * #switchTitles + 8 * #switchTitles then
+        right = innerW - PAD
+    end
+    local span = math.max(right - left, labelW + CTRL_W * #switchTitles)
     local gap = math.floor((span - labelW - CTRL_W * #switchTitles) / #switchTitles)
+    if gap < 2 then gap = 2 end
     local function boxX(index)                          -- 第 index 个框的左边缘
-        return TEXT_X + labelW + gap * index + CTRL_W * (index - 1)
+        return left + labelW + gap * index + CTRL_W * (index - 1)
     end
     for index, title in ipairs(switchTitles) do
         -- 表头压在各自框上方居中
@@ -264,7 +275,7 @@ local function drawSwitches(tool, cfg)
     for _, phase in ipairs(phases) do
         local part = cfg[phase]
         GUI:Dummy(0, 0)
-        GUI:SameLine(TEXT_X, 0)
+        GUI:SameLine(left, 0)
         GUI:Text(phase)
         GUI:SameLine(boxX(1), 0)
         part.enable = tool.Checkbox('##' .. phase .. 'enable', part.enable)
@@ -446,8 +457,11 @@ local function accordion(state, index, text)
     return state.section == index
 end
 
-local function drawContents(M, state)
+local function drawInline(M, state)
     measure()
+    -- 内嵌进页里时块要跟着 Indent 一起右移：绝对 x 的基准取当前行首位置
+    local startX = tonumber(GUI:GetCursorPosX()) or PAD
+    BLOCK_X = startX > PAD and startX - PAD or 0
     if state.section == nil then state.section = 1 end
     -- 上一帧点下的开合在这里统一生效，之后整帧都按新状态画
     if state.nextSection ~= nil then
@@ -460,7 +474,17 @@ local function drawContents(M, state)
             renderers[index](M, state, cfg)
         end
     end
+end
+
+-- 独立窗口版：内容画完再把窗口收到固定宽（内嵌进页里时不能改窗口尺寸）
+local function drawContentsInWindow(M, state)
+    drawInline(M, state)
     GUI:SetWindowSize(width, 0)
+end
+
+-- 内嵌进页里用这个：内容只画正文，不改窗口尺寸；BLOCK_X 由 drawInline 按当前缩进取
+function DancingMadUI.drawContents(M, state)
+    drawInline(M, state)
 end
 
 function DancingMadUI.draw()
@@ -470,7 +494,7 @@ function DancingMadUI.draw()
     local tool = M.UITool
     tool.PlaceNextToMain(M)
     GUI:SetNextWindowSize(width, 0, GUI.SetCond_Appearing)
-    tool.WithWindow('Dmu Setting', state, drawContents, nil, M, state)
+    tool.WithWindow('Dmu Setting', state, drawContentsInWindow, nil, M, state)
     M.SaveConfig(M.Config.DmuGuidePath, M.Config.DmuGuideFile, 'DmuCfg')
 end
 

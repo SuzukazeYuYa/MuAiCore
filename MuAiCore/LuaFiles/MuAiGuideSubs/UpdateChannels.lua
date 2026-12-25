@@ -62,6 +62,11 @@ UpdateChannels.init = function(M)
         return M.LatestVer ~= nil and (M.STRING_REVISION ~= nil or M.LatestVer > M.VERSION)
     end
 
+    -- 给别处（如小队列表窗口）用的只读查询：是否查到了比当前更高的在线版本
+    M.IsMainUpdateAvailable = function()
+        return mainUpdateAvailable()
+    end
+
     M.GetUpdateLogUrl = function()
         if M.GetUpdateBranch() == 'String' then
             return 'https://github.com/SuzukazeYuYa/MuAiCore/commits/String/'
@@ -463,13 +468,16 @@ UpdateChannels.init = function(M)
         -- 正文灰字、按钮小一号、全部按钮贴同一条右边缘（基准来自 MainUI 的 PANEL_RIGHT）。
         local PANEL_RIGHT = (M.MainUI and M.MainUI.panelRight) or 332
         local DIM = (M.MainUI and M.MainUI.commonText) or { 0.62, 0.64, 0.71 }
-        local BTN_H = 18
+        local BTN_H = 22
+        -- 页里 310 宽的控件（小队成员列表、重新加载按钮）从缩进 6 起排，右缘落在「正文内容右缘 - 6」，
+        -- 比整窗内右缘（panelRight = winW - 8）再内缩 14px。底部按钮贴同一条右缘，右边才不突出一截。
+        local RIGHT_INSET = 14
         local function line(text)
             GUI:AlignFirstTextHeightToWidgets()
             GUI:TextColored(DIM[1], DIM[2], DIM[3], 1, text)
         end
         local function rightButton(label, width)
-            GUI:SameLine(PANEL_RIGHT - width, 0)
+            GUI:SameLine(PANEL_RIGHT - width - RIGHT_INSET, 0)
             GUI:Button(label, width, BTN_H)
         end
 
@@ -483,17 +491,17 @@ UpdateChannels.init = function(M)
             return
         end
         if M.GetUpdateBranch() == 'String' then
-            line('   来源：String 分支')
-            line('   当前版本：ver.' .. M.GetVersionLabel())
+            line('  来源：String 分支')
+            line('  当前版本：ver.' .. M.GetVersionLabel())
             if M.LatestVer ~= nil then
-                local online = '   分支在线版本：ver.' .. M.GetOnlineVersionLabel()
+                local online = '  分支在线版本：ver.' .. M.GetOnlineVersionLabel()
                 if isNewerVersion(M.LatestVer, M.LatestStringRevision, M.VERSION, M.STRING_REVISION) then
                     GUI:TextColored(0, 1, 0, 1, online)
                 else
                     line(online)
                 end
             elseif M.VersionState == 'checking' then
-                line('   正在检查 String 分支在线版本…')
+                line('  正在检查 String 分支在线版本…')
             else
                 GUI:TextColored(1, 1, 0, 1, '   尚未取得 String 分支在线版本。')
             end
@@ -508,28 +516,28 @@ UpdateChannels.init = function(M)
                     '更新将通过 GitHub 下载分支最新内容。',
                 })
             end
-            GUI:SameLine(PANEL_RIGHT - 160, 0)
+            GUI:SameLine(PANEL_RIGHT - 160 - RIGHT_INSET, 0)
             GUI:Button('检查 String 版本', 160, BTN_H)
             if GUI:IsItemClicked(0) then
                 M.CheckVersion()
             end
             return
         end
-        line('   来源：MuAi主分支（main）')
+        line('  来源：MuAi主分支（main）')
         local switching = M.STRING_REVISION ~= nil
         if switching then
-            line('   当前安装：String ' .. M.GetVersionLabel())
+            line('  当前安装：String ' .. M.GetVersionLabel())
         end
         if M.LatestVer == nil then
             if M.VersionState == 'checking' then
                 line('   正在检查在线版本，请稍候…')
                 line('   失败会自动重试两次。')
             else
-                GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
-                GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
+                GUI:TextColored(1, 1, 0, 1, '  获取在线版本信息失败！请检查网络状态，')
+                GUI:TextColored(1, 1, 0, 1, '  或点击上方链接查看版本状态！')
             end
             GUI:AlignFirstTextHeightToWidgets()
-            line('                      ver.' .. M.VERSION .. ' ')
+            line('                                       ver.' .. M.VERSION .. ' ')
             rightButton('尝试检查版本', 120)
             if GUI:IsItemClicked(0) then
                 M.CheckVersion()
@@ -541,7 +549,10 @@ UpdateChannels.init = function(M)
                 GUI:Dummy(0, 0)
                 rightButton('切换到 MuAi 主分支', 200)
             else
-                GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer .. '   当前版本: ver.' .. M.VERSION)
+                -- 「当前版本」要单独一段红字：并进上面那句绿字里就一起变绿了
+                GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer)
+                GUI:SameLine(0, 20)
+                GUI:TextColored(1, 0, 0, 1, '  当前版本: ver.' .. M.VERSION)
                 GUI:TextColored(1, 1, 0, 1, '  提示：如无法正常更新，请点击上方链接手动覆盖！')
                 GUI:Dummy(0, 0)
                 rightButton('点击此处进行更新', 200)
@@ -556,10 +567,10 @@ UpdateChannels.init = function(M)
         else
             GUI:AlignFirstTextHeightToWidgets()
             if M.LatestVer == M.VERSION then
-                GUI:TextColored(0, 1, 0, 1, '   当前已是最新版本: ver.' .. M.VERSION .. '   ')
+                GUI:TextColored(0, 1, 0, 1, '  当前已是最新版本: ver.' .. M.VERSION .. '   ')
                 rightButton('检查更新', 100)
             else
-                line('   当前版本高于主分支在线版本：ver.' .. M.LatestVer)
+                line('  当前版本高于主分支在线版本：ver.' .. M.LatestVer)
                 GUI:Dummy(0, 0)
                 rightButton('检查更新', 100)
             end

@@ -92,7 +92,8 @@ MsgUI.draw = function()
     GUI:SetNextWindowSize(screenWidth, screenHeight, GUI.SetCond_Appearing)
     local flags = GUI.WindowFlags_NoTitleBar + GUI.WindowFlags_NoMove + GUI.WindowFlags_NoScrollbar + GUI.WindowFlags_NoCollapse
     backgroundWindow.open = true
-    -- 遮罩必须显式覆盖调色板的 windowBg，否则内层压入的不透明深色会把游戏画面盖住。
+    -- 遮罩层用调色板的 overlayBg（半透明黑，弹窗时压暗画面），并负责挡住鼠标；
+    -- 必须显式覆盖调色板的 windowBg，否则内层压入的不透明深色会把画面盖住。
     -- 整屏遮罩不要描边，否则屏幕四边会出现一圈线。
     local ok, err = pcall(tools.WithWindow, 'MuAiMsgBoxBgWindow', backgroundWindow, emptyWindow,
             { flags = flags, colors = { windowBg = tools.Theme.overlayBg }, border = false })
