@@ -51,7 +51,9 @@ local function accordion(state, index, label)
     return state.open == index
 end
 
-local SPONSOR_EXTRA_W = 20
+-- 展开名单时整窗加宽：名单是三列「头像 + 名字」，20px 分摊到三列几乎看不出来，
+-- 名字照样被截，所以按正文栏同一档的加宽量（100）来，三列每列多出三十多像素
+local SPONSOR_EXTRA_W = 100
 
 -- 并进赞助页：两段名单各做成一个可折叠小节，放在两张打赏图下面。
 -- 窗口本身、宽度都由 MainUI 决定，所以这里只画名单内容和说明文字。
@@ -83,7 +85,7 @@ SponsorUI.drawInline = function(M)
     if state.open ~= 0 and state.open ~= prevOpen and M.QRCodeUI then
         M.QRCodeUI.open = false
     end
-    -- 展开任一名单时主窗口加宽 20px 给名单腾地方；收起就还原（跨帧生效，与副本页加宽同一套机制）
+    -- 展开任一名单时主窗口加宽 100px 给名单腾地方；收起就还原（跨帧生效，与副本页加宽同一套机制）
     if state.open ~= 0 and M.MainUI and not (M.QRCodeUI and M.QRCodeUI.open) then
         M.MainUI.bodyExtra = SPONSOR_EXTRA_W
     end

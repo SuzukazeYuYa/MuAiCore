@@ -76,24 +76,36 @@ local function parseIds(M, text)
     return ids
 end
 
--- 每行排 perLine 个，纯排版用；再解析时换行不影响结果
-local function wrapManual(ids, perLine)
-    local lines = {}
-    for i = 1, #ids, perLine do
-        local line = {}
-        for j = i, math.min(i + perLine - 1, #ids) do
-            line[#line + 1] = tostring(ids[j])
-        end
-        lines[#lines + 1] = table.concat(line, ',')
-    end
-    return table.concat(lines, '\n')
-end
+-- 输入框里能放字的宽度要比控件宽少一截：左右内边距 + 出现竖向滚动条时占的宽度。
+-- 少算会横向滚（得拖才能看全），多算则每行排得太短、右边空一条
+local WRAP_RESERVE = 20
+-- 宿主的 CalcTextSize 报的宽度比输入框里实际渲染的宽一截（同一串 ID 截图实测：实际约 6.9px/字，
+-- CalcTextSize 折算约 9.5px/字，差三成多）。不补这个系数，一行只排得下 6 个、右边空出一大条，
+-- 所以按实际渲染宽度放宽
+local WRAP_SCALE = 1.33
 
--- 宿主的多行输入框不会自动折行（一行太长只会横向滚），所以手动ID 按栏宽算出每行几个再插换行
-local function perLineFor(width)
-    local n = math.floor((width - 10) / 52)
-    if n < 3 then n = 3 end
-    return n
+-- 一个 ID 一行放几个：按实测字宽贪心排，再解析时换行不影响结果。
+-- 以前是按「每个 ID 52px」估算的，字宽随字体/UI 缩放变，估大了每行只排得下 5 个、右边空一大条，
+-- 栏加宽了也不会跟着变，所以改成逐个量文字宽度
+local function wrapManual(ids, width)
+    local inner = ((tonumber(width) or 0) - WRAP_RESERVE) * WRAP_SCALE
+    if inner < 60 then inner = 60 end
+    local commaW = tonumber(GUI:CalcTextSize(',')) or 4
+    local lines, line, lineW = {}, {}, 0
+    for i = 1, #ids do
+        local text = tostring(ids[i])
+        local w = tonumber(GUI:CalcTextSize(text)) or (#text * 7)
+        local need = (#line > 0) and (w + commaW) or w
+        if #line > 0 and lineW + need > inner then
+            lines[#lines + 1] = table.concat(line, ',')
+            line, lineW = {}, 0
+            need = w
+        end
+        line[#line + 1] = text
+        lineW = lineW + need
+    end
+    if #line > 0 then lines[#lines + 1] = table.concat(line, ',') end
+    return table.concat(lines, '\n')
 end
 
 -- 行内只留中文名；同名不同地图靠 ##bl<id> 区分控件 ID
@@ -153,14 +165,44 @@ local function drawCheckBox(on, hovered, bx, by, box)
     GUI:AddLine(x1, y1, x2, y2, GUI:GetColorU32(CHECK_MARK[1], CHECK_MARK[2], CHECK_MARK[3], 1), th)
 end
 
+-- 宿主的方框在这里一律压成透明：列表行、单独一行的勾选项都走同一套自绘方框，
+-- 不然「只看已加入」用宿主默认的灰框浅勾、列表里是绿框亮勾，两种打钩风格混在一栏里
+local function transparentCheck(label, on)
+    GUI:PushStyleColor(GUI.Col_FrameBg, 0, 0, 0, 0)
+    GUI:PushStyleColor(GUI.Col_FrameBgHovered, 0, 0, 0, 0)
+    GUI:PushStyleColor(GUI.Col_FrameBgActive, 0, 0, 0, 0)
+    GUI:PushStyleColor(GUI.Col_CheckMark, 0, 0, 0, 0)
+    local checked, changed = GUI:Checkbox(label, on)
+    GUI:PopStyleColor(4)
+    return checked, changed
+end
+
+local function checkBoxSize()
+    local box = tonumber(GUI:GetFrameHeight()) or 18
+    if box > 26 then box = 26 elseif box < 10 then box = 18 end
+    return box
+end
+
+-- 单独一行、带标签的勾选项：方框自绘，标签和点击区交给宿主的 Checkbox
+local function labeledCheck(label, on)
+    local box = checkBoxSize()
+    local sx, sy = GUI:GetCursorScreenPos()
+    if type(sx) == 'number' and type(sy) == 'number' then
+        local frameH = tonumber(GUI:GetFrameHeight()) or box
+        local textW = tonumber(GUI:CalcTextSize(label)) or 60
+        local hovered = GUI:IsMouseHoveringRect(sx, sy, sx + frameH + 6 + textW, sy + frameH, true) or false
+        drawCheckBox(on, hovered, sx, sy + math.floor((frameH - box) * 0.5), box)
+    end
+    return transparentCheck(label, on)
+end
+
 local function drawRows(rows, set, list, state)
     if #rows == 0 then
         dim('没有符合条件的副本')
         return
     end
     local rowH = (state and state.rowPitch and state.rowPitch > 8) and state.rowPitch or ROW_H
-    local box = tonumber(GUI:GetFrameHeight()) or 18
-    if box > 26 then box = 26 elseif box < 10 then box = 18 end
+    local box = checkBoxSize()
     local probeY = GUI:GetCursorPosY()
     for i = 1, #rows do
         local row = rows[i]
@@ -173,12 +215,7 @@ local function drawRows(rows, set, list, state)
                     and GUI:IsMouseHoveringRect(sx, sy, sx + rowW, sy + rowH, true) or false
             drawCheckBox(on, hovered, sx, sy + math.floor((rowH - box) * 0.5), box)
         end
-        GUI:PushStyleColor(GUI.Col_FrameBg, 0, 0, 0, 0)
-        GUI:PushStyleColor(GUI.Col_FrameBgHovered, 0, 0, 0, 0)
-        GUI:PushStyleColor(GUI.Col_FrameBgActive, 0, 0, 0, 0)
-        GUI:PushStyleColor(GUI.Col_CheckMark, 0, 0, 0, 0)
-        local checked, changed = GUI:Checkbox(rowLabel(row), on)
-        GUI:PopStyleColor(4)
+        local checked, changed = transparentCheck(rowLabel(row), on)
         if i == 1 and state then
             -- 顺手量真实行距：写死常量在别的 UI 缩放下又会把末行切一半
             local pitch = GUI:GetCursorPosY() - probeY
@@ -266,10 +303,10 @@ local function drawManual(M, state, main, list, width, height)
     GUI:AlignFirstTextHeightToWidgets()
     GUI:Text('手动ID')
     if GUI:IsItemHovered() then GUI:SetTooltip('逗号分隔的地图ID, 和上面勾选的是同一份数据') end
-    local perLine = perLineFor(width)
     local joined = M.StringJoin(list, ',')
-    if state.manualSync ~= joined then
-        state.manual, state.manualSync = wrapManual(list, perLine), joined
+    -- 宽度也算进缓存键：栏宽/字体变了要按新宽度重排，不然换行位置还是旧的
+    if state.manualSync ~= joined or state.manualW ~= width then
+        state.manual, state.manualSync, state.manualW = wrapManual(list, width), joined, width
     end
     local text, changed = GUI:InputTextMultiline('##blManual', state.manual or '', width, height,
             GUI.InputTextFlags_CharsNoBlank)
@@ -278,7 +315,7 @@ local function drawManual(M, state, main, list, width, height)
         main.DrawBlackList = ids
         state.manualSync = M.StringJoin(ids, ',')
         -- 自己插换行，不然一长串挤在一行右边看不全
-        state.manual = wrapManual(ids, perLine)
+        state.manual = wrapManual(ids, width)
     end
 end
 
@@ -310,7 +347,7 @@ local function drawContents(M, width, height)
     if comboW < 90 then comboW = 90 end
     local combo, picked = M.UITool.Combo('##blType', state.typeCombo, items, comboW, #items)
     if picked then state.typeCombo = combo end
-    local pickedNow, pickedChanged = GUI:Checkbox('只看已加入', state.onlyPicked == true)
+    local pickedNow, pickedChanged = labeledCheck('只看已加入', state.onlyPicked == true)
     if pickedChanged then state.onlyPicked = pickedNow end
     if GUI:IsItemHovered() then GUI:SetTooltip('只列出已经在黑名单里的地图') end
 

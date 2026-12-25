@@ -1403,6 +1403,18 @@ local function drawSidebar(M, bodyH, navSX)
     return current or 1
 end
 
+-- 左栏「全部显示」需要的最小高度：上下内边距 + 一排页签 + 中间一点空 + 底部三个快捷入口。
+-- 窗口最低高度就按它来（正文内容更高时窗口会自己长高，这里只是底线）
+local NAV_QUICK_GAP = 8
+local function navNeedHeight(M)
+    local count = 6
+    local tabs = M.MainUI and M.MainUI.tabs and M.MainUI.tabs.tabs
+    if type(tabs) == 'table' and #tabs > 0 then count = #tabs end
+    local tabBlock = count * (NAV_ITEM_H + NAV_ITEM_GAP)
+    local quickBlock = 3 * QUICK_ITEM_H + 2 * QUICK_ITEM_GAP
+    return NAV_PAD * 2 + tabBlock + NAV_QUICK_GAP + quickBlock
+end
+
 -- 栏与栏之间的竖分割线：两个子窗口各有自己的底色，只靠色差分开太糊，补一条 1px 线
 local function drawColumnDivider(M, sx, sy, height)
     if type(sx) ~= 'number' or type(sy) ~= 'number' then return end
@@ -1485,13 +1497,10 @@ local function drawMainWindow(M, renderers, footer)
         if tabindex ~= 2 then closeWindows(M, blacklistWindows) end
         -- 正文实际占的高度回填给下一帧：子窗口高度跟内容走，窗口高度也就跟着内容走。
         -- 这里只算页内容，底部版本区画在子窗口外面，不进这个高度。
-        -- 下限是「职能」页的高度：职能页永远是内容最多的那一页，窗口矮于它就说明别的页更矮，
-        -- 这时窗口保持职能页的高度，切页时窗口不会忽高忽低
+        -- 下限只保证左栏能全部显示（页签 + 底部三个快捷入口，见 navNeedHeight）：
+        -- 以前拿「职能页高度」当下限，别的页内容少就整片空着，窗口白白撑高
         local contentH = GUI:GetCursorPosY() + 8
-        if tabindex == 1 then
-            if not M.MainUI.jobsH or contentH > M.MainUI.jobsH then M.MainUI.jobsH = contentH end
-        end
-        local minH = M.MainUI.jobsH or BODY_H_DEFAULT
+        local minH = navNeedHeight(M)
         if minH < BODY_H_MIN then minH = BODY_H_MIN end
         if contentH < minH then contentH = minH end
         -- 第三栏展开时整窗还要够高：按上一帧量到的栏内容高度把高度撑开，
