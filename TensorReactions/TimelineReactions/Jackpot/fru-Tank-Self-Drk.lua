@@ -111,7 +111,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
 							name = "p1-1全减",
 							uuid = "03b6b0d4-7261-0445-9385-06e8b4a01dc6",
 							version = 2,
@@ -203,7 +203,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
 							name = "p1-1全减",
 							uuid = "580a4fc9-b049-aeb6-b393-fef100cd6744",
 							version = 2,
@@ -329,7 +329,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
 							name = "p1-1全减",
 							uuid = "8ba9673d-5450-1ec5-a0fc-027f4574305c",
 							version = 2,
@@ -414,7 +414,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 2",
 							name = "p1-1无敌",
 							uuid = "c8e0f02d-ae25-bc01-b2c0-25d66b541206",
 							version = 2,
@@ -543,7 +543,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 3",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 3",
 							name = "搭档减伤吃",
 							uuid = "511f1dd0-57b9-ef0f-86e1-777dd21b2797",
 							version = 2,
@@ -631,7 +631,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 3 or MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 4",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death1 == 3 or tank.P1_Death1 == 4)",
 							name = "p1不吃",
 							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
 							version = 2,
@@ -684,7 +684,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 1 or MuAiGuide.Config.FruMitigation.Tank.P1_Death1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death1 == 1 or tank.P1_Death1 == 2)",
 							name = "p1自己吃",
 							uuid = "be1a0eb2-85d4-2b60-b8c1-2b934e111e59",
 							version = 2,
@@ -936,7 +936,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 3 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 4",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
 							name = "p1-2不吃",
 							uuid = "cf8fa8e2-72d3-9e7d-953f-1cd9cecc5d6c",
 							version = 2,
@@ -1062,7 +1062,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
 							name = "p1-2全减/无敌",
 							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
 							version = 2,
@@ -1192,7 +1192,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
 							name = "p1-2全减/无敌",
 							uuid = "ae014322-47f1-113d-bc96-61c09b197174",
 							version = 2,
@@ -1320,7 +1320,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
 							name = "p1-2全减",
 							uuid = "56fbeac1-4336-487e-8eb2-403d6efc7747",
 							version = 2,
@@ -1409,7 +1409,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
 							name = "p1-2全减",
 							uuid = "414f5c18-175b-5259-ad8d-ff17da3449cf",
 							version = 2,
@@ -1479,7 +1479,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
 							name = "p1-2全减",
 							uuid = "51987475-7f68-5565-8fb0-4d0e80bd9f9c",
 							version = 2,
@@ -1603,7 +1603,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 2",
 							name = "p1-2无敌",
 							uuid = "c8e0f02d-ae25-bc01-b2c0-25d66b541206",
 							version = 2,
@@ -1731,7 +1731,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 3",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 3",
 							name = "搭档减伤吃",
 							uuid = "511f1dd0-57b9-ef0f-86e1-777dd21b2797",
 							version = 2,
@@ -1819,7 +1819,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 3 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 4",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
 							name = "p1-2不吃",
 							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
 							version = 2,
@@ -1889,7 +1889,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
 							name = "p1-2全减/无敌",
 							uuid = "95aa0f5d-d2d1-1147-b854-e0eaec21665e",
 							version = 2,
@@ -2107,7 +2107,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 3 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 4",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
 							name = "p1-2非全减",
 							uuid = "524a71ba-2e64-19b6-ab4c-8a570e19bf04",
 							version = 2,
@@ -2178,7 +2178,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 3 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 4",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
 							name = "p1-2非全减",
 							uuid = "51987475-7f68-5565-8fb0-4d0e80bd9f9c",
 							version = 2,
@@ -2289,7 +2289,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
 							name = "p1-2全减",
 							uuid = "fbd12a45-96f6-23b5-999b-60b2356f3299",
 							version = 2,
@@ -2395,7 +2395,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 2 or MuAiGuide.Config.FruMitigation.Tank.P1_Death2 == 3",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3)",
 							name = "p1-2无敌/不吃",
 							uuid = "954cc258-9fee-a83f-a53d-ebe4645379a4",
 							version = 2,
@@ -2467,7 +2467,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P2_Open == 1\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 1",
 							name = "p2无敌",
 							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
 							version = 2,
@@ -2535,7 +2535,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P2_Open == 2\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
 							name = "p2不吃",
 							uuid = "32b3f779-8271-10d7-803b-d44b642fabca",
 							version = 2,
@@ -2652,7 +2652,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P2_Open == 1\n\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 1",
 							name = "p2-2",
 							uuid = "cf5e6ed3-57e8-5401-9e22-fa93eebc8c50",
 							version = 2,
@@ -2758,7 +2758,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P2_Open == 2\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
 							name = "p2",
 							uuid = "1b109f36-0dc3-d121-becd-243adb0924c3",
 							version = 2,
@@ -2870,7 +2870,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P2_Open == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
 							name = "p2-3",
 							uuid = "97454d14-a8c1-7e3f-9a3b-b14b3f407e8b",
 							version = 2,
@@ -3407,7 +3407,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 3 or MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 4",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_BlackRing == 3 or tank.P3_BlackRing == 4)",
 							name = "p3-不吃",
 							uuid = "32b3f779-8271-10d7-803b-d44b642fabca",
 							version = 2,
@@ -3516,7 +3516,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 1 or MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_BlackRing == 1 or tank.P3_BlackRing == 2)",
 							name = "p3-1/2",
 							uuid = "fbccde26-4e08-b39a-80d7-70c1b853f777",
 							version = 2,
@@ -3684,7 +3684,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
 							name = "p3-1",
 							uuid = "3e4c4f65-e01e-cc0b-b6d0-77d74a8c3174",
 							version = 2,
@@ -3755,7 +3755,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
 							name = "p3-1",
 							uuid = "8eff9f3c-e339-de7d-9251-f11a6fcbd509",
 							version = 2,
@@ -3841,7 +3841,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
 							name = "p3-1",
 							uuid = "60e9efa3-e8b5-62b4-8926-9296c67b9e94",
 							version = 2,
@@ -3911,7 +3911,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
 							name = "p3-1",
 							uuid = "60bc6d40-20fb-776d-aaa0-d53e26b24cfc",
 							version = 2,
@@ -4019,7 +4019,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 2",
 							name = "p3-1",
 							uuid = "b0dc6a7d-c562-48af-bef6-88f6e9e8987e",
 							version = 2,
@@ -4071,7 +4071,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 1\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
 							name = "p3-1",
 							uuid = "2832a370-7fc6-e01b-8d1b-949869387d85",
 							version = 2,
@@ -4176,7 +4176,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_BlackRing == 3",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 3",
 							name = "p3-1",
 							uuid = "60e9efa3-e8b5-62b4-8926-9296c67b9e94",
 							version = 2,
@@ -4264,7 +4264,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 1 or MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_DarkestDance == 1 or tank.P3_DarkestDance == 2)",
 							name = "自己吃二运超级跳",
 							uuid = "575eacf6-1538-72ab-8a5b-261a188e217e",
 							version = 2,
@@ -4377,7 +4377,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
 							name = "p3",
 							uuid = "adefd88b-ffb0-b18e-8aa9-074257fa6cd5",
 							version = 2,
@@ -4446,7 +4446,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
 							name = "p3",
 							uuid = "f43e185f-07ac-d13d-8375-89c2bcda93a8",
 							version = 2,
@@ -4515,7 +4515,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
 							name = "p3",
 							uuid = "39d4495f-19ea-384d-8ef6-198c6557852b",
 							version = 2,
@@ -4602,7 +4602,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
 							name = "p3",
 							uuid = "59a19b26-9a48-d0dc-a290-1dcb77439916",
 							version = 2,
@@ -4672,7 +4672,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
 							name = "p3",
 							uuid = "5f0049eb-01c3-d94f-8f2f-2aec2df61639",
 							version = 2,
@@ -4780,7 +4780,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 2",
 							name = "p3",
 							uuid = "6f9f67c2-ec41-ad93-aa6f-c1e238f98069",
 							version = 2,
@@ -4904,7 +4904,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P3_DarkestDance == 3",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 3",
 							name = "p3",
 							uuid = "f234661f-802e-8167-bede-3e035a01cd84",
 							version = 2,
@@ -5166,7 +5166,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "da1630f3-9785-2625-a6a5-dc65898adabc",
 							version = 2,
@@ -5235,7 +5235,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "9823c31f-560d-426a-b0ec-f6cec7fd0181",
 							version = 2,
@@ -5303,7 +5303,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "0e9a04c0-a148-9b9b-b2f8-a6fcb693d55b",
 							version = 2,
@@ -5390,7 +5390,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "fb18948c-a48a-6846-aa92-88c40fc551ab",
 							version = 2,
@@ -5460,7 +5460,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_DarkestDance == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "c465564c-3f1a-0d49-b9c5-50810446d615",
 							version = 2,
@@ -5568,7 +5568,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_DarkestDance == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 2",
 							name = "p4",
 							uuid = "16ce30be-e97e-8b54-9eae-4f3cf1d72f8b",
 							version = 2,
@@ -5696,7 +5696,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 1\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
 							name = "p4",
 							uuid = "a3a213f7-1ef2-bd3f-8073-e6324632ee63",
 							version = 2,
@@ -5749,7 +5749,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 1\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
 							name = "p4",
 							uuid = "b33a09c5-767f-f164-ac35-71c8931e3b7a",
 							version = 2,
@@ -5820,7 +5820,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 1\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
 							name = "p4",
 							uuid = "0de57b72-dc57-4f46-91c2-277df4731ac0",
 							version = 2,
@@ -5908,7 +5908,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 1\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
 							name = "p4",
 							uuid = "fc67891b-52bb-4d3f-aa8d-feb10e9c47bd",
 							version = 2,
@@ -6033,7 +6033,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 2",
 							name = "p4",
 							uuid = "fc67891b-52bb-4d3f-aa8d-feb10e9c47bd",
 							version = 2,
@@ -6086,7 +6086,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 2",
 							name = "p4",
 							uuid = "ce9af5a3-6551-2fc7-a12a-40d483b7dce9",
 							version = 2,
@@ -6410,7 +6410,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 3 and MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 3\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 3 and tank.P4_AkhMorn2 == 3",
 							name = "p4",
 							uuid = "a3a213f7-1ef2-bd3f-8073-e6324632ee63",
 							version = 2,
@@ -6480,7 +6480,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn1 == 3 and MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 3\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 3 and tank.P4_AkhMorn2 == 3",
 							name = "p4",
 							uuid = "d82b2f65-c1cb-b7b5-9f98-dda8cd958842",
 							version = 2,
@@ -6590,7 +6590,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
 							name = "p4",
 							uuid = "e5fd62f9-481f-0b2d-a27d-1d29197b3789",
 							version = 2,
@@ -6677,7 +6677,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
 							name = "p4",
 							uuid = "71c2dc8a-9e0a-140b-9f44-c8c4614cba40",
 							version = 2,
@@ -6747,7 +6747,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
 							name = "p4",
 							uuid = "cd42bf4b-add4-e937-9e74-48b0dfe402c0",
 							version = 2,
@@ -6801,7 +6801,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
 							name = "p4",
 							uuid = "880bd753-eb10-8356-883d-78034a29c6fe",
 							version = 2,
@@ -6927,7 +6927,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 2",
 							name = "p4",
 							uuid = "25003403-2a8d-1ba2-9ae7-8d476947dffa",
 							version = 2,
@@ -6980,7 +6980,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P4_AkhMorn2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 2",
 							name = "p4",
 							uuid = "6eac5f47-c1f2-2f67-862b-570df43853d3",
 							version = 2,
@@ -7219,7 +7219,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
 							name = "p5",
 							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
 							version = 2,
@@ -7290,7 +7290,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
 							name = "p5",
 							uuid = "8be62a4b-1a17-ace8-b617-4f1e1e2319b5",
 							version = 2,
@@ -7525,7 +7525,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
 							name = "p5",
 							uuid = "36513215-e4f7-c844-a8d3-046715ca735b",
 							version = 2,
@@ -7594,7 +7594,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
 							name = "p5",
 							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
 							version = 2,
@@ -7663,7 +7663,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
 							name = "p5",
 							uuid = "5a14301e-91fd-5b7e-beb7-aa40cf41524b",
 							version = 2,
@@ -7733,7 +7733,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
 							name = "p5",
 							uuid = "8b9e4e94-d5ee-91e6-958d-00b6da127dd3",
 							version = 2,
@@ -7821,7 +7821,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
 							name = "p5",
 							uuid = "5b521d6f-129e-3861-9d1d-e61f5f430b57",
 							version = 2,
@@ -7927,7 +7927,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
 							name = "p5",
 							uuid = "a94736a5-e4f0-fc1f-a2d9-5dcded680188",
 							version = 2,
@@ -8014,7 +8014,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death1 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
 							name = "p5",
 							uuid = "bc616186-0558-daed-ba9b-16b4359480b9",
 							version = 2,
@@ -8249,7 +8249,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 2\n",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
 							name = "p5",
 							uuid = "c31ff721-5397-800a-99a2-bce1dbb9eead",
 							version = 2,
@@ -8557,7 +8557,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
 							name = "p5",
 							uuid = "36513215-e4f7-c844-a8d3-046715ca735b",
 							version = 2,
@@ -8626,7 +8626,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
 							name = "p5",
 							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
 							version = 2,
@@ -8695,7 +8695,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
 							name = "p5",
 							uuid = "5a14301e-91fd-5b7e-beb7-aa40cf41524b",
 							version = 2,
@@ -8765,7 +8765,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
 							name = "p5",
 							uuid = "8b9e4e94-d5ee-91e6-958d-00b6da127dd3",
 							version = 2,
@@ -8853,7 +8853,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 1",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
 							name = "p5",
 							uuid = "5b521d6f-129e-3861-9d1d-e61f5f430b57",
 							version = 2,
@@ -8940,7 +8940,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
 							name = "p5",
 							uuid = "a94736a5-e4f0-fc1f-a2d9-5dcded680188",
 							version = 2,
@@ -9046,7 +9046,7 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Tank.P5_Death2 == 2",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
 							name = "p5",
 							uuid = "bc616186-0558-daed-ba9b-16b4359480b9",
 							version = 2,

@@ -4,7 +4,6 @@ local Events = {}
     事件模块
 ===========================
 ]]
-local autoPopMap = { 887, 968, 1238, 1122, 1325, 1327, 1317, 1363 }
 local partyLoadRetryInterval = 500
 local partyLoadRetryTimeout = 15000
 local p1RaidSections = { 'kickRead', 'kickDraw', 'phaseBuffRead', 'subOther', 'commonDraw', 'commonGuide', 'dispatch' }
@@ -162,20 +161,16 @@ Events.init = function(M)
         end
     end
 
-    local isPartyReady = function()
-        local count = M.GetPartyCnt()
-        return (count == 4 or count == 8) and M.SelfPos ~= nil
-    end
-
-    local loadParty = function()
-        M.LoadParty()
-        if isPartyReady() then
+    local loadParty = function(mapId)
+        local ready, count = M.LoadParty(nil, mapId)
+        if ready then
             partyLoadRetry = nil
             return
         end
         local now = Now()
         partyLoadRetry = {
-            mapId = Player.localmapid,
+            mapId = mapId,
+            count = count,
             startedAt = now,
             lastAttemptAt = now,
         }
@@ -186,37 +181,30 @@ Events.init = function(M)
         if retry == nil then
             return
         end
-        if mapId ~= retry.mapId or not table.contains(autoPopMap, mapId) then
-            partyLoadRetry = nil
-            return
-        end
-        if isPartyReady() then
+        local expected = M.GetExpectedPartySize(mapId)
+        if mapId ~= retry.mapId or not expected or M.IsPartyReady(expected) then
             partyLoadRetry = nil
             return
         end
         if TimeSince(retry.startedAt) >= partyLoadRetryTimeout then
             partyLoadRetry = nil
-            M.LogOnce('Events', 'party_load_retry_timeout_' .. tostring(retry.mapId),
-                    '进入副本后小队职能初始化超时', { mapId = retry.mapId })
+            local msg = ('小队职能初始化超时，已识别 %d/%d 人，请重新加载小队列表。'):format(retry.count, expected)
+            M.LogOnce('Events', 'party_load_retry_timeout_' .. tostring(mapId),
+                    msg, { mapId = mapId, count = retry.count, expected = expected })
+            M.InfoNoLog(msg)
             return
         end
         if TimeSince(retry.lastAttemptAt) < partyLoadRetryInterval then
             return
         end
         retry.lastAttemptAt = Now()
-        local members = M.GetPartyPlayers()
-        local memberCount = table.size(members or {})
-        if memberCount ~= 4 and memberCount < 8 then
-            return
-        end
-        M.LoadParty()
-        if isPartyReady() then
-            partyLoadRetry = nil
-        end
+        local ready, count = M.LoadParty(nil, mapId)
+        retry.count = count
+        if ready then partyLoadRetry = nil end
     end
 
-    local doPop = function()
-        loadParty()
+    local doPop = function(mapId)
+        loadParty(mapId)
         if M.MainUI.tabs ~= nil then
             for i = 1, 6 do
                 M.MainUI.tabs.tabs[i].isselected = i == 1
@@ -232,15 +220,9 @@ Events.init = function(M)
 
     local checkAndPopMainUI = function()
         M.CloseAllUI()
-        if table.contains(autoPopMap, Player.localmapid) then
-            if Player.localmapid == 1363 then
-                -- 绝妖星
-                if M.Config.DmuCfg.Enable then
-                    doPop()
-                end
-            else
-                doPop()
-            end
+        local mapId = Player.localmapid
+        if M.GetExpectedPartySize(mapId) and (mapId ~= 1363 or M.Config.DmuCfg.Enable) then
+            doPop(mapId)
         end
     end
 

@@ -107,33 +107,39 @@ GameTools.init = function(M)
         return M.GetJobNameById(job, fullJobName)
     end
 
+    -- 只有这些副本会在进图时自动加载小队。其他地图手动加载仍按实际人数分配。
+    local partySizes = {
+        [887] = 8, [968] = 8, [1122] = 8, [1238] = 8, [1363] = 8,
+        [1325] = 8, [1327] = 8, [1317] = 4,
+    }
+    M.GetExpectedPartySize = function(mapId)
+        return partySizes[mapId]
+    end
+
+    local function validMemberId(id)
+        return type(id) == 'number' and id > 0 and id < 0xE0000000 and id % 1 == 0
+    end
+
     --- 读取小队列表
     M.GetPartyPlayers = function()
         local curPt = TensorCore.getEntityGroupList('Party') or {}
         local members, seen = {}, {}
-        local player
-        -- 回放时宿主的分组列表可能只有自己。
-        if #curPt == 1 then
-            members[1] = curPt[1]
-            local id = curPt[1].id
-            if id ~= nil then seen[id] = true end
-            curPt = TensorCore.entityList('Party') or {}
-        elseif #curPt == 3 or #curPt == 7 then
-            player = Player
-        end
-        local playerId = player and player.id
-        for _, ent in pairs(curPt) do
-            local id = ent.id
-            if player and id == playerId then player = nil end
-            if M.IsPlayer(ent) and not seen[id] and ent.name ~= nil and ent.name ~= '' then
+        local function addMember(ent)
+            local id = ent and ent.id
+            if validMemberId(id) and not seen[id] and M.IsPlayer(ent) and ent.name and ent.name ~= '' then
                 members[#members + 1] = ent
-                if id ~= nil then seen[id] = true end
+                seen[id] = true
             end
         end
-        -- 只补到本次结果，宿主的小队列表可能被多个调用方共享。
-        if player and M.IsPlayer(player) and player.name ~= nil and player.name ~= '' then
-            members[#members + 1] = player
+        local addSelf = #curPt == 3 or #curPt == 7
+        -- 回放时宿主的分组列表可能只有自己。
+        if #curPt == 1 then
+            addMember(curPt[1])
+            curPt = TensorCore.entityList('Party') or {}
         end
+        for _, ent in pairs(curPt) do addMember(ent) end
+        -- 只补到本次结果，宿主的小队列表可能被多个调用方共享。
+        if addSelf then addMember(Player) end
         return members
     end
 
@@ -217,7 +223,7 @@ GameTools.init = function(M)
         return true
     end
 
-    local tryRestoreRememberedParty = function(members)
+    local getRememberedParty = function(members)
         local memory = M.PartyMemory
         if memory == nil or memory.signature == nil or memory.roles == nil then
             return false
@@ -238,16 +244,7 @@ GameTools.init = function(M)
                 restored[jobPos] = table.remove(list, 1)
             end
         end
-        M.Party = restored
-        M.SelfPos = nil
-        M.GetSelfPos()
-        if M.SelfPos == nil or M.MultiGuide.Count() == 0 then
-            M.MultiGuide.onPartyChange()
-        else
-            M.MultiGuide.RefreshDic()
-        end
-        M.Debug('复用小队列表记忆：队员和职业未变化')
-        return true
+        return restored
     end
 
     local lightPartySlots = { 'MT', 'H1', 'D1', 'D2' }
@@ -260,27 +257,16 @@ GameTools.init = function(M)
         melee = { 'D1', 'D2' }, range = { 'D3' }, magic = { 'D4' },
     }
 
-    --- 读取小队信息（初始化模块）
-    M.LoadParty = function(forceReset)
+    local function assignParty(members)
         local jobOrder = M.Config.Main.JobOrder
-        local members = M.GetPartyPlayers()
-        if forceReset ~= true and tryRestoreRememberedParty(members) then
-            return
-        end
-        M.Party, M.SelfPos = {}, nil
         local count = #members
-        if count < 8 and count ~= 4 then
-            M.MultiGuide.onPartyChange()
-            M.InfoNoLog('当前没有组队。')
-            return
-        end
         table.sort(members, function(p1, p2)
             return M.IndexOf(jobOrder, p1.job) < M.IndexOf(jobOrder, p2.job)
         end)
 
         local slots = count == 4 and lightPartySlots or M.JobPosName
         local preferred = count == 4 and preferredLightSlots or preferredFullSlots
-        local party, assigned = M.Party, {}
+        local party, assigned = {}, {}
         for i = 1, #slots do
             local member = members[i]
             local choices = preferred[jobRoles[member.job]]
@@ -304,9 +290,63 @@ GameTools.init = function(M)
             end
         end
 
-        M.GetSelfPos()
-        M.RememberParty('load')
-        M.MultiGuide.onPartyChange()
+        return party
+    end
+
+    -- 先核对整份名单，再发布职能，避免半队覆盖上一次手动调整的站位。
+    local function checkedSelfPos(party, size)
+        if not party or (size ~= 4 and size ~= 8) then return end
+        local slots = size == 4 and lightPartySlots or M.JobPosName
+        local player = M.GetPlayer()
+        local playerId = player and player.id
+        local seen, selfPos = {}, nil
+        for _, slot in ipairs(slots) do
+            local member = party[slot]
+            local id = member and member.id
+            if not validMemberId(id) or seen[id] then return end
+            seen[id] = true
+            if id == playerId then selfPos = slot end
+        end
+        return selfPos
+    end
+
+    M.IsPartyReady = function(size)
+        return M.SelfPos ~= nil and M.GetPartyCnt() == size and checkedSelfPos(M.Party, size) == M.SelfPos
+    end
+
+    M.LoadParty = function(forceReset, mapId)
+        local expected = M.GetExpectedPartySize(mapId or (Player and Player.localmapid))
+        local members = M.GetPartyPlayers()
+        local count = #members
+        local size = expected or count
+        local restored, party
+        if count == size and (size == 4 or size == 8) then
+            restored = forceReset ~= true and getRememberedParty(members)
+            party = restored or assignParty(members)
+        end
+        local selfPos = checkedSelfPos(party, size)
+        if not selfPos then
+            if M.Party == nil or next(M.Party) or M.SelfPos then
+                M.Party, M.SelfPos = {}, nil
+                M.MultiGuide.onPartyChange()
+            end
+            if forceReset or not expected then
+                M.InfoNoLog(('小队职能未就绪，已识别 %d 人。'):format(count))
+            end
+            return false, count
+        end
+        M.Party, M.SelfPos = party, selfPos
+        if restored then
+            M.Debug('复用小队列表记忆：队员和职业未变化')
+        else
+            M.RememberParty('load')
+        end
+        if restored and M.MultiGuide.Count() > 0 then
+            M.MultiGuide.RefreshDic()
+        else
+            M.MultiGuide.onPartyChange()
+        end
+        return true, count
     end
 
     --- 计算当前小队成员数量（可靠）

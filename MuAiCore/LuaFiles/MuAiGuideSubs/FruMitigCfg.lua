@@ -134,6 +134,14 @@ FruMitigCfg.init = function(M)
         [27] = { '混乱' }, [42] = { '混乱', '画盾' }, [25] = { '混乱' }, [35] = { '混乱', '抗死' },
     }
     local mitigation = M.FruMitigation
+    -- 共用轴可能同时继承两条坦克轴。只允许当前职业读取自己的减伤方案。
+    mitigation.TankForJob = function(job)
+        local player = Player
+        if not player or player.job ~= job or not M.IsTank(job) then return nil end
+        local cfg = M.Config and M.Config.FruMitigation
+        if type(cfg) == 'table' and type(cfg.Tank) == 'table' then return cfg.Tank end
+    end
+
     mitigation.LoadDefault = function(job)
         if job == nil and Player then job = Player.job end
         local config = { AutoLB1 = false, AutoLB2 = false }
