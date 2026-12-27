@@ -104,6 +104,18 @@ local themeList = {
         rowHover      = {0.22, 0.30, 0.50, 0.16},
         rowHoverBorder = {0.22, 0.30, 0.50, 0.32},
     } },
+    -- 以下为 10 个彩色浅色主题：light=true 走明度翻转（浅底深字），hue 给底/边/强调色统一染色，
+    -- lightBgSat 控制底色染色强度（越大底色越有颜色，1 基本等于中性灰白）；导航/勾选框等强调色在 buildTheme 里按色相自动生成
+    { key = 'light_peach',  name = '桃雾粉', light = true, hue = 338, lightBgSat = 3.3 },
+    { key = 'light_berry',  name = '鲜莓红', light = true, hue = 354, lightBgSat = 2.9 },
+    { key = 'light_coral',  name = '珊瑚橘', light = true, hue = 12,  lightBgSat = 3.2 },
+    { key = 'light_apricot', name = '暖杏奶', light = true, hue = 30,  lightBgSat = 3.2 },
+    { key = 'light_gold',   name = '香槟金', light = true, hue = 45,  lightBgSat = 2.8 },
+    { key = 'light_lime',   name = '青提绿', light = true, hue = 105, lightBgSat = 3.0 },
+    { key = 'light_mint',   name = '薄荷青', light = true, hue = 162, lightBgSat = 2.9 },
+    { key = 'light_mist',   name = '海盐蓝', light = true, hue = 200, lightBgSat = 3.0 },
+    { key = 'light_indigo', name = '靛青蓝', light = true, hue = 232, lightBgSat = 3.2 },
+    { key = 'light_iris',   name = '鸢尾紫', light = true, hue = 270, lightBgSat = 3.2 },
 }
 
 local function rgbToHsv(r, g, b)
@@ -141,6 +153,13 @@ local function buildTheme(def)
             -- 明度翻转：原本的深底变浅底、亮字变深字。原本很深的那批（底/控件）只保留极少量色相，
             -- 不然白底会整片泛紫；亮色文字的色相全部保留，只是压暗
             local ns = s * (v <= 0.22 and 0.12 or 0.80)
+            if def.hue then
+                -- 彩色浅色主题：统一染成主题色相；深底翻转成的浅色底/控件按 lightBgSat 提高一点饱和度才看得出粉/蓝/绿
+                h = (def.hue % 360) / 360
+                if v <= 0.22 then
+                    ns = math.min(1, ns * (def.lightBgSat or 3.0))
+                end
+            end
             c[1], c[2], c[3] = hsvToRgb(h, math.min(1, ns), 1 - v)
         elseif def.hue then
             local _, s, v = rgbToHsv(c[1], c[2], c[3])
@@ -155,6 +174,30 @@ local function buildTheme(def)
             c[1], c[2], c[3] = hsvToRgb(def.hue / 360, math.min(1, s), v)
         end
         out[key] = c
+    end
+    if def.light and def.hue then
+        -- 彩色浅色主题的强调色/控件色：统一用主题色相重新生成，保证深色底白字、浅色框深勾有足够对比度
+        local h = (def.hue % 360) / 360
+        local function tone(s, v, a)
+            local r, g, b = hsvToRgb(h, s, v)
+            return { r, g, b, a or 1 }
+        end
+        out.overlayBg         = { 0, 0, 0, 0.45 }
+        out.rowBgAlt          = { 0, 0, 0, 0.06 }
+        out.navItem           = tone(0.05, 0.95)
+        out.navItemHover      = tone(0.11, 0.92)
+        out.navSelected       = tone(0.68, 0.56)   -- 深主题色底 + 选中项白字
+        out.navSelectedBorder = tone(0.28, 0.99)
+        out.navText           = tone(0.10, 0.24)
+        out.navBorder         = tone(0.16, 0.78)
+        out.checkMark         = tone(0.66, 0.64)
+        out.checkOn           = tone(0.34, 0.95)
+        out.checkOnHover      = tone(0.46, 0.88)
+        out.checkBorderOn     = tone(0.64, 0.74)
+        out.checkMarkOn       = tone(0.75, 0.34)
+        local hover = tone(0.40, 0.45)
+        out.rowHover          = { hover[1], hover[2], hover[3], 0.16 }
+        out.rowHoverBorder    = { hover[1], hover[2], hover[3], 0.32 }
     end
     if def.over then
         for key, color in pairs(def.over) do
