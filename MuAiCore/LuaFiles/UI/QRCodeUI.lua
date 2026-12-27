@@ -14,10 +14,19 @@ QRCodeUI.drawPane = function(M, paneWidth)
         return 0
     end
     if not imageRoot then imageRoot = GetLuaModsPath() .. 'MuAiCore\\Image\\' end
-    local avail = tonumber(paneWidth) or IMAGE_W
+    -- 栏的 WindowPadding 不生效，按栏内实测可用宽把原图水平居中（左缘不再贴着竖线）
+    local avail = tonumber(GUI:GetContentRegionAvailWidth()) or tonumber(paneWidth) or IMAGE_W
+    if avail <= 0 then avail = tonumber(paneWidth) or IMAGE_W end
     local w = avail < IMAGE_W and avail or IMAGE_W
     if w < 40 then return 0 end
     local h = math.floor(w * IMAGE_H / IMAGE_W + 0.5)
+    local dx = math.floor((avail - w) * 0.5)
+    if dx > 0 then
+        local sx, sy = GUI:GetCursorScreenPos()
+        if type(sx) == 'number' and type(sy) == 'number' then
+            GUI:SetCursorScreenPos(sx + dx, sy)
+        end
+    end
     local top = GUI:GetCursorPosY()
     GUI:Image(imageRoot .. file, w, h)
     local bottom = GUI:GetCursorPosY()

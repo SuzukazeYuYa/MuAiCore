@@ -16,9 +16,6 @@ end
 local ROW_H = 24
 -- 列表底边到「匹配」那一行的空隙：不留的话计数行就贴着列表裁出来的半行，看着像文字被截断
 local LIST_GAP = 6
--- 距竖线的留白：栏里所有元素统一顶线，只留 2px，免得控件边框和那条 1px 竖线叠在一起
-local PANE_PAD_X = 2
-
 local typeItems
 
 local function typeList(types)
@@ -148,14 +145,14 @@ end
 -- 宿主的 Checkbox 只留标签和点击区（它的 FrameBg/CheckMark 在 drawRows 里压成透明）。
 local CHECK_BG_OFF = {0.20, 0.22, 0.28}
 local CHECK_BG_OFF_HOVER = {0.27, 0.30, 0.37}
-local CHECK_BG_ON = {0.15, 0.36, 0.25}
-local CHECK_BG_ON_HOVER = {0.19, 0.44, 0.31}
+local CHECK_BG_ON = {0.20, 0.34, 0.62}
+local CHECK_BG_ON_HOVER = {0.26, 0.43, 0.74}
 local CHECK_BORDER_OFF = {0.48, 0.52, 0.64}
-local CHECK_BORDER_ON = {0.40, 0.88, 0.58}
-local CHECK_MARK = {0.55, 1.00, 0.70}
+local CHECK_BORDER_ON = {0.50, 0.70, 1.00}
+local CHECK_MARK = {0.85, 0.93, 1.00}
 
 -- 自己画的方框 + 对勾。box 用宿主 FrameHeight 当边长，跟标签行高对得上
--- 颜色取自调色板（checkOff/checkOn/...），跟着主题一起变色，默认主题下就是原来那套绿框亮勾
+-- 颜色取自调色板（checkOff/checkOn/...），跟着主题主色一起染色（默认靛蓝、白底蓝）
 local function drawCheckBox(on, hovered, bx, by, box)
     local bg = on and (hovered and themeColor('checkOnHover', CHECK_BG_ON_HOVER)
             or themeColor('checkOn', CHECK_BG_ON))
@@ -249,15 +246,9 @@ end
 -- BeginChild 的矩形就是传进去的宽高，位置就是当前光标，左右留白完全可控。
 -- 顺带把滚动条配色一起推了：默认的滚动条底色和这条栏的底几乎同色，滚起来根本看不出来。
 local LIST_INNER_PAD = 4
--- 实测：这一栏里 BeginChild 画出来的框并不从光标起，而是右缩 4px、同时宽度也少 4px
--- （右框线正好落在 光标+传入宽度），于是列表左缘比下面的手动ID 框、清空全部按钮多缩进 4px，
--- 看着就是整体偏右、左边多一条空白。传参时把光标左移这么多、宽度补回来即可对齐。
-local LIST_FRAME_INSET = 4
+-- 别再把 BeginChild 的光标左移：框线就是从光标起画的，左移到栏起点以外会被父窗口的裁剪区切掉左边框
+-- （只剩上/下/右三边）。光标保持在内容左缘即可，标签离框线的距离靠 LIST_INNER_PAD 留白。
 local function drawListBox(width, height, rows, set, list, state)
-    local sx, sy = GUI:GetCursorScreenPos()
-    if type(sx) == 'number' and type(sy) == 'number' then
-        GUI:SetCursorScreenPos(sx - LIST_FRAME_INSET, sy)
-    end
     GUI:PushStyleVar(GUI.StyleVar_WindowPadding, LIST_INNER_PAD, LIST_INNER_PAD)
     local sbBg = themeColor('listScrollBg', {0.10, 0.11, 0.14})
     local sbGrab = themeColor('listScrollGrab', {0.40, 0.43, 0.52})
@@ -267,7 +258,7 @@ local function drawListBox(width, height, rows, set, list, state)
     GUI:PushStyleColor(GUI.Col_ScrollbarGrab, sbGrab[1], sbGrab[2], sbGrab[3], 1)
     GUI:PushStyleColor(GUI.Col_ScrollbarGrabHovered, sbHover[1], sbHover[2], sbHover[3], 1)
     GUI:PushStyleColor(GUI.Col_ScrollbarGrabActive, sbActive[1], sbActive[2], sbActive[3], 1)
-    GUI:BeginChild('##blList', width + LIST_FRAME_INSET, height, true, 0)
+    GUI:BeginChild('##blList', width, height, true, 0)
     drawRows(rows, set, list, state)
     GUI:EndChild()
     GUI:PopStyleColor(4)
@@ -422,25 +413,10 @@ local function drawContents(M, width, height)
 end
 
 DrawBlackListUI.drawPane = function(M, width, height)
-    -- 这一栏的 WindowPadding 到底生效到什么程度不可靠，所以左边留白自己算，
-    -- 而且要从「那条竖线」算：竖线画在栏起点内侧几个像素，按栏起点垫边距内容就还是贴着线。
-    -- 右缘不再按对称算，直接贴到栏的右边（PANE_EXTRA_W 那 10px 就体现在这里）
+    -- 这一栏的 WindowPadding 不生效；整体右移由 MainUI 对第三栏统一处理（PANE_SHIFT_X），
+    -- 这里直接用栏内实测可用宽铺满，左边不再自己另加缩进，否则会和默认优先级列表错位。
     local avail = tonumber(GUI:GetContentRegionAvailWidth())
-    if avail and avail > 60 then
-        local pad = PANE_PAD_X
-        if pad * 2 > avail - 80 then pad = 0 end
-        local sx, sy = GUI:GetCursorScreenPos()
-        if type(sx) == 'number' and type(sy) == 'number' then
-            local left = sx + pad
-            local line = tonumber(M.MainUI.paneLineX)
-            -- 竖线在栏内（sx 到 sx+avail 之间）时以它为准，留白才是“离线的距离”
-            if line and line > sx and line + pad < sx + avail - 40 then
-                left = line + pad
-            end
-            GUI:SetCursorScreenPos(left, sy)
-            width = (sx + avail) - left
-        end
-    end
+    if avail and avail > 60 then width = avail end
     return drawContents(M, width, height)
 end
 

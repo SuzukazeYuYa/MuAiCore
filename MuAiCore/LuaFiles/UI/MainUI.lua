@@ -30,6 +30,9 @@ end
 -- 要跟正文列一样左右各留 10，不然文字紧贴栏边，一进裁剪区看着就像被切掉了
 local PANE_PAD_Y = 4
 local PANE_BL_PAD_X = 10
+-- 第三栏整体右移几像素：栏左缘离竖线只有 3px、右缘离窗口右边有 8px，看着偏左不对称。
+-- 子窗口右移这么多、宽度同步减这么多，右缘不动，栏内所有模块（默认优先级/黑名单/二维码）一起右移。
+local PANE_SHIFT_X = 4
 -- 三栏统一的顶部占位：子窗口顶边就是裁剪线，第一行文字贴着它上下都会被切掉半个字。
 -- 导航栏、正文栏、第三栏都用这同一个值，三栏首行才算齐平
 local COLUMN_PAD_TOP = 4
@@ -74,7 +77,7 @@ end
 local slots4 = {'MT', 'H1', 'D1', 'D2'}
 local slots8 = {'MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4'}
 local roleColors = {MT = {0, 0.3, 1}, ST = {0, 0.3, 1}, H1 = {0, 1, 0}, H2 = {0, 1, 0}}
-local dpsColor, fourPersonTank = {1, 0, 0}, {0, 0, 1}
+local dpsColor = {1, 0, 0}
 local roleIcons = {MT = 'TankRole', ST = 'TankRole', H1 = 'HealerRole', H2 = 'HealerRole'}
 local renderFlags = {
     {1, '地形扭曲', '贴合地面, 地面镂空地方画图也会镂空'},
@@ -112,6 +115,14 @@ local function jobImage(job)
     return jobImages[job]
 end
 
+-- 8 个职能文字（MT/ST/H1/H2/D1-D4）预渲染成 72x48 的高清 PNG：
+-- 宿主字体按点阵缩放，放大字号会糊；直接用图可以画得更大更清晰，且原图 2x 缩放后边缘仍锐利
+local roleImages = {}
+local function roleImage(label)
+    if not roleImages[label] then roleImages[label] = imagePath('RoleLabel\\' .. label .. '.png') end
+    return roleImages[label]
+end
+
 local navIconFiles = {}
 -- 白底主题下浅色图标看不见，改用 Image\NavIcons\Dark 里的深色版；深色版没装时退回原图
 local function navIconFile(name, dark)
@@ -145,54 +156,111 @@ local function playerSnapshot()
     return (TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer()) or Player
 end
 
-local function jobLabel(label, color)
-    GUI:TextColored(color[1], color[2], color[3], 1, label)
-end
-
 local function drawMultiSelect(M)
     local guide = M.MultiGuide
     if not guide.onMap() then return end
+    -- 指导模式单独占一块：上方补一条横线，和「当前职能」区分开。
+    -- Separator 会把光标挪回行首，所以线后要按调用方同样的缩进重新缩进，否则复选框会贴到列最左边。
+    GUI:Separator()
+    indent(10)
+    -- 行夹在上下两条分割线之间：往下挪 3px 才上下居中，画完再把下一行光标移回 3px，
+    -- 下面的分割线位置保持不动。用屏幕坐标挪，SetCursorPosY 对 Checkbox/Button 不生效。
+    -- sameLine() 会把 Y 重置回原始行顶，所以每个按钮前都要重新按 rowY 对齐，否则按钮会比文字高 3px
+    local ROW_CENTER_DY = 3
+    local baseX, baseY = GUI:GetCursorScreenPos()
+    local rowY
+    if type(baseY) == 'number' then rowY = baseY + ROW_CENTER_DY end
+    local function alignRowY()
+        if type(rowY) ~= 'number' then return end
+        local sx = GUI:GetCursorScreenPos()
+        if type(sx) == 'number' then GUI:SetCursorScreenPos(sx, rowY) end
+    end
+    alignRowY()
     local enabled, changed = GUI:Checkbox('指导模式', guide.enable)
     guide.enable = enabled
     if changed and not enabled then guide.initList() end
     M.UITool.Tooltip('可以显示其他队友当前应该去哪')
-    if not enabled then return end
+    -- 只要当前是指导地图（onMap() 在上面已拦住）就始终显示两个按钮，和复选框同一显示条件；
+    -- 没打勾时压暗且不响应点击，打勾后才可交互
     sameLine()
-    if guide.Count() > 1 then
-        if clicked('清空指导', 100, 20) then
+    alignRowY()
+    local function guideActions(allow)
+        if guide.Count() > 1 then
+            if clicked('清空指导', 100, 20) and allow then
+                guide.initList()
+                M.ShowMsgUI(3, {'已清空指导列表'})
+            end
+        elseif clicked('全选指导', 100, 20) and allow then
             guide.initList()
-            M.ShowMsgUI(3, {'已清空指导列表'})
+            for label in pairs(M.Party) do
+                if label ~= M.SelfPos then guide.addPlayer(label) end
+            end
         end
-    elseif clicked('全选指导', 100, 20) then
-        guide.initList()
-        for label in pairs(M.Party) do
-            if label ~= M.SelfPos then guide.addPlayer(label) end
+        sameLine()
+        alignRowY()
+        if clicked('还原颜色', 100, 20) and allow then
+            guide.resetAllColor()
+            M.ShowMsgUI(3, {'已还原默认指路颜色'})
         end
     end
-    sameLine()
-    if clicked('还原颜色', 100, 20) then
-        guide.resetAllColor()
-        M.ShowMsgUI(3, {'已还原默认指路颜色'})
+    if enabled then
+        guideActions(true)
+    else
+        GUI:PushStyleVar(GUI.StyleVar_Alpha, 0.45)
+        local ok, err = pcall(guideActions, false)
+        GUI:PopStyleVar()
+        if not ok then error(err, 0) end
+    end
+    if type(rowY) == 'number' then
+        local nx, ny = GUI:GetCursorScreenPos()
+        if type(ny) == 'number' then GUI:SetCursorScreenPos(nx, ny - ROW_CENTER_DY) end
     end
 end
 
-local function multiMember(M, label, info, styleColor)
+local function multiMember(M, label, info, theme)
     local guide, config = M.MultiGuide, M.Config.Main
     local own = label == M.SelfPos
     local enabled = not own and guide.isPlayerInGuide(info.id)
-    sameLine(90)
-    if styleColor then
-        GUI:PushStyleColor(GUI.Col_FrameBg, styleColor[1], styleColor[2], styleColor[3], styleColor[4])
+    -- 指导列（相对列表外框 77..114，中心 95.5）：复选框宽 20，左缘从 86 起才正好居中
+    sameLine(86)
+    -- 行内光标在行带顶部（给文字/图标留的偏移），控件本身矮一截会贴在行带上方；
+    -- 复选框(20px)/色块(18px)相对 35px 行带往下放 4px 才上下居中（图标 25px 本来就是居中的）。
+    local csx, csy = GUI:GetCursorScreenPos()
+    if type(csx) == 'number' and type(csy) == 'number' then
+        GUI:SetCursorScreenPos(csx, csy + 4)
     end
+    -- 配色跟主题的勾选框强调色走：未勾用中性底，勾上用主题色底 + 亮勾；白底主题也改染成蓝
+    local function col(key, r, g, b)
+        local c = theme and theme[key]
+        if c then return c[1], c[2], c[3], c[4] or 1 end
+        return r, g, b, 1
+    end
+    local off = { col('checkOff', 0.20, 0.22, 0.28) }
+    local offHover = { col('checkOffHover', 0.27, 0.30, 0.37) }
+    local on = { col('checkOn', 0.20, 0.34, 0.62) }
+    local onHover = { col('checkOnHover', 0.26, 0.43, 0.74) }
+    local mark = { col('checkMarkOn', 0.85, 0.93, 1.00) }
+    local bg = enabled and on or off
+    local hover = enabled and onHover or offHover
+    GUI:PushStyleColor(GUI.Col_FrameBg, bg[1], bg[2], bg[3], bg[4] or 1)
+    GUI:PushStyleColor(GUI.Col_FrameBgHovered, hover[1], hover[2], hover[3], hover[4] or 1)
+    GUI:PushStyleColor(GUI.Col_FrameBgActive, hover[1], hover[2], hover[3], hover[4] or 1)
+    GUI:PushStyleColor(GUI.Col_CheckMark, mark[1], mark[2], mark[3], mark[4] or 1)
     local checked, value, changed = pcall(GUI.Checkbox, GUI, '##multiGuide_' .. label, enabled)
-    if styleColor then GUI:PopStyleColor() end
+    GUI:PopStyleColor(4)
     if not checked then error(value, 0) end
     if changed then
         if own then M.ShowMsgUI(3, {'无法修改自己是否在指导列表!'})
         elseif value then guide.addPlayer(label)
         else guide.removePlayer(label) end
     end
-    sameLine(122)
+    -- 颜色列（相对列表外框 114..158，中心 136）：色块宽 18，左缘 127 居中。
+    -- sameLine 的 y 回到原行顶，不带复选框那次下移，所以色块这里要自己再往下挪 4px 才和复选框同心
+    sameLine(127)
+    csx, csy = GUI:GetCursorScreenPos()
+    if type(csx) == 'number' and type(csy) == 'number' then
+        GUI:SetCursorScreenPos(csx, csy + 4)
+    end
     local color = own and config.GuideColor or config.MultiColor[label]
     local flags = GUI.ColorEditMode_NoInputs + (own and GUI.ColorEditMode_NoTooltip or 0)
     local r, g, b, a, edited = GUI:ColorEdit4('##guideToolColor_' .. label, color.r, color.g, color.b, color.a, flags)
@@ -246,10 +314,11 @@ local headerLayout = {
         bounds = { 14, 66, 130, 323 },
         labels = { { '职能', 42 }, { '职业', 96 }, { '小队成员', 226 } },
     },
-    -- 指导模式：职能字左移 8、图标左移 24，后面依次是勾选框（中心 111）、颜色块（中心 144）
+    -- 指导模式：列表外框左边相对正文左缘是 14，列宽（相对外框）39/38/37/44/151，
+    -- 颜色列不再留 62px 宽（颜色块和表头都贴左、右边空一大条），各列表头按对应列中心落位
     multi = {
-        bounds = { 14, 53, 91, 128, 190, 323 },
-        labels = { { '职能', 34 }, { '职业', 72 }, { '指导', 111 }, { '颜色', 144 }, { '小队成员', 249 } },
+        bounds = { 14, 53, 91, 128, 172, 323 },
+        labels = { { '职能', 34 }, { '职业', 72 }, { '指导', 110 }, { '颜色', 150 }, { '小队成员', 248 } },
     },
 }
 local function drawPartyHeader(M)
@@ -277,18 +346,39 @@ local function drawPartyHeader(M)
     GUI:Dummy(0, HEADER_H)
 end
 
+-- 小队列表固定几何：每行等距 35px，上下各留 1px，行内光标距行带顶 3px。
+-- 不再用容器自己的流式排版和 Separator 撑行：首行没有上一条分隔线、末行没有下一条分隔线，
+-- 行高会跟着差 1~3px；这里按固定行带直接定位，所有行的视觉高度一致，内容高度也刚好等于列表高度。
+local PARTY_LIST_W = 310
+local PARTY_LIST_PAD_X = 4
+local PARTY_LIST_PAD_Y = 1
+local PARTY_ROW_PITCH = 35
+local PARTY_ROW_OFFSET_Y = 3
+
 local function drawPartyRows(M, slots, partyCount, down)
-    GUI:Separator()
-    -- 一行的行高：职业图标 25px、Selectable 24px，取两者里矮的那个当名字的居中容器
+    -- 列表里各行的行高：职业图标 25px、Selectable 24px，取两者里矮的那个当名字的居中容器
     local ROW_H = 24
     -- 名字在行内的下移量。GetTextLineHeight 在这里返回行框高度(≈24)而不是墨迹高度，
     -- 按它算恒为 0~2px 等于没动；实测 12 偏下、6 偏上，9 再量仍低 1px，取 8 与图标/职能字同心。
     local NAME_DY = 8
     local multi, state = M.MultiGuide.enable, M.MainUI
     local theme = M.UITool and M.UITool.Theme
-    -- 复选框底色用固定色：原先取宿主主题 FrameBg 再乘 1.5，是不同主题差异最大的一处。
-    local styleColor = (multi and partyCount > 0 and theme) and theme.multiCheck or nil
+    -- 指导模式复选框的颜色同样从当前主题调色板取（checkOff/checkOn/checkMarkOn）
+    local styleTheme = (multi and partyCount > 0) and theme or nil
+    local originX, originY = GUI:GetCursorScreenPos()
+    -- 高亮铺满整个格子：用子窗口实际矩形当行宽，纵向按固定行带取上下边界
+    local winX, winY = GUI:GetWindowPos()
+    local winW, winH = GUI:GetWindowSize()
+    local cellX = (type(winX) == 'number' and winX) or (type(originX) == 'number' and originX - PARTY_LIST_PAD_X) or 0
+    local cellY = (type(winY) == 'number' and winY) or (type(originY) == 'number' and originY) or 0
+    local cellW = (type(winW) == 'number' and winW > 8 and winW) or PARTY_LIST_W
+    local cellH = (type(winH) == 'number' and winH > 8 and winH)
+            or (#slots * PARTY_ROW_PITCH + PARTY_LIST_PAD_Y * 2)
     for index, label in ipairs(slots) do
+        if type(originX) == 'number' and type(originY) == 'number' then
+            GUI:SetCursorScreenPos(originX, originY + PARTY_LIST_PAD_Y
+                    + (index - 1) * PARTY_ROW_PITCH + PARTY_ROW_OFFSET_Y)
+        end
         local own = label == M.SelfPos
         local rowColor = roleColors[label] or dpsColor
         -- 行高亮全部自己画，不用图片（mark.png 的金色括号贴在行首行尾，行里一有内容就显脏，
@@ -296,41 +386,51 @@ local function drawPartyRows(M, slots, partyCount, down)
         -- 也不能交给 Selectable：它是在行内容之后提交的，hover 底色会盖在已画好的职能字和职业图标上，
         -- 只有提交在它之后的名字是亮的，于是看着"悬浮只有名字亮"。所以这里先算行矩形、在内容之前铺底色，
         -- 再把 Selectable 的三个 Header 色压成全透明，让它只当点击区（见下面 Selectable 处）。
-        local hSX, hSY = GUI:GetCursorScreenPos()
-        local hW = tonumber(GUI:GetContentRegionAvailWidth()) or 0
-        local hOK = type(hSX) == 'number' and type(hSY) == 'number' and hW > 8
-        local hBottom = hSY + 5 + ROW_H
-        local hovered = hOK and GUI:IsMouseHoveringRect(hSX, hSY, hSX + hW, hBottom, true) or false
-        if hOK and (own or hovered) then
+        -- 行高亮与格子同大：左右贴到列表外框，上下贴到分隔线/外框，分隔线和外框随后会盖在最上层
+        local cellTop = cellY + PARTY_LIST_PAD_Y + (index - 1) * PARTY_ROW_PITCH
+        local cellBottom
+        if index == #slots then
+            cellBottom = cellY + cellH - PARTY_LIST_PAD_Y
+        else
+            cellBottom = cellY + PARTY_LIST_PAD_Y + index * PARTY_ROW_PITCH
+        end
+        local hovered = cellW > 8 and GUI:IsMouseHoveringRect(cellX, cellTop, cellX + cellW, cellBottom, true) or false
+        if own or hovered then
             if own then
-                -- 自己那一行：职能色淡染 + 左侧 3px 竖条 + 一圈更淡的描边，悬浮时再提亮一档
-                GUI:AddRectFilled(hSX, hSY, hSX + hW, hBottom,
-                        GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], hovered and 0.24 or 0.16), 3)
-                GUI:AddRect(hSX, hSY, hSX + hW, hBottom,
-                        GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], 0.35), 3)
-                GUI:AddRectFilled(hSX + 1, hSY + 1, hSX + 3, hBottom - 1,
-                        GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], 0.85), 1)
+                -- 自己那一行：职能色淡染 + 左侧 3px 竖条，悬浮时再提亮一档
+                GUI:AddRectFilled(cellX, cellTop, cellX + cellW, cellBottom,
+                        GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], hovered and 0.24 or 0.16), 0)
+                GUI:AddRect(cellX, cellTop, cellX + cellW, cellBottom,
+                        GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], 0.35), 0)
+                GUI:AddRectFilled(cellX + 1, cellTop, cellX + 3, cellBottom,
+                        GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], 0.85), 0)
             else
                 -- 其它行悬浮：中性冷色薄底，不去抢职能色；白底主题下取深色版（见调色板 rowHover）
                 local hc = (theme and theme.rowHover) or { 0.72, 0.76, 0.88, 0.10 }
                 local hb = (theme and theme.rowHoverBorder) or { 0.72, 0.76, 0.88, 0.14 }
-                GUI:AddRectFilled(hSX, hSY, hSX + hW, hBottom,
-                        GUI:GetColorU32(hc[1], hc[2], hc[3], hc[4] or 0.10), 3)
-                GUI:AddRect(hSX, hSY, hSX + hW, hBottom,
-                        GUI:GetColorU32(hb[1], hb[2], hb[3], hb[4] or 0.14), 3)
+                GUI:AddRectFilled(cellX, cellTop, cellX + cellW, cellBottom,
+                        GUI:GetColorU32(hc[1], hc[2], hc[3], hc[4] or 0.10), 0)
+                GUI:AddRect(cellX, cellTop, cellX + cellW, cellBottom,
+                        GUI:GetColorU32(hb[1], hb[2], hb[3], hb[4] or 0.14), 0)
             end
         end
-        -- 自己那行也走同一条缩进：职能字和自己以外那些行对齐，高亮靠底色区分就够了
-        indent(multi and 0 or 8, 5)
-        GUI:AlignFirstTextHeightToWidgets()
-        GUI:SetWindowFontSize(1.3)
-        jobLabel(label, roleColors[label] or dpsColor)
-        GUI:SetWindowFontSize(1)
+        -- 职能列画 PNG（不再用放大字体，避免糊）：按列宽水平居中，垂直与 25px 职业图标同心
+        local sx0, sy0 = GUI:GetCursorScreenPos()
+        local roleColW = multi and 39 or 52
+        -- 1.2 倍显示：原 34x22 → 41x26；垂直仍与 25px 职业图标同心（中心 sy+14）
+        local roleImgW, roleImgH = 41, 26
+        local roleLeft = (type(cellX) == 'number' and cellX) or (type(sx0) == 'number' and sx0 - PARTY_LIST_PAD_X) or 0
+        if type(sy0) == 'number' then
+            local imgX = math.floor(roleLeft + (roleColW - roleImgW) * 0.5)
+            GUI:SetCursorScreenPos(imgX, sy0)
+            GUI:AddImage(roleImage(label), imgX, sy0 + 1, imgX + roleImgW, sy0 + 1 + roleImgH)
+            GUI:Dummy(roleImgW, roleImgH)
+        end
         sameLine(multi and 46 or 70)
         local member, text = M.Party[label]
         if member and member.job and member.name then
             jobIcon(jobImage(member.job))
-            if multi then multiMember(M, label, member, styleColor) end
+            if multi then multiMember(M, label, member, styleTheme) end
             sameLine(0, 25)
             text = member.name
             if own and M.IsVideo() then text = M.GetJobFullNameById(member.job) or tostring(member.job) end
@@ -355,11 +455,17 @@ local function drawPartyRows(M, slots, partyCount, down)
             movePartySlot(M, label)
         end
         local nextX, nextY = GUI:GetCursorPosX(), GUI:GetCursorPosY()
-        -- 水平居中按像素算：以前靠拼空格近似，空格宽度和实际字距对不上，名字会整体偏左
-        GUI:SetCursorPos(nameX + math.max(0, math.floor((rowW - GUI:CalcTextSize(text)) * 0.5)), rowY + NAME_DY)
+        -- 水平居中按像素算：以前靠拼空格近似，空格宽度和实际字距对不上，名字会整体偏左。
+        -- 指导模式按「小队成员」列中心（外框左边 + (158+309)/2）居中，不再按剩余宽度居中，
+        -- 否则会被前面色块后的 SameLine 间距带偏、和表头对不上。
+        local textW = GUI:CalcTextSize(text)
+        local textX = nameX + math.max(0, math.floor((rowW - textW) * 0.5))
+        if multi and type(cellX) == 'number' and type(rowSX) == 'number' then
+            textX = nameX + (cellX + (158 + 309) * 0.5 - textW * 0.5 - rowSX)
+        end
+        GUI:SetCursorPos(textX, rowY + NAME_DY)
         GUI:Text(text)
         GUI:SetCursorPos(nextX, nextY)
-        if index <= #slots then GUI:Separator() end
     end
 end
 
@@ -373,6 +479,36 @@ local function textBesideButton(r, g, b, text)
     GUI:AddText(sx, sy + 5, GUI:GetColorU32(r, g, b, 1), text)
     GUI:Dummy(1, 24)
 end
+
+-- 双箭头图标：用两条折线画 << / >>，替代原来直接拼在按钮文字里的 ">>" 字符（字符太丑且不能随展开状态翻转）
+local function addDoubleChevron(xLeft, cy, expanded, color)
+    local w, h, stride, th = 4, 4.5, 4, 1.6
+    for i = 0, 1 do
+        local x0 = xLeft + i * stride
+        local xTip = expanded and x0 or (x0 + w)
+        local xBack = expanded and (x0 + w) or x0
+        GUI:AddLine(xBack, cy - h, xTip, cy, color, th)
+        GUI:AddLine(xTip, cy, xBack, cy + h, color, th)
+    end
+end
+
+-- 带展开/收起双箭头的按钮：label 隐藏交给宿主只画按钮底，文字和图标自己按居中排（兼容禁用 Alpha）
+-- textW 是文字实际墨迹宽（宿主 CalcTextSize 对中文偏大，所以这里由调用方给实测值）
+local function chevronButton(id, label, width, height, expanded, textW)
+    local sx, sy = GUI:GetCursorScreenPos()
+    GUI:Button('##' .. id, width, height)
+    local clickedNow = GUI:IsItemClicked(0)
+    if type(sx) == 'number' and type(sy) == 'number' then
+        local theme = MuAiGuide and MuAiGuide.UITool and MuAiGuide.UITool.Theme
+        local tc = (theme and theme.text) or { 0.92, 0.92, 0.94, 1 }
+        local color = GUI:GetColorU32(tc[1], tc[2], tc[3], 1)
+        local iconW, gap = 8, 4
+        local startX = sx + math.floor((width - (textW + gap + iconW)) * 0.5 + 0.5)
+        GUI:AddText(startX, sy + math.floor((height - 15) * 0.5) + 1, color, label)
+        addDoubleChevron(startX + textW + gap, sy + height * 0.5, expanded, color)
+    end
+    return clickedNow
+end
 -- opts.hideDefaultOrder：作为独立窗口呼出时不显示「默认顺序设置」按钮（那是主界面第三栏的开关）
 local drawJobTab = function(M, opts)
     local count, state = M.GetPartyCnt(), M.MainUI
@@ -380,24 +516,56 @@ local drawJobTab = function(M, opts)
     if count == 0 then
         for _, label in ipairs(slots8) do M.Party[label] = nil end
     end
+    -- 默认顺序设置按钮跟「当前职能/当前没有加入队伍」同一行，贴内容右缘（185+135=320）
+    local function defaultOrderButton(dy)
+        if opts and opts.hideDefaultOrder then return end
+        sameLine(185, 0)
+        if dy and dy ~= 0 then
+            local bx, by = GUI:GetCursorScreenPos()
+            if type(bx) == 'number' and type(by) == 'number' then
+                GUI:SetCursorScreenPos(bx, by + dy)
+            end
+        end
+        if chevronButton('DefaultOrderBtn', '默认顺序设置', 135, 25, M.DefaultJobsUI.open, 88) then
+            M.DefaultJobsUI.open = not M.DefaultJobsUI.open
+        end
+    end
     if M.SelfPos then
-        GUI:BulletText('当前职能:')
-        GUI:SetWindowFontSize(2)
-        indent(10)
-        jobLabel(M.SelfPos, count == 4 and M.SelfPos == 'MT' and fourPersonTank or roleColors[M.SelfPos] or dpsColor)
-        if M.Develop.JobView then sameLine(); GUI:TextColored(1, 0, 0, 1, '[DEBUG]') end
-        GUI:SetWindowFontSize(1)
-        indent(10)
+        -- 当前职能：去掉前面的圆点，自己画「当前职能:」+ 高清职能图（72x48，素材 1:1），
+        -- 标签与图片同高居中、间距只留 4px；按钮挂到这一行的右上角，画完把下一行压到图底之下
+        local rowX, rowTop = GUI:GetCursorScreenPos()
+        local label = M.SelfPos
+        local imgW, imgH = 72, 48
+        local labelText = '当前职能:'
+        local labelShiftX = 8   -- 整行左缘太贴窗边，和下方复选框/表格左缘对齐
+        -- 「当前职能:」实际墨迹宽约 62px（含冒号）；72x48 素材左右各有约 19px 透明留白（图里的“白边”）。
+        -- 用透明留白盖住文字尾部太狠会贴脸（上一版冒号和 D4 几乎叠上），墨迹间保留约 10px 视觉间距。
+        local labelInkW, imgPadL, inkGap = 58, 19, 14
+        if type(rowX) == 'number' and type(rowTop) == 'number' then
+            local labelX = rowX + labelShiftX
+            local imgX = labelX + labelInkW - imgPadL + inkGap
+            local textY = rowTop + math.floor((imgH - 15) * 0.5) + 2
+            local theme = M.UITool and M.UITool.Theme
+            local tc = (theme and theme.text) or { 0.92, 0.94, 0.97, 1 }
+            GUI:AddText(labelX, textY, GUI:GetColorU32(tc[1], tc[2], tc[3], 1), labelText)
+            GUI:AddImage(roleImage(label), imgX, rowTop, imgX + imgW, rowTop + imgH)
+            if M.Develop.JobView then
+                GUI:AddText(imgX + imgW + 6, textY, GUI:GetColorU32(1, 0, 0, 1), '[DEBUG]')
+            end
+            GUI:Dummy((imgX - rowX) + imgW, imgH)
+        end
+        -- 按钮顶到右上角（顶边和图片顶边齐平、右缘贴内容右缘）
+        defaultOrderButton()
+        local ax, ay = GUI:GetCursorScreenPos()
+        if type(ax) == 'number' and type(ay) == 'number' and type(rowTop) == 'number' then
+            local rowBottom = rowTop + imgH + 4
+            if ay < rowBottom then GUI:SetCursorScreenPos(ax, rowBottom) end
+        end
         drawMultiSelect(M)
-        GUI:AlignFirstTextHeightToWidgets()
-        textBesideButton(0, 1, 0, '※拖动角色名修改职能')
     else
         GUI:AlignFirstTextHeightToWidgets()
         textBesideButton(1, 0, 0, '  当前没有加入队伍')
-    end
-    if not (opts and opts.hideDefaultOrder) then
-        sameLine(185, 0)   -- 右边缘落在内容框右缘 320，和下方表格/按钮同一条线
-        if clicked('默认顺序设置>>', 135, 25) then M.DefaultJobsUI.open = not M.DefaultJobsUI.open end
+        defaultOrderButton()
     end
     GUI:Dummy(1, 1); GUI:Separator(); GUI:Dummy(1, 1)
     drawPartyHeader(M)
@@ -405,13 +573,54 @@ local drawJobTab = function(M, opts)
     local down = GUI:IsMouseDown(0) and not GUI:IsMouseReleased(0)
     if not down then state.mousePosition, state.selected = nil, nil end
     local tools = M.UITool
-    -- 拖动途中有 11px 的行间距，逐行命中断在那里，会永远换不了位；所以“还在拖”按整个列表判。
-    local listH = count == 4 and 150 or 290
+    -- 拖动途中有固定行间距，逐行命中断在空隙里会永远换不了位；所以“还在拖”按整个列表判。
+    local slots = count == 4 and slots4 or slots8
+    local listH = #slots * PARTY_ROW_PITCH + PARTY_LIST_PAD_Y * 2
     local listSX, listSY = GUI:GetCursorScreenPos()
-    tools.WithWidth(303, tools.WithList, '##Jobs', 310, listH,
-        drawPartyRows, M, count == 4 and slots4 or slots8, count, down)
-    if state.mousePosition and not GUI:IsMouseHoveringRect(listSX, listSY, listSX + 310, listSY + listH, true) then
+    local listX, listY, listW, listHgt = listSX, listSY, PARTY_LIST_W, listH
+    tools.WithWidth(303, function()
+        -- 自己开子窗口而不用 ListBoxHeader：后者自带滚动且内边距不受控，
+        -- 这里关掉滚动条和滚轮滚动，列表高度按行数算到刚好放得下，内容不会溢出。
+        GUI:PushStyleVar(GUI.StyleVar_WindowPadding, PARTY_LIST_PAD_X, 0)
+        local bg = (tools.Theme and tools.Theme.frameBg) or { 0.12, 0.13, 0.16, 1 }
+        local pushedBg = false
+        if GUI.Col_ChildWindowBg ~= nil then
+            GUI:PushStyleColor(GUI.Col_ChildWindowBg, bg[1], bg[2], bg[3], bg[4] or 1)
+            pushedBg = true
+        end
+        GUI:BeginChild('##Jobs', PARTY_LIST_W, listH, false,
+                (GUI.WindowFlags_NoScrollbar or 0) + (GUI.WindowFlags_NoScrollWithMouse or 0))
+        -- 子窗口在旧版宿主里可能右缩 4px，实际外框以当前子窗口位置为准，边框和命中区不会偏
+        local cx, cy = GUI:GetWindowPos()
+        local cw, ch = GUI:GetWindowSize()
+        if type(cx) == 'number' and type(cy) == 'number' then
+            listX, listY = cx, cy
+            if type(cw) == 'number' and cw > 0 then listW = cw end
+            if type(ch) == 'number' and ch > 0 then listHgt = ch end
+        end
+        drawPartyRows(M, slots, count, down)
+        GUI:EndChild()
+        if pushedBg then GUI:PopStyleColor(1) end
+        GUI:PopStyleVar(1)
+    end)
+    -- 小队列表外框与行间分隔线：直角方形描边，颜色跟当前主题的分割线一致；行线按固定行带等距画
+    if type(listX) == 'number' and type(listY) == 'number' then
+        local sep = (tools.Theme and tools.Theme.separator) or { 0.30, 0.33, 0.42, 1 }
+        local col = GUI:GetColorU32(sep[1], sep[2], sep[3], sep[4] or 1)
+        for index = 1, #slots - 1 do
+            local y = math.floor(listY + PARTY_LIST_PAD_Y + index * PARTY_ROW_PITCH)
+            GUI:AddLine(math.floor(listX), y, math.floor(listX + listW), y, col, 1)
+        end
+        GUI:AddRect(listX, listY, listX + listW, listY + listHgt, col, 0)
+    end
+    if state.mousePosition and not GUI:IsMouseHoveringRect(listX, listY, listX + listW, listY + listHgt, true) then
         state.mousePosition = nil
+    end
+    if M.SelfPos then
+        indent()
+        GUI:AlignFirstTextHeightToWidgets()
+        -- 提示文本用低饱和度的柔和绿：原来的纯绿(0,1,0)太扎眼
+        textBesideButton(0.46, 0.66, 0.51, '提示: 拖动角色名修改职能')
     end
     indent()
     if clicked('重新加载小队列表', 310, 30) then M.LoadParty(true) end
@@ -572,7 +781,8 @@ local function blacklistActions(M, enabled)
     end
     tools.Tooltip('将当前地图ID从黑名单移除')
     sameLine(0, 5)
-    if clicked('地图设置>>', 100, 25) and enabled then
+    if chevronButton('BlacklistMapBtn', '地图设置', 100, 25,
+            M.DrawBlackListUI and M.DrawBlackListUI.open, 58) and enabled then
         if M.DrawBlackListUI then
             -- 黑名单管理并进了主窗口右侧第三栏，按钮改成开合：再点一次收起
             M.DrawBlackListUI.open = not M.DrawBlackListUI.open
@@ -698,6 +908,44 @@ local function timelineHint(key, noIndent)
     end
 end
 
+-- 绝境战支持情况提示行：指路/画图两项。宿主字体里没有 √/× 字形，改成用折线自己画绿色对勾 / 红色叉
+local function supportMark(ok, r, g, b)
+    local color = GUI:GetColorU32(r, g, b, 1)
+    local sx, sy = GUI:GetCursorScreenPos()
+    if type(sx) == 'number' and type(sy) == 'number' then
+        local cy = sy + 11
+        if ok then
+            GUI:AddLine(sx + 1, cy - 1, sx + 4.5, cy + 3, color, 1.8)
+            GUI:AddLine(sx + 4.5, cy + 3, sx + 10, cy - 5, color, 1.8)
+        else
+            GUI:AddLine(sx + 1, cy - 4, sx + 9, cy + 4, color, 1.8)
+            GUI:AddLine(sx + 9, cy - 4, sx + 1, cy + 4, color, 1.8)
+        end
+    end
+    GUI:Dummy(11, 22)
+end
+
+local function ultimateSupportLine(drawOk)
+    local theme = MuAiGuide and MuAiGuide.UITool and MuAiGuide.UITool.Theme
+    local tc = (theme and theme.text) or { 0.92, 0.92, 0.94, 1 }
+    -- 白底主题不走 TextRGB 压暗（会把红绿压到 0.26 明度，发黑），单独给一组更亮、仍有辨识度的红绿
+    local light = theme and theme.light
+    local okCol = light and { 0.12, 0.66, 0.30 } or { 0.36, 0.78, 0.48 }
+    local noCol = light and { 0.88, 0.25, 0.25 } or { 0.95, 0.38, 0.38 }
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:TextColored(tc[1], tc[2], tc[3], 1, '支持情况: 指路')
+    GUI:SameLine(0, 4)
+    supportMark(true, okCol[1], okCol[2], okCol[3])
+    GUI:SameLine(0, 14)
+    GUI:TextColored(tc[1], tc[2], tc[3], 1, '画图')
+    GUI:SameLine(0, 4)
+    if drawOk then
+        supportMark(true, okCol[1], okCol[2], okCol[3])
+    else
+        supportMark(false, noCol[1], noCol[2], noCol[3])
+    end
+end
+
 -- 手风琴：同组标题互斥展开，点已展开的那个就整组收起（0 = 全收起）。
 -- 开合只认 state.open；点击先记 state.next、下一帧开头才生效，
 -- 这样同一帧里箭头和内容出自同一个状态，不会出现错位帧（错位帧会连带高度跳变，看着就是闪）。
@@ -741,6 +989,7 @@ local ultimateSections = {
         '亚历山大绝境战',
         'Alexander',
         function()
+            ultimateSupportLine(true)
             GUI:Text('由String开发, 无设置, 仅支持野队一套')
         end,
     },
@@ -748,6 +997,7 @@ local ultimateSections = {
         '幻想龙诗绝境战',
         'Dragonsong',
         function()
+            ultimateSupportLine(true)
             GUI:Text('由String开发, 无设置, 仅支持野队一套')
         end,
     },
@@ -755,6 +1005,7 @@ local ultimateSections = {
         '欧米茄绝境检定战',
         'Omega',
         function()
+            ultimateSupportLine(false)
             GUI:Text('无设置, 仅支持野队一套')
         end,
     },
@@ -762,6 +1013,7 @@ local ultimateSections = {
         '光暗未来绝境战',
         'Fru',
         function(M, job)
+            ultimateSupportLine(true)
             -- 指路设置 / 减伤设置 直接在本页展开，不再弹独立窗口。
             -- 模块本体在 M.UIMap 里（M.FruConfigUI 只是它的 open/visible 状态表）
             -- 这一节内容也偏宽（表格 + 长路径），展开期间整窗同样加宽
@@ -799,6 +1051,8 @@ local ultimateSections = {
             -- 妖星乱舞的表格列多，338 的正文栏放不下：这一节展开期间整窗就加宽，收起自动收回
             if M.MainUI then M.MainUI.bodyExtra = BODY_EXTRA_WIDE end
             local enabled, changed = checkbox(config.DmuCfg, 'Enable', '开启相关功能##DmuEnable', '是否开启妖星乱舞绝境战相关功能')
+            -- 妖星乱舞上面有打钩行，支持情况提示放到打钩行下面
+            ultimateSupportLine(true)
             if enabled then
                 -- 绘制指路 / 减伤也直接在本页展开，不再弹独立窗口；这里顺手把旧窗口状态关掉，
                 -- 免得上次留下的 open=true 让同一份内容画两遍
@@ -1311,10 +1565,9 @@ end
 
 ---@param M MuAiGuide
 local drawCommon = function(M)
-    GUI:Dummy(0, 1)
     GUI:Separator()
-    -- 版本信息行上方再留 3px 空白，和横线拉开一点距离
-    GUI:SetCursorPosY(GUI:GetCursorPosY() + 3)
+    -- 版本信息行上方只留 1px：正文与底部公共区贴紧一点，避免中间空出一大条
+    GUI:SetCursorPosY(GUI:GetCursorPosY() + 1)
     footerIndent(M)
     GUI:TextColored(COMMON_TEXT[1], COMMON_TEXT[2], COMMON_TEXT[3], 1, '版本信息')
     -- MUAI_UPDATE_CHANNELS_STATUS_BEGIN
@@ -1357,7 +1610,8 @@ local drawCommon = function(M)
             end
         else
             footerIndent(M, true)
-            GUI:TextColored(0, 1, 0, 1, '当前已是最新版本: ver.' .. M.VERSION .. '   ')
+            -- 单独给低饱和柔和绿：纯绿(0,1,0)在白底主题的全局提亮后太亮太扎眼
+            GUI:TextColored(0.46, 0.78, 0.56, 1, '当前已是最新版本: ver.' .. M.VERSION .. '   ')
             sameLine(footerRight - 100, 0)
             if clicked('检查更新', 100, COMMON_BTN_H) then
                 M.CheckVersion()
@@ -1569,7 +1823,8 @@ local function drawMainWindow(M, renderers, footer)
         -- 这里只算页内容，底部版本区画在子窗口外面，不进这个高度。
         -- 下限只保证左栏能全部显示（页签 + 底部三个快捷入口，见 navNeedHeight）：
         -- 以前拿「职能页高度」当下限，别的页内容少就整片空着，窗口白白撑高
-        local contentH = GUI:GetCursorPosY() + 8
+        -- 正文底部只留 2px：留 8px 时正文末尾到版本信息区之间空出一大条
+        local contentH = GUI:GetCursorPosY() + 2
         local minH = navNeedHeight(M)
         if minH < BODY_H_MIN then minH = BODY_H_MIN end
         if contentH < minH then contentH = minH end
@@ -1597,13 +1852,14 @@ local function drawMainWindow(M, renderers, footer)
             -- 竖线画在栏起点内侧几个像素，栏里的模块得按「竖线」而不是「栏起点」来算左边留白，
             -- 否则内容看着就是贴着线。这里把线的屏幕 X 交给下面的 drawPane
             M.MainUI.paneLineX = divX
-            GUI:SameLine(0, NAV_GAP)
+            -- 右移 PANE_SHIFT_X 并同步减宽，栏右缘保持不动，只把栏内内容整体往右挪一点
+            GUI:SameLine(0, NAV_GAP + PANE_SHIFT_X)
             GUI:PushStyleVar(GUI.StyleVar_WindowPadding, panePadX, PANE_PAD_Y)
             -- 连滚轮滚动一起关掉：栏里的列表自己有滚动条，栏本身一被滚就会把最上面那行顶出裁剪区
-            GUI:BeginChild('##MuAiPane3', paneW, bodyH, false,
+            GUI:BeginChild('##MuAiPane3', paneW - PANE_SHIFT_X, bodyH, false,
                     (GUI.WindowFlags_NoScrollbar or 0) + (GUI.WindowFlags_NoScrollWithMouse or 0))
             GUI:Dummy(0, COLUMN_PAD_TOP)
-            local ok, need = pcall(paneModule.drawPane, M, paneW - panePadX * 2,
+            local ok, need = pcall(paneModule.drawPane, M, paneW - PANE_SHIFT_X - panePadX * 2,
                     bodyH - PANE_PAD_Y * 2 - COLUMN_PAD_TOP)
             GUI:EndChild()
             GUI:PopStyleVar()

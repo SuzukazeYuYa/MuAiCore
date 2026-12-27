@@ -18,7 +18,7 @@ local basePalette = {
     frameBg       = {0.120, 0.130, 0.160, 1.00},
     frameHovered  = {0.180, 0.200, 0.250, 1.00},
     frameActive   = {0.230, 0.260, 0.330, 1.00},
-    checkMark     = {0.420, 0.820, 0.520, 1.00},
+    checkMark     = {0.420, 0.640, 0.980, 1.00},
     header        = {0.190, 0.210, 0.270, 1.00},
     headerHovered = {0.260, 0.290, 0.370, 1.00},
     headerActive  = {0.310, 0.350, 0.450, 1.00},
@@ -32,8 +32,6 @@ local basePalette = {
     rowBg         = {0.000, 0.000, 0.000, 0.00},
     rowBgAlt      = {0.140, 0.140, 0.170, 0.35},
     tooltipBg     = {0.070, 0.070, 0.090, 1.00},
-    -- 指路成员复选框底色。原先取主题 FrameBg 再乘 1.5，不同主题下差异最大。
-    multiCheck    = {0.200, 0.460, 0.300, 1.00},
     -- 全屏遮罩层：弹窗时轻轻压暗游戏画面，让提示框跳出来；同时负责挡住鼠标。
     -- 必须和窗口底色 windowBg 分开（这里只有它允许半透明），否则遮罩会变成不透明深色把画面盖死；
     -- 反过来 alpha 设成 0 就等于没有遮罩，弹窗会像浮在游戏画面上，看着就是「黑色背景没了」。
@@ -51,11 +49,12 @@ local basePalette = {
     textDim       = {0.620, 0.640, 0.710, 1.00},
     checkOff      = {0.200, 0.220, 0.280, 1.00},
     checkOffHover = {0.270, 0.300, 0.370, 1.00},
-    checkOn       = {0.150, 0.360, 0.250, 1.00},
-    checkOnHover  = {0.190, 0.440, 0.310, 1.00},
+    -- 勾选框强调色跟主题主色走（默认靛蓝；其它主题在 buildTheme 里统一按主题色相重染）
+    checkOn       = {0.200, 0.340, 0.620, 1.00},
+    checkOnHover  = {0.260, 0.430, 0.740, 1.00},
     checkBorderOff = {0.480, 0.520, 0.640, 1.00},
-    checkBorderOn  = {0.400, 0.880, 0.580, 1.00},
-    checkMarkOn    = {0.550, 1.000, 0.700, 1.00},
+    checkBorderOn  = {0.500, 0.700, 1.000, 1.00},
+    checkMarkOn    = {0.850, 0.930, 1.000, 1.00},
     listScrollBg  = {0.100, 0.110, 0.140, 1.00},
     listScrollGrab = {0.400, 0.430, 0.520, 1.00},
     scrollGrabHovered = {0.500, 0.540, 0.640, 1.00},
@@ -95,10 +94,12 @@ local themeList = {
         navText       = {0.13, 0.15, 0.22, 1.00},
         navBorder     = {0.70, 0.74, 0.83, 1.00},
         navSelectedBorder = {0.82, 0.89, 1.00, 1.00},
-        checkOn       = {0.60, 0.86, 0.68, 1.00},
-        checkOnHover  = {0.52, 0.82, 0.62, 1.00},
-        checkBorderOn = {0.20, 0.62, 0.36, 1.00},
-        checkMarkOn   = {0.05, 0.20, 0.10, 1.00},
+        -- 白底主题的勾选强调色跟白底主色（蓝）走，不再保留绿色勾选框
+        checkMark     = {0.24, 0.46, 0.84, 1.00},
+        checkOn       = {0.64, 0.79, 0.97, 1.00},
+        checkOnHover  = {0.54, 0.73, 0.95, 1.00},
+        checkBorderOn = {0.22, 0.48, 0.86, 1.00},
+        checkMarkOn   = {0.06, 0.18, 0.42, 1.00},
         -- 白底上淡色高亮看不见，改成偏深的蓝灰底 + 更实的描边
         rowHover      = {0.22, 0.30, 0.50, 0.16},
         rowHoverBorder = {0.22, 0.30, 0.50, 0.32},
@@ -191,10 +192,13 @@ local function lightTextRGB(r, g, b)
     if type(r) ~= 'number' or type(g) ~= 'number' or type(b) ~= 'number' then return r, g, b end
     local h, s, v = rgbToHsv(r, g, b)
     if v <= 0.55 then return r, g, b end
-    local nv = 1 - v
-    -- 彩色文字（红/绿/黄/青等）压到深色但保留色相，最低给到 0.26，绿字才不会糊成黑色
-    if s > 0.12 then nv = math.max(nv, 0.26) end
-    return hsvToRgb(h, s, nv)
+    -- 灰白/低饱和文字（含说明灰）仍按明度翻转到深色，保证白底可读
+    if s <= 0.18 then return hsvToRgb(h, s, 1 - v) end
+    -- 彩色文字（红/绿/黄/青…）：之前统一压到 0.26 明度、饱和度还往下掉，白底上发黑发闷。
+    -- 改成保留/略提饱和度，并把明度按饱和度映射到 0.56~0.78 区间：越鲜艳的颜色越亮，柔和色也不至于糊掉
+    local ns = math.min(1, s * 1.12 + 0.06)
+    local nv = 0.56 + 0.22 * s
+    return hsvToRgb(h, ns, nv)
 end
 -- 给用 GetColorU32 + AddText 自绘文字的地方（绕开 TextColored）用
 --

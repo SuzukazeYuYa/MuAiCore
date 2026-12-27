@@ -581,7 +581,7 @@ UpdateChannels.init = function(M)
             end
         else
             if M.LatestVer == M.VERSION then
-                colored(0, 1, 0, '当前已是最新版本: ver.' .. M.VERSION .. '   ')
+                colored(0.46, 0.78, 0.56, '当前已是最新版本: ver.' .. M.VERSION .. '   ')
                 rightButton('检查更新', 100)
             else
                 line('当前版本高于主分支在线版本: ver.' .. M.LatestVer)
