@@ -232,23 +232,16 @@ local function drawContentsInWindow(M, state, job, role, skills, jobName, path)
     GUI:SetWindowSize(410, 0)
 end
 
+-- 已经并进主窗口右侧第三栏：draw() 只保留空实现让 LoadUI 收进 UIMap，不再单独开窗
 function FruMitigationUI.draw()
-    local M = MuAiGuide
-    local state = M.FruMitigationUI
-    if not state.open then return end
-    local player = M.MainUI and M.MainUI.open and (TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player)
-    local job = player and player.job
-    local skills = job and M.FruMitigation.JobMap[job]
-    local role = skills and jobRole(M, job)
-    local jobName = role and M.GetJobNameById(job)
-    if not jobName or type(M.Config.FruMitigation) ~= 'table' then
-        state.open = false
-        return
-    end
-    M.UITool.PlaceNextToMain(M)
-    GUI:SetNextWindowSize(300, 0, GUI.SetCond_Appearing)
-    local path = M.Config.FruMitigationPath .. '\\' .. jobName
-    M.UITool.WithWindow('Fru Mitigation Setting', state, drawContentsInWindow, nil, M, state, job, role, skills, jobName, path)
+end
+
+-- 第三栏用：画在当前子窗口里，返回内容实际高度给 MainUI 撑窗口
+function FruMitigationUI.drawPane(M, width, height)
+    local y0 = tonumber(GUI:GetCursorPosY()) or 0
+    FruMitigationUI.drawInline(M)
+    local y1 = tonumber(GUI:GetCursorPosY()) or y0
+    return math.max(1, y1 - y0)
 end
 
 -- 内嵌用入口：不开独立窗口，把减伤设置内容直接画在当前窗口（主界面正文子窗口）里

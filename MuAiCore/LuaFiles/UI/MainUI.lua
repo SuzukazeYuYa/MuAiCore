@@ -19,6 +19,8 @@ local WIN_WIDE = 8 + NAV_CHILD_W + NAV_GAP + BODY_W + 8
 local PANE3_W = NAV_CHILD_W     -- 默认优先级：和左栏等宽，左右对称
 local PANE_BL_W = 260           -- 黑名单管理：类型下拉 + 勾选列表 + 手动ID，比默认优先级宽
 local PANE_QR_W = 420           -- 赞助页的二维码：400 原图 + 左右各 10 内边距，按原尺寸显示
+local PANE_FRU_W = 420          -- 副本设置页：光暗未来减伤设置表格加宽到第三栏
+local PANE_DMU_W = 480          -- 副本设置页：妖星乱舞减伤表列多，给宽一点
 -- 黑名单栏还要再宽 3 个中文字：副本名最长能到「欧米茄零式时空狭缝 德尔塔幻境1」这种，
 -- 类型名也有「大型任务-零式」，只按 260 算会把结尾截掉。字宽取宿主的，字体缩放了也跟着变
 local function cjkPad(count)
@@ -981,6 +983,34 @@ local function toggleRaidWindow(M, name)
     closeWindows(M, raids, name)
 end
 
+-- 副本设置页的第三栏：光暗未来减伤 / 妖星减伤（坦克或 DPS 二选一）同一时刻只开一个
+local mitigationPanes = {'FruMitigationUI', 'CatZDmuTankUI', 'DmuDpsUI'}
+local function closeMitigationPanes(M, keep)
+    for _, name in ipairs(mitigationPanes) do
+        if name ~= keep and M[name] and M[name].open then M[name].open = false end
+    end
+end
+local function toggleMitigationPane(M, name)
+    local state = M[name]
+    if not state then return end
+    local target = not state.open
+    closeMitigationPanes(M, name)
+    state.open = target
+end
+
+-- 减伤设置入口按钮：贴正文内容右缘（panelRight - 110），并在“支持情况”这一行里上下居中
+-- （按钮高 25、文字墨迹高约 15，按钮顶边比行顶再抬 5px 才和文字同心）
+local function mitigationEntryButton(M, id, expanded)
+    local btnW = 110
+    local rightX = ((M.MainUI and M.MainUI.panelRight) or 330) - btnW
+    sameLine(rightX, 0)
+    local sx, sy = GUI:GetCursorScreenPos()
+    if type(sx) == 'number' and type(sy) == 'number' then
+        GUI:SetCursorScreenPos(sx, sy - 5)
+    end
+    return chevronButton(id, '减伤设置', btnW, 25, expanded, 58)
+end
+
 -- 每个绝境战一个子页签，页签名承担了原来 BulletText 的作用，正文里不再重复副本名
 local ultimateSections = {
     {
@@ -1012,32 +1042,19 @@ local ultimateSections = {
         'Fru',
         function(M, job)
             ultimateSupportLine(true)
-            -- 指路设置 / 减伤设置 直接在本页展开，不再弹独立窗口。
-            -- 模块本体在 M.UIMap 里（M.FruConfigUI 只是它的 open/visible 状态表）
-            -- 这一节内容也偏宽（表格 + 长路径），展开期间整窗同样加宽
+            -- 减伤设置改到右侧第三栏，入口按钮在支持情况这一行贴右缘并与文字上下居中
+            local fruState = M.FruMitigationUI
+            if mitigationEntryButton(M, 'FruMitPaneBtn', fruState and fruState.open) then
+                toggleMitigationPane(M, 'FruMitigationUI')
+            end
+            -- 指路设置不再套父折叠节点「指路设置」，直接在绝境战正文里展开
             if M.MainUI then M.MainUI.bodyExtra = BODY_EXTRA_WIDE end
             local mods = M.UIMap or {}
-            if accordion(fruGroup, 1, '指路设置') then
-                local mod = mods.FruConfigUI
-                -- 内容比标题再进一级，层级看得出
-                GUI:Indent()
-                if mod and mod.drawContents then
-                    mod.drawContents(M, M.FruConfigUI)
-                else
-                    GUI:Text('指路设置模块未加载')
-                end
-                GUI:Unindent()
-            end
-            if accordion(fruGroup, 2, '减伤设置') then
-                local mod = mods.FruMitigationUI
-                -- 内容和标题一样再进一级（嵌套列是相对定位，Indent 后表格会跟着一起右移）
-                GUI:Indent()
-                if mod and mod.drawInline then
-                    mod.drawInline(M)
-                else
-                    GUI:Text('减伤设置模块未加载')
-                end
-                GUI:Unindent()
+            local mod = mods.FruConfigUI
+            if mod and mod.drawContents then
+                mod.drawContents(M, M.FruConfigUI)
+            else
+                GUI:Text('指路设置模块未加载')
             end
         end,
     },
@@ -1051,37 +1068,31 @@ local ultimateSections = {
             local enabled, changed = checkbox(config.DmuCfg, 'Enable', '开启相关功能##DmuEnable', '是否开启妖星乱舞绝境战相关功能')
             -- 妖星乱舞上面有打钩行，支持情况提示放到打钩行下面
             ultimateSupportLine(true)
+            local child
+            if job and M.IsTank(job) then
+                child = 'CatZDmuTankUI'
+            elseif job and M.IsDps(job) then
+                child = 'DmuDpsUI'
+            end
+            -- 换职业后旧的减伤栏状态跟着清掉，避免第三栏挂着不匹配的减伤表
+            for _, name in ipairs({'CatZDmuTankUI', 'DmuDpsUI'}) do
+                if name ~= child and M[name] and M[name].open then M[name].open = false end
+            end
+            if child then
+                local paneState = M[child]
+                if mitigationEntryButton(M, 'DmuMitPaneBtn_' .. child, paneState and paneState.open) then
+                    toggleMitigationPane(M, child)
+                end
+            end
             if enabled then
-                -- 绘制指路 / 减伤也直接在本页展开，不再弹独立窗口；这里顺手把旧窗口状态关掉，
-                -- 免得上次留下的 open=true 让同一份内容画两遍
+                -- 绘制指路不再套父折叠节点「绘制指路」，直接显示在妖星乱舞正文里
                 local mods = M.UIMap or {}
-                for _, name in ipairs({'DancingMadUI', 'CatZDmuTankUI', 'DmuDpsUI'}) do
-                    if M[name] then M[name].open = false end
-                end
-                if accordion(dmuGroup, 1, '绘制指路') then
-                    local mod = mods.DancingMadUI
-                    GUI:Indent()
-                    if mod and mod.drawContents then
-                        mod.drawContents(M, M.DancingMadUI)
-                    else
-                        GUI:Text('绘制指路模块未加载')
-                    end
-                    GUI:Unindent()
-                end
-                local child, label
-                if job and M.IsTank(job) then
-                    child, label = 'CatZDmuTankUI', 'CatZ坦克减伤'
-                elseif job and M.IsDps(job) then
-                    child, label = 'DmuDpsUI', 'DPS减伤'
-                end
-                if child and accordion(dmuGroup, 2, label) then
-                    GUI:Indent()
-                    if type(M.DrawDmuMitigationInline) == 'function' then
-                        M.DrawDmuMitigationInline(child)
-                    else
-                        GUI:Text('减伤模块未加载')
-                    end
-                    GUI:Unindent()
+                local mod = mods.DancingMadUI
+                if M.DancingMadUI then M.DancingMadUI.open = false end
+                if mod and mod.drawContents then
+                    mod.drawContents(M, M.DancingMadUI)
+                else
+                    GUI:Text('绘制指路模块未加载')
                 end
             end
             if changed then M.SaveConfig(config.DmuGuidePath, config.DmuGuideFile, 'DmuCfg') end
@@ -1090,6 +1101,19 @@ local ultimateSections = {
 }
 
 local function drawUltimate(M, job)
+    -- 减伤第三栏只在对应副本的绝境战页签展开时保留：
+    -- 展开别的绝境战、折叠全部绝境战/切到零式或其他时，自动收起减伤栏
+    local keep
+    if ultimateGroup.open == 4 then
+        keep = 'FruMitigationUI'
+    elseif ultimateGroup.open == 5 then
+        if job and M.IsTank(job) then
+            keep = 'CatZDmuTankUI'
+        elseif job and M.IsDps(job) then
+            keep = 'DmuDpsUI'
+        end
+    end
+    closeMitigationPanes(M, keep)
     for index, section in ipairs(ultimateSections) do
         -- 绝境战名：一级子节点
         GUI:Indent()
@@ -1279,6 +1303,8 @@ local drawRaidSettingTab = function(M)
     if GUI.StyleVar_IndentSpacing then
         stepped = pcall(GUI.PushStyleVar, GUI, GUI.StyleVar_IndentSpacing, RAID_STEP)
     end
+    -- 没展开「绝境战」大节点（包括切去零式/其他）就关掉所有减伤第三栏
+    if raidGroup.open ~= 1 then closeMitigationPanes(M) end
     if accordion(raidGroup, 1, '绝境战', timelineNote) then
         local player = playerSnapshot()
         drawUltimate(M, player and player.job)
@@ -1764,6 +1790,24 @@ local function paneFor(M, tabindex)
     if tabindex == 2 and M.DrawBlackListUI and M.DrawBlackListUI.open and map.DrawBlackListUI then
         return map.DrawBlackListUI, PANE_BL_W + cjkPad(3), 'blacklist', PANE_BL_PAD_X
     end
+    -- 副本设置页：光暗未来减伤 / 妖星乱舞减伤（坦克或 DPS）进第三栏，内容可能很长，允许栏内滚动
+    if tabindex == 3 then
+        if M.FruMitigationUI and M.FruMitigationUI.open and map.FruMitigationUI then
+            return map.FruMitigationUI, PANE_FRU_W, 'frumit', PANE_BL_PAD_X, true
+        end
+        local dmuName
+        if M.CatZDmuTankUI and M.CatZDmuTankUI.open and map.CatZDmuTankUI then
+            dmuName = 'CatZDmuTankUI'
+        elseif M.DmuDpsUI and M.DmuDpsUI.open and map.DmuDpsUI then
+            dmuName = 'DmuDpsUI'
+        end
+        if dmuName then
+            -- 只有骑士需要 480 宽（多一列圣光羽翼），其余坦克 380、DPS 340/360，避免右侧大片空白
+            local w = type(M.DmuMitigationPaneWidth) == 'function'
+                    and M.DmuMitigationPaneWidth(dmuName) or PANE_DMU_W
+            return map[dmuName], w, 'dmumit', PANE_BL_PAD_X, true
+        end
+    end
     if tabindex == 6 and M.QRCodeUI and M.QRCodeUI.open and map.QRCodeUI then
         return map.QRCodeUI, PANE_QR_W, 'qrcode', PANE_BL_PAD_X
     end
@@ -1793,7 +1837,7 @@ local function drawMainWindow(M, renderers, footer)
         GUI:EndChild()
         GUI:PopStyleVar()
         -- 第三栏是否真的展开要看当前页：切到别的页当场就不画，窗口宽度当帧就收回去
-        local paneModule, paneW, paneKey, panePadX = paneFor(M, tabindex)
+        local paneModule, paneW, paneKey, panePadX, paneScroll = paneFor(M, tabindex)
         local paneShown = paneModule ~= nil
         panePadX = panePadX or NAV_PAD
         if paneShown then winW = WIN_WIDE + extra + NAV_GAP + paneW end
@@ -1857,9 +1901,13 @@ local function drawMainWindow(M, renderers, footer)
             -- 右移 PANE_SHIFT_X 并同步减宽，栏右缘保持不动，只把栏内内容整体往右挪一点
             GUI:SameLine(0, NAV_GAP + PANE_SHIFT_X)
             GUI:PushStyleVar(GUI.StyleVar_WindowPadding, panePadX, PANE_PAD_Y)
-            -- 连滚轮滚动一起关掉：栏里的列表自己有滚动条，栏本身一被滚就会把最上面那行顶出裁剪区
-            GUI:BeginChild('##MuAiPane3', paneW - PANE_SHIFT_X, bodyH, false,
-                    (GUI.WindowFlags_NoScrollbar or 0) + (GUI.WindowFlags_NoScrollWithMouse or 0))
+            -- 连滚轮滚动一起关掉：栏里的列表自己有滚动条，栏本身一被滚就会把最上面那行顶出裁剪区；
+            -- 减伤表这类长内容则保留正常滚动（超出窗高上限时还能滚着看）
+            local paneFlags = 0
+            if not paneScroll then
+                paneFlags = (GUI.WindowFlags_NoScrollbar or 0) + (GUI.WindowFlags_NoScrollWithMouse or 0)
+            end
+            GUI:BeginChild('##MuAiPane3', paneW - PANE_SHIFT_X, bodyH, false, paneFlags)
             GUI:Dummy(0, COLUMN_PAD_TOP)
             local ok, need = pcall(paneModule.drawPane, M, paneW - PANE_SHIFT_X - panePadX * 2,
                     bodyH - PANE_PAD_Y * 2 - COLUMN_PAD_TOP)

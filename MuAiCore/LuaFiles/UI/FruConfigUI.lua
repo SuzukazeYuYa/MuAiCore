@@ -526,7 +526,6 @@ local function drawContents(M, state)
     local main, cfg = M.Config.Main, M.Config.FruCfg
     main.AnyOneReactionOn = M.UITool.Checkbox('关闭一些本插件和Anyone重复功能', main.AnyOneReactionOn)
     tip('包含: P2 滑冰瞄准器, P3 自动背对, 引导灯画图')
-    GUI:Separator()
     GUI:TextColored(1, 0, 0, 1, '※八方按 C 逆时针一周填写')
     if state.section == nil then state.section = 0 end
     -- 上一帧点下的开合在这里统一生效，之后整帧都按新状态画，避免同帧内一半旧一半新

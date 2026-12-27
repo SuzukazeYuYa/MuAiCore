@@ -281,6 +281,30 @@ function DmuMitigationUI.init(M)
         end
     end
 
+    -- 第三栏宽度：只有骑士（PLD，带圣光羽翼这一列）需要 480，其余职业按原来的列数收窄，
+    -- 不能让 DPS/其他坦克也撑到 480 在右边空一大片
+    function M.DmuMitigationPaneWidth(name)
+        local window = windows[name]
+        if not window then return 340 end
+        local player = TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player
+        local job = player and player.job
+        local skill = job and skills[job]
+        if not skill then return 340 end
+        local paladin = skill[3] ~= nil
+        if window.tank then
+            return paladin and 480 or 380
+        end
+        return (skill[1] and skill[2]) and 360 or 340
+    end
+
+    -- 第三栏用：在子窗口里直接画减伤表，并返回内容高度给 MainUI 撑窗口
+    function M.DrawDmuMitigationPane(name)
+        local y0 = tonumber(GUI:GetCursorPosY()) or 0
+        M.DrawDmuMitigationInline(name)
+        local y1 = tonumber(GUI:GetCursorPosY()) or y0
+        return math.max(1, y1 - y0)
+    end
+
     function M.DrawDmuMitigationUI(name)
         local state = M[name]
         if not state.open then return end
