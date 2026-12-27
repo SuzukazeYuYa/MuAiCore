@@ -84,21 +84,21 @@ UpdateChannels.init = function(M)
         local lines, okText
         if branch == 'String' then
             lines = {
-                '切换到 String 测试分支？',
-                '此分支有时是测试版本，可能出现 bug，',
-                '但可以提前体验最新功能。',
-                'String 分支通过 GitHub 下载。',
-                '确认后仅保存选择，下次更新时生效。',
+                '切换到 String 测试分支?',
+                '此分支有时是测试版本, 可能出现 bug, ',
+                '但可以提前体验最新功能.',
+                'String 分支通过 GitHub 下载.',
+                '确认后仅保存选择, 下次更新时生效.',
             }
             okText = '切换到 String'
         else
             lines = {
-                '切换到MuAi主分支（main）？',
-                '后续更新将使用MuAi主分支脚本，',
-                'String 分支的额外功能会被替换。',
-                '更新设置和分支选择入口会继续保留，',
-                '之后可在这里再次切换到 String 分支。',
-                '确认后仅保存选择，下次更新时生效。',
+                '切换到MuAi主分支(main)?',
+                '后续更新将使用MuAi主分支脚本, ',
+                'String 分支的额外功能会被替换.',
+                '更新设置和分支选择入口会继续保留, ',
+                '之后可在这里再次切换到 String 分支.',
+                '确认后仅保存选择, 下次更新时生效.',
             }
             okText = '确认切换'
         end
@@ -107,7 +107,7 @@ UpdateChannels.init = function(M)
             M.Config.Main.UpdateBranch = branch
             if M.SaveConfig(M.Config.MainPath, M.Config.MainFile, 'Main') ~= true then
                 M.Config.Main.UpdateBranch = previousBranch
-                M.ShowMsgUI(3, { '更新分支保存失败，已保留原选择。' })
+                M.ShowMsgUI(3, { '更新分支保存失败, 已保留原选择.' })
                 return
             end
             M.LatestVer = nil
@@ -129,20 +129,20 @@ UpdateChannels.init = function(M)
             end
             if M.LatestVer ~= nil then
                 M.LogInfo = {
-                    '更新分支：String',
-                    'Tab|当前版本：' .. M.GetVersionLabel(),
-                    'Tab|分支在线版本：' .. M.GetOnlineVersionLabel(),
-                    '此分支有时是测试版本，可能出现 bug，',
-                    '但可以提前体验最新功能。',
-                    '版本号相同也可能有新提交，更新将下载分支最新内容。',
-                    '更新在后台完成，安装成功后会重新加载。',
+                    '更新分支: String',
+                    'Tab|当前版本: ' .. M.GetVersionLabel(),
+                    'Tab|分支在线版本: ' .. M.GetOnlineVersionLabel(),
+                    '此分支有时是测试版本, 可能出现 bug, ',
+                    '但可以提前体验最新功能.',
+                    '版本号相同也可能有新提交, 更新将下载分支最新内容.',
+                    '更新在后台完成, 安装成功后会重新加载.',
                 }
             end
             if not isAuto then
                 if M.LogInfo ~= nil then
                     M.ShowMsgUI(2, M.LogInfo)
                 else
-                    M.ShowMsgUI(3, { 'String 分支版本检查失败，请检查 GitHub 网络连接后重试。' })
+                    M.ShowMsgUI(3, { 'String 分支版本检查失败, 请检查 GitHub 网络连接后重试.' })
                 end
             end
             return
@@ -153,18 +153,18 @@ UpdateChannels.init = function(M)
                 M.LatestVer = tonumber(logsData[1])
                 local switching = M.STRING_REVISION ~= nil
                 local infoTable = {
-                    '版本检查完毕（MuAi主分支 main）：',
-                    (switching and 'Tab|当前安装：String ' or 'Tab|当前版本：') .. M.GetVersionLabel(),
-                    'Tab|主分支在线版本：' .. tostring(M.LatestVer),
+                    '版本检查完毕(MuAi主分支 main): ',
+                    (switching and 'Tab|当前安装: String ' or 'Tab|当前版本: ') .. M.GetVersionLabel(),
+                    'Tab|主分支在线版本: ' .. tostring(M.LatestVer),
                 }
                 table.insert(infoTable, "")
-                table.insert(infoTable, tostring(M.LatestVer) .. "版本更新内容：")
+                table.insert(infoTable, tostring(M.LatestVer) .. "版本更新内容: ")
                 for i = 2, #logsData do
                     table.insert(infoTable, ("Tab|" .. logsData[i]))
                 end
                 table.insert(infoTable, "")
-                table.insert(infoTable, switching and '是否切换到 MuAi 主分支？' or '是否立刻进行更新？')
-                table.insert(infoTable, "更新在后台完成，安装成功后会重新加载。")
+                table.insert(infoTable, switching and '是否切换到 MuAi 主分支?' or '是否立刻进行更新?')
+                table.insert(infoTable, "更新在后台完成, 安装成功后会重新加载.")
                 M.LogInfo = infoTable
             end
         end
@@ -174,7 +174,7 @@ UpdateChannels.init = function(M)
                     M.ShowMsgUI(2, M.LogInfo)
                 else
                     M.ShowMsgUI(1,
-                            { M.LatestVer == M.VERSION and '版本检查完毕：没有发现新的版本！'
+                            { M.LatestVer == M.VERSION and '版本检查完毕: 没有发现新的版本!'
                                     or ('当前版本高于主分支在线版本: ver.' .. M.LatestVer) },
                             nil,
                             function()
@@ -184,7 +184,7 @@ UpdateChannels.init = function(M)
                             '确认', '强制更新')
                 end
             else
-                M.ShowMsgUI(3, { "版本检查失败，请检查网络后重试。" })
+                M.ShowMsgUI(3, { "版本检查失败, 请检查网络后重试." })
             end
         end
     end
@@ -293,11 +293,11 @@ UpdateChannels.init = function(M)
 
     local progress = { queued = '正在启动更新', downloading = '正在下载更新', extracting = '正在解压更新', installing = '正在安装更新' }
     local failures = {
-        preflight = '更新准备失败，当前安装未被修改。',
-        rolledback = '更新失败，已回滚到更新前文件。',
-        incomplete = '更新失败且回滚未完成。',
-        busy = '另一个实例正在更新，当前任务未安装文件。',
-        unknown = '更新结果未知。',
+        preflight = '更新准备失败, 当前安装未被修改.',
+        rolledback = '更新失败, 已回滚到更新前文件.',
+        incomplete = '更新失败且回滚未完成.',
+        busy = '另一个实例正在更新, 当前任务未安装文件.',
+        unknown = '更新结果未知.',
     }
     M.UpdateFilesBusy = function()
         return updateNeedReLoad or (job ~= nil and not job.stalled)
@@ -318,7 +318,7 @@ UpdateChannels.init = function(M)
             elseif not job.stalled and now - job.since > (phase == 'queued' and 30000 or 300000) then
                 job.stalled = true
                 M.LogError('Update', '尚未收到后台更新结果，继续等待回执', { path = path, phase = phase }, true)
-                M.ShowMsgUI(3, { '后台更新未返回，请查看恢复目录：' .. path, '仍在检查结果，未再次安装。' })
+                M.ShowMsgUI(3, { '后台更新未返回, 请查看恢复目录: ' .. path, '仍在检查结果, 未再次安装.' })
             end
             return
         end
@@ -343,14 +343,14 @@ UpdateChannels.init = function(M)
         end
         job = nil
         if state ~= 'installed' then
-            local message = failures[state] .. (disposition == 'keep' and (' 恢复目录：' .. path) or '')
+            local message = failures[state] .. (disposition == 'keep' and (' 恢复目录: ' .. path) or '')
             M.LogError('Update', message, { path = path, detail = detail }, true)
             M.ShowMsgUI(3, { message })
         elseif handled then
             updateNeedReLoad, updateTime = true, now
             d('[MuAiCore]更新已完成，脱战并结束切图后重新加载。')
         else
-            M.ShowMsgUI(3, { '安装已完成，任务回执无法确认。请手动重载。', path })
+            M.ShowMsgUI(3, { '安装已完成, 任务回执无法确认.请手动重载.', path })
         end
         if disposition == 'clean' then
             cleanWork(path)
@@ -388,7 +388,7 @@ UpdateChannels.init = function(M)
         local configured = M.Config.Main.DownLoadSource
         local source = (branch == 'String' or configured == 1) and 'GitHub' or configured == 2 and 'Mirror'
         if not source or not pendingFile or startup:find('[%%!"\r\n]') then
-            M.ShowMsgUI(3, { '更新失败，请检查下载源及安装路径。' })
+            M.ShowMsgUI(3, { '更新失败, 请检查下载源及安装路径.' })
             M.LogError('Update', '下载源或更新目录不可用', { source = configured, path = startup }, true)
             return
         end
@@ -400,7 +400,7 @@ UpdateChannels.init = function(M)
         until not FolderExists(path) and not FileExists(path)
         FolderCreate(path)
         if not FolderExists(path) then
-            M.ShowMsgUI(3, { '更新失败：无法创建临时目录。' })
+            M.ShowMsgUI(3, { '更新失败: 无法创建临时目录.' })
             M.LogError('Update', '无法创建临时目录', { path = path }, true)
             return
         end
@@ -408,7 +408,7 @@ UpdateChannels.init = function(M)
         if not wrote then
             cleanWork(path)
             M.LogError('Update', '无法记录后台更新任务', { path = pendingFile, detail = err }, true)
-            M.ShowMsgUI(3, { '无法记录后台更新任务，安装未启动。' })
+            M.ShowMsgUI(3, { '无法记录后台更新任务, 安装未启动.' })
             return
         end
         watch(token)
@@ -423,7 +423,7 @@ UpdateChannels.init = function(M)
             FileDelete(pendingFile)
             cleanWork(path)
             M.LogError('Update', '无法启动后台更新', { path = path, detail = launchError }, true)
-            M.ShowMsgUI(3, { '无法启动后台更新，请查看诊断日志。' })
+            M.ShowMsgUI(3, { '无法启动后台更新, 请查看诊断日志.' })
             return
         end
         pipe:close()
@@ -435,7 +435,7 @@ UpdateChannels.init = function(M)
         GUI:Dummy(6, 0)
         GUI:SameLine()
         GUI:AlignFirstTextHeightToWidgets()
-        GUI:Text('更新分支：  ')
+        GUI:Text('更新分支:  ')
         GUI:NextColumn()
         GUI:PushItemWidth(140)
         local branch = M.GetUpdateBranch()
@@ -450,10 +450,10 @@ UpdateChannels.init = function(M)
         GUI:Dummy(6, 0)
         GUI:SameLine()
         GUI:AlignFirstTextHeightToWidgets()
-        GUI:Text('更新下载源：  ')
+        GUI:Text('下载地址:  ')
         GUI:NextColumn()
         if branch == 'String' then
-            GUI:Text('GitHub（String 分支）')
+            GUI:Text('GitHub(String 分支)')
         else
             GUI:PushItemWidth(140)
             M.Config.Main.DownLoadSource = GUI:Combo('##DownLoadSource', M.Config.Main.DownLoadSource, { 'GitHub', '腾讯云' }, 2)
@@ -472,48 +472,64 @@ UpdateChannels.init = function(M)
         -- 页里 310 宽的控件（小队成员列表、重新加载按钮）从缩进 6 起排，右缘落在「正文内容右缘 - 6」，
         -- 比整窗内右缘（panelRight = winW - 8）再内缩 14px。底部按钮贴同一条右缘，右边才不突出一截。
         local RIGHT_INSET = 14
-        local function line(text)
+        -- 数据行统一相对「版本信息」缩进 1 个汉字（缩进值由 MainUI 在画 footer 前算好）
+        local function pad()
+            local px = M.MainUI and M.MainUI.footerSubIndent
+            if type(px) == 'number' and px > 0 then
+                GUI:Dummy(px, 0)
+                GUI:SameLine(0, 0)
+            end
             GUI:AlignFirstTextHeightToWidgets()
+        end
+        local function line(text)
+            pad()
             GUI:TextColored(DIM[1], DIM[2], DIM[3], 1, text)
+        end
+        local function colored(r, g, b, text)
+            pad()
+            GUI:TextColored(r, g, b, 1, text)
         end
         local function rightButton(label, width)
             GUI:SameLine(PANEL_RIGHT - width - RIGHT_INSET, 0)
             GUI:Button(label, width, BTN_H)
         end
 
-        if updateNeedReLoad then line('更新已完成，脱战并结束切图后重新加载。'); return end
+        if updateNeedReLoad then line('更新已完成, 脱战并结束切图后重新加载.'); return end
         if job then
+            pad()
             GUI:TextWrapped(job.stalled and '等待后台更新回执' or progress[job.phase])
             if job.stalled then
+                pad()
                 GUI:Button('重新请求更新', 165, 20)
                 if GUI:IsItemClicked(0) then M.ForceUpdate() end
             end
             return
         end
         if M.GetUpdateBranch() == 'String' then
-            line('  来源：String 分支')
-            line('  当前版本：ver.' .. M.GetVersionLabel())
+            line('来源: String 分支')
+            line('当前版本: ver.' .. M.GetVersionLabel())
             if M.LatestVer ~= nil then
-                local online = '  分支在线版本：ver.' .. M.GetOnlineVersionLabel()
+                local online = '分支在线版本: ver.' .. M.GetOnlineVersionLabel()
                 if isNewerVersion(M.LatestVer, M.LatestStringRevision, M.VERSION, M.STRING_REVISION) then
-                    GUI:TextColored(0, 1, 0, 1, online)
+                    colored(0, 1, 0, online)
                 else
                     line(online)
                 end
             elseif M.VersionState == 'checking' then
-                line('  正在检查 String 分支在线版本…')
+                line('正在检查 String 分支在线版本...')
             else
-                GUI:TextColored(1, 1, 0, 1, '   尚未取得 String 分支在线版本。')
+                colored(1, 1, 0, '尚未取得 String 分支在线版本.')
             end
-            GUI:TextWrapped('测试版本可能出现 bug，但可提前体验最新功能；版本号相同也可能有新提交。')
-            GUI:AlignFirstTextHeightToWidgets()
+            pad()
+            GUI:TextWrapped('测试版本可能出现 bug, 但可提前体验最新功能; 版本号相同也可能有新提交.')
+            pad()
             GUI:Button('更新 String 分支', 160, BTN_H)
             if GUI:IsItemClicked(0) then
                 M.ShowMsgUI(2, M.LogInfo or {
-                    '更新分支：String',
-                    '此分支有时是测试版本，可能出现 bug，',
-                    '但可以提前体验最新功能。',
-                    '更新将通过 GitHub 下载分支最新内容。',
+                    '更新分支: String',
+                    '此分支有时是测试版本, 可能出现 bug, ',
+                    '但可以提前体验最新功能.',
+                    '更新将通过 GitHub 下载分支最新内容.',
                 })
             end
             GUI:SameLine(PANEL_RIGHT - 160 - RIGHT_INSET, 0)
@@ -523,21 +539,20 @@ UpdateChannels.init = function(M)
             end
             return
         end
-        line('  来源：MuAi主分支（main）')
+        line('来源: MuAi主分支(main)')
         local switching = M.STRING_REVISION ~= nil
         if switching then
-            line('  当前安装：String ' .. M.GetVersionLabel())
+            line('当前安装: String ' .. M.GetVersionLabel())
         end
         if M.LatestVer == nil then
             if M.VersionState == 'checking' then
-                line('   正在检查在线版本，请稍候…')
-                line('   失败会自动重试两次。')
+                line('正在检查在线版本, 请稍候...')
+                line('失败会自动重试两次.')
             else
-                GUI:TextColored(1, 1, 0, 1, '  获取在线版本信息失败！请检查网络状态，')
-                GUI:TextColored(1, 1, 0, 1, '  或点击上方链接查看版本状态！')
+                colored(1, 1, 0, '获取在线版本信息失败!请检查网络状态, ')
+                colored(1, 1, 0, '或点击上方链接查看版本状态!')
             end
-            GUI:AlignFirstTextHeightToWidgets()
-            line('                                       ver.' .. M.VERSION .. ' ')
+            line('ver.' .. M.VERSION)
             rightButton('尝试检查版本', 120)
             if GUI:IsItemClicked(0) then
                 M.CheckVersion()
@@ -545,15 +560,15 @@ UpdateChannels.init = function(M)
         elseif mainUpdateAvailable() then
             -- 更新按钮单独占一行右对齐，避免挤在同一行把按钮顶出窗口右边
             if switching then
-                line('   主分支在线版本：' .. M.LatestVer)
+                line('主分支在线版本: ' .. M.LatestVer)
                 GUI:Dummy(0, 0)
                 rightButton('切换到 MuAi 主分支', 200)
             else
                 -- 「当前版本」要单独一段红字：并进上面那句绿字里就一起变绿了
-                GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer)
+                colored(0, 1, 0, '有新的版本: ver.' .. M.LatestVer)
                 GUI:SameLine(0, 20)
-                GUI:TextColored(1, 0, 0, 1, '  当前版本: ver.' .. M.VERSION)
-                GUI:TextColored(1, 1, 0, 1, '  提示：如无法正常更新，请点击上方链接手动覆盖！')
+                GUI:TextColored(1, 0, 0, 1, '当前版本: ver.' .. M.VERSION)
+                colored(1, 1, 0, '提示: 如无法正常更新, 请点击上方链接手动覆盖!')
                 GUI:Dummy(0, 0)
                 rightButton('点击此处进行更新', 200)
             end
@@ -565,12 +580,11 @@ UpdateChannels.init = function(M)
                 end
             end
         else
-            GUI:AlignFirstTextHeightToWidgets()
             if M.LatestVer == M.VERSION then
-                GUI:TextColored(0, 1, 0, 1, '  当前已是最新版本: ver.' .. M.VERSION .. '   ')
+                colored(0, 1, 0, '当前已是最新版本: ver.' .. M.VERSION .. '   ')
                 rightButton('检查更新', 100)
             else
-                line('  当前版本高于主分支在线版本：ver.' .. M.LatestVer)
+                line('当前版本高于主分支在线版本: ver.' .. M.LatestVer)
                 GUI:Dummy(0, 0)
                 rightButton('检查更新', 100)
             end

@@ -223,10 +223,14 @@ Config.init = function(M)
         M.Config.Main.MerchantGuide = oldConfig.MerchantGuide
         M.Config.Main.MerchantLockFace = oldConfig.MerchantLockFace
         M.Config.Main.MerchantAimTool = oldConfig.MerchantAimTool
+        -- 主题跟着本页一起恢复成默认
+        if M.UITool and M.UITool.SetTheme then M.UITool.SetTheme(M.Config.Main.Theme) end
         M.InfoNoLog('已恢复默认设置.')
     end
     M.CreateDefMainCfg = function()
         local mainCfg = {
+            --- 界面主题（键名见 UIMgr.lua 的 themeList，默认暗夜靛蓝）
+            Theme = 'default',
             JobOrder = {
                 19, 21, 32, 37,
                 24, 33, 40, 28,
@@ -684,7 +688,7 @@ Config.init = function(M)
     --- 读取序列化的表格文件
     M.LoadFileConfig = function(path, fileName, defConfig)
         if not M.IsValidConfigName(fileName) then
-            M.ShowMsgUI(3, { '配置名不合法，已拒绝加载。' })
+            M.ShowMsgUI(3, { '配置名不合法, 已拒绝加载.' })
             return defConfig
         end
         local saveFile = path .. '\\' .. fileName .. '.lua'
@@ -695,17 +699,17 @@ Config.init = function(M)
         local config = FileLoad(saveFile)
         if type(config) == 'table' then
             M.SyncNestedFields(config, defConfig)
-            M.ShowMsgUI(3, { ('加载配置[' .. fileName .. ']成功！') })
+            M.ShowMsgUI(3, { ('加载配置[' .. fileName .. ']成功!') })
             return config
         end
-        M.ShowMsgUI(3, { ('加载配置[' .. fileName .. ']失败！') })
+        M.ShowMsgUI(3, { ('加载配置[' .. fileName .. ']失败!') })
         return defConfig
     end
 
     --- 将表格序列化到文件
     M.SaveFileConfig = function(path, fileName, config)
         if not M.IsValidConfigName(fileName) then
-            M.ShowMsgUI(3, { '配置名不合法，已拒绝保存。' })
+            M.ShowMsgUI(3, { '配置名不合法, 已拒绝保存.' })
             return false
         end
         local saveFile = path .. '\\' .. fileName .. '.lua'
@@ -713,10 +717,10 @@ Config.init = function(M)
             FolderCreate(path)
         end
         if FileSave(saveFile, config) then
-            M.ShowMsgUI(3, { ('已将当前设置保存到配置[' .. fileName .. ']！') })
+            M.ShowMsgUI(3, { ('已将当前设置保存到配置[' .. fileName .. ']!') })
             return true
         end
-        M.ShowMsgUI(3, { ('保存配置[' .. fileName .. ']失败，请检查目录权限！') })
+        M.ShowMsgUI(3, { ('保存配置[' .. fileName .. ']失败, 请检查目录权限!') })
         return false
     end
 

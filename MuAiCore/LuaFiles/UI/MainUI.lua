@@ -113,9 +113,15 @@ local function jobImage(job)
 end
 
 local navIconFiles = {}
-local function navIconFile(name)
-    if not navIconFiles[name] then navIconFiles[name] = imagePath('NavIcons\\' .. name .. '.png') end
-    return navIconFiles[name]
+-- 白底主题下浅色图标看不见，改用 Image\NavIcons\Dark 里的深色版；深色版没装时退回原图
+local function navIconFile(name, dark)
+    local key = (dark and 'd|' or 'n|') .. name
+    if not navIconFiles[key] then
+        local path = dark and imagePath('NavIcons\\Dark\\' .. name .. '.png') or nil
+        if not (path and FileExists(path)) then path = imagePath('NavIcons\\' .. name .. '.png') end
+        navIconFiles[key] = path
+    end
+    return navIconFiles[key]
 end
 
 local function indent(width, height)
@@ -182,7 +188,7 @@ local function multiMember(M, label, info, styleColor)
     if styleColor then GUI:PopStyleColor() end
     if not checked then error(value, 0) end
     if changed then
-        if own then M.ShowMsgUI(3, {'无法修改自己是否在指导列表！'})
+        if own then M.ShowMsgUI(3, {'无法修改自己是否在指导列表!'})
         elseif value then guide.addPlayer(label)
         else guide.removePlayer(label) end
     end
@@ -191,7 +197,7 @@ local function multiMember(M, label, info, styleColor)
     local flags = GUI.ColorEditMode_NoInputs + (own and GUI.ColorEditMode_NoTooltip or 0)
     local r, g, b, a, edited = GUI:ColorEdit4('##guideToolColor_' .. label, color.r, color.g, color.b, color.a, flags)
     if own then
-        M.UITool.Tooltip('你无法修改自己的指路颜色，请到基本设置修改！')
+        M.UITool.Tooltip('你无法修改自己的指路颜色, 请到基本设置修改!')
     elseif edited then
         config.MultiColor[label] = {r = r, g = g, b = b, a = a}
         guide.RefreshDic()
@@ -305,11 +311,13 @@ local function drawPartyRows(M, slots, partyCount, down)
                 GUI:AddRectFilled(hSX + 1, hSY + 1, hSX + 3, hBottom - 1,
                         GUI:GetColorU32(rowColor[1], rowColor[2], rowColor[3], 0.85), 1)
             else
-                -- 其它行悬浮：中性冷白薄底，不去抢职能色
+                -- 其它行悬浮：中性冷色薄底，不去抢职能色；白底主题下取深色版（见调色板 rowHover）
+                local hc = (theme and theme.rowHover) or { 0.72, 0.76, 0.88, 0.10 }
+                local hb = (theme and theme.rowHoverBorder) or { 0.72, 0.76, 0.88, 0.14 }
                 GUI:AddRectFilled(hSX, hSY, hSX + hW, hBottom,
-                        GUI:GetColorU32(0.72, 0.76, 0.88, 0.10), 3)
+                        GUI:GetColorU32(hc[1], hc[2], hc[3], hc[4] or 0.10), 3)
                 GUI:AddRect(hSX, hSY, hSX + hW, hBottom,
-                        GUI:GetColorU32(0.72, 0.76, 0.88, 0.14), 3)
+                        GUI:GetColorU32(hb[1], hb[2], hb[3], hb[4] or 0.14), 3)
             end
         end
         -- 自己那行也走同一条缩进：职能字和自己以外那些行对齐，高亮靠底色区分就够了
@@ -359,6 +367,8 @@ end
 -- 所以文字改用屏幕坐标画：实测 AddText 的 y 锚点比行首 sy 低 2px，取 sy+5 让墨迹落进按钮框内 3:4 的位置。
 -- Dummy 只负责撑住原来的行高，不动按钮位置。
 local function textBesideButton(r, g, b, text)
+    local tool = MuAiGuide and MuAiGuide.UITool
+    if tool and tool.TextRGB then r, g, b = tool.TextRGB(r, g, b) end
     local sx, sy = GUI:GetCursorScreenPos()
     GUI:AddText(sx, sy + 5, GUI:GetColorU32(r, g, b, 1), text)
     GUI:Dummy(1, 24)
@@ -372,7 +382,7 @@ local drawJobTab = function(M, opts)
     end
     if M.SelfPos then
         GUI:BulletText('当前职能:')
-        GUI:SetWindowFontSize(2.5)
+        GUI:SetWindowFontSize(2)
         indent(10)
         jobLabel(M.SelfPos, count == 4 and M.SelfPos == 'MT' and fourPersonTank or roleColors[M.SelfPos] or dpsColor)
         if M.Develop.JobView then sameLine(); GUI:TextColored(1, 0, 0, 1, '[DEBUG]') end
@@ -411,7 +421,7 @@ local function drawBindKeys(M)
     local config, main, tools = M.Config, M.Config.Main, M.UITool
     indent()
     GUI:AlignFirstTextHeightToWidgets()
-    GUI:Text('小队列表快捷键：  ')
+    GUI:Text('小队列表快捷键:  ')
     GUI:NextColumn()
     local index, changed = tools.Combo('##KEYBNIN1', main.KeyBindFirst - 15, config.Key1, 60, #config.Key1)
     if changed then main.KeyBindFirst = index + 15 end
@@ -480,7 +490,7 @@ local function drawerSettings(M, main, tools)
     -- 按钮跟上面几行的标签统一用 indent()，左缘才对得齐（不垫的话会顶到列的最左边）
     indent()
     if clicked('画图预览', 140, 20) then M.DrawConePreView() end
-    tools.Tooltip('从你当前位置、按当前朝向画一个 90 度扇形, 画 5 秒.\n用来确认「画图模式」里的实际效果')
+    tools.Tooltip('从你当前位置, 按当前朝向画一个 90 度扇形, 画 5 秒.\n用来确认"画图模式"里的实际效果')
     GUI:NextColumn()
 end
 
@@ -508,7 +518,7 @@ local function drawBaseOptions(M)
     end
     GUI:NextColumn()
     indent()
-    checkbox(main, 'LogEnable', '输出调试日志##LogEnable', '战斗日志写入MuAiCore\\Log；关键诊断始终写入Log\\Diagnostics，并脱敏队员名称')
+    checkbox(main, 'LogEnable', '输出调试日志##LogEnable', '战斗日志写入MuAiCore\\Log; 关键诊断始终写入Log\\Diagnostics, 并脱敏队员名称')
     GUI:NextColumn()
     checkbox(main, 'ShowBotState', '显示BOT状态##ShowBotState', 'BOT状态切换时, 在默语终显示当前状态')
     if ArgusDrawsPlus and type(ArgusDrawsPlus.getEnabled) == 'function' and ArgusDrawsPlus.getEnabled() then
@@ -518,31 +528,31 @@ end
 
 local function editCurrentMap(M, mapId, add)
     if type(mapId) ~= 'number' or mapId <= 0 then
-        M.ShowMsgUI(3, {'当前地图尚未就绪。'})
+        M.ShowMsgUI(3, {'当前地图尚未就绪.'})
         return
     end
     local mapLabel = tostring(mapId)
     local prompt = add and ('是确认将当前地图ID[' .. mapLabel .. ']添加到黑名单')
-        or ('是确认将当前地图ID[' .. mapLabel .. ']从黑名单移除？')
+        or ('是确认将当前地图ID[' .. mapLabel .. ']从黑名单移除?')
     M.ShowMsgUI(1, {prompt}, function()
         local list = M.Config.Main.DrawBlackList
         if add then
             if table.contains(list, mapId) then
-                M.ShowMsgUI(3, {'当前地图ID' .. mapLabel .. '已经在黑名单中，无法重复添加！'})
+                M.ShowMsgUI(3, {'当前地图ID' .. mapLabel .. '已经在黑名单中, 无法重复添加!'})
             else
                 list[#list + 1] = mapId
-                M.ShowMsgUI(3, {'添加成功！'})
+                M.ShowMsgUI(3, {'添加成功!'})
             end
             return
         end
         for i = #list, 1, -1 do
             if list[i] == mapId then
                 table.remove(list, i)
-                M.ShowMsgUI(3, {'移除成功！'})
+                M.ShowMsgUI(3, {'移除成功!'})
                 return
             end
         end
-        M.ShowMsgUI(3, {'当前地图ID' .. mapLabel .. '不在黑名单中，无法移除！'})
+        M.ShowMsgUI(3, {'当前地图ID' .. mapLabel .. '不在黑名单中, 无法移除!'})
     end)
 end
 
@@ -567,10 +577,10 @@ local function blacklistActions(M, enabled)
             -- 黑名单管理并进了主窗口右侧第三栏，按钮改成开合：再点一次收起
             M.DrawBlackListUI.open = not M.DrawBlackListUI.open
         else
-            M.ShowMsgUI(3, {'黑名单界面没有加载成功，请重载 MuAiCore 后再试。'})
+            M.ShowMsgUI(3, {'黑名单界面没有加载成功, 请重载 MuAiCore 后再试.'})
         end
     end
-    tools.Tooltip('按副本名或类型挑选，在主窗口右侧展开')
+    tools.Tooltip('按副本名或类型挑选, 在主窗口右侧展开')
 end
 
 local function drawBlacklist(M)
@@ -595,7 +605,27 @@ local function drawBlacklist(M)
     if not ok then error(err, 0) end
 end
 
+-- 常规设置最上方：主题下拉。选中即切换整窗配色（含第三栏），并写回配置
+local function drawThemeSetting(M)
+    local tools, main = M.UITool, M.Config.Main
+    local themes = tools.Themes
+    local labels = {}
+    for i = 1, #themes do labels[i] = themes[i].name end
+    GUI:Columns(2, 'ThemeSetting', false)
+    GUI:Dummy(6, 0)
+    GUI:SameLine()
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:Text('主题颜色:  ')
+    GUI:NextColumn()
+    local selected, changed = tools.Combo('##ThemeSelect', tools.ThemeIndex(main.Theme), labels, 140, #labels)
+    if changed and themes[selected] then tools.SetTheme(themes[selected].key) end
+    tools.Tooltip('切换界面配色主题, 立即生效')
+    GUI:NextColumn()
+    GUI:Columns(1)
+end
+
 local drawBaseSettingTab = function(M)
+    drawThemeSetting(M)
     -- v4 安装器按固定文本校验下方入口。绑定键分栏由 pcall 保证恢复单列后再抛错。
     -- MUAI_UPDATE_CHANNELS_SETTINGS_BEGIN
     M.DrawUpdateBranchSettings()
@@ -609,7 +639,7 @@ local drawBaseSettingTab = function(M)
     GUI:Separator(); GUI:Dummy(0, 0); indent()
     GUI:AlignFirstTextHeightToWidgets()
     if clicked('恢复本页默认设置', 310, 35) then
-        M.ShowMsgUI(1, {'恢复默认操作不可逆，确定吗？'}, M.LoadDefWithOutRaidSetting)
+        M.ShowMsgUI(1, {'恢复默认操作不可逆, 确定吗?'}, M.LoadDefWithOutRaidSetting)
     end
 end
 
@@ -826,7 +856,7 @@ end
 local m11sNotes = {
     '   请注意: 绘图包含全部机制, 为防止花眼',
     '   建议使用时请注意关闭其他绘图, 并将地',
-    '   图ID 1325 添加到屏蔽黑名单！',
+    '   图ID 1325 添加到屏蔽黑名单!',
 }
 local m12sNotes = {
     '  添加一些额外的绘图, 包括:',
@@ -843,7 +873,7 @@ local m12sFaceOptions = {'传统', 'UpTime', '一字', 'MMW'}
 local m12sMethodOptions = {'盗火改', 'NOCCHH'}
 local m12sToggles = {
     {'M12SAutoFace2', '本体2运自动面向正上'},
-    {'M12SP2is13', '本体3运1|3分组撞球（仅奶妈有用）'},
+    {'M12SP2is13', '本体3运1|3分组撞球(仅奶妈有用)'},
 }
 
 local function notes(messages)
@@ -881,12 +911,12 @@ local function drawSavage(M)
         sameLine(0, 15)
         if face then setChoice(tools, main, 'M12SAutoFaceType', '##FaceType', m12sFaceOptions, 80) end
         for _, row in ipairs(m12sToggles) do checkbox(main, row[1], row[2]) end
-        GUI:AlignFirstTextHeightToWidgets(); GUI:Text('本体4运打法：'); sameLine(0, 45)
+        GUI:AlignFirstTextHeightToWidgets(); GUI:Text('本体4运打法: '); sameLine(0, 45)
         setChoice(tools, main, 'M12SP4Type', '##M12SP4Type', m12sMethodOptions, 80)
         checkbox(main, 'M12SP4UpTime', '近战优化')
         sameLine(); GUI:Dummy(6, 0); sameLine(0, 36)
         if checkbox(main, 'M12SP4SendMacro', '发宏') then
-            GUI:TextColored(1, 0, 0, 1, '   注意：宏的很快, 有被看出开了的风险！')
+            GUI:TextColored(1, 0, 0, 1, '   注意: 宏的很快, 有被看出开了的风险!')
         end
         if checkbox(main, 'M12SExDraw', '追加绘图') then notes(m12sNotes) end
         GUI:Unindent()
@@ -896,9 +926,9 @@ end
 
 local merchantToggles = {
     {'MerchantDraw', '开启绘图##Merchant'},
-    {'MerchantGuide', '开启指路##Merchant', '  注意：唯一解机制的指路无法关闭！'},
+    {'MerchantGuide', '开启指路##Merchant', '  注意: 唯一解机制的指路无法关闭!'},
     {'MerchantAimTool', '老1强制移动目标箭头##Merchant'},
-    {'MerchantLockFace', '老1强制移动自动面向##Merchant', '  需要严格站在指路位置圈内！'},
+    {'MerchantLockFace', '老1强制移动自动面向##Merchant', '  需要严格站在指路位置圈内!'},
 }
 
 local function drawMerchant(main)
@@ -910,7 +940,7 @@ local function drawMerchant(main)
     end
     GUI:Indent()
     local enabled = checkbox(main, 'Merchant', '全局开关##Merchant')
-    GUI:TextColored(0, 1, 0, 1, '  攻略：MMW全2，如攻略不同建议关闭指路')
+    GUI:TextColored(0, 1, 0, 1, '  攻略: MMW全2, 如攻略不同建议关闭指路')
     GUI:Separator()
     if enabled then
         for index, row in ipairs(merchantToggles) do
@@ -920,7 +950,7 @@ local function drawMerchant(main)
                     GUI:TextColored(1, 0, 1, 1, '  黑名单, 并停用Anyone全局')
                     sameLine(); GUI:TextColored(1, 1, 0, 1, '[AMT]')
                     sameLine(); GUI:TextColored(1, 0, 1, 1, '开头全部')
-                    GUI:TextColored(1, 0, 1, 1, '  ArgusDraws+用户请一定关闭加亮！')
+                    GUI:TextColored(1, 0, 1, 1, '  ArgusDraws+用户请一定关闭加亮!')
                 elseif row[3] then
                     GUI:TextColored(1, 0, 1, 1, row[3])
                 end
@@ -985,7 +1015,7 @@ local drawRaidSettingTab = function(M)
     flushAccordion(fruGroup)
     flushAccordion(dmuGroup)
     -- 页首说明：自己按正文栏宽度断行（见 drawWrapText），窗口变窄变宽都不会截句、也不会把标点甩到行首
-    GUI:Text('注意事项：')
+    GUI:Text('注意事项: ')
     drawWrapText('  部分副本需要继承时间轴或者全局轴, 详情请到下方副本设置中查看.')
     drawWrapText('  没有时间轴的属于插件实现, 不需要继承!')
     drawWrapText('  插件实现的如果你想关闭, 到下方对应副本中关闭即可.')
@@ -1018,7 +1048,7 @@ local function applyWalking(M, value)
     if value ~= gDevHackRunningSpeed
             and setSpeed(1, value, gDevHackBackwardsSpeed, gDevHackStrafeSpeed, gDevHackWalkingSpeed) then
         gDevHackRunningSpeed = value
-        M.InfoNoLog('移动速度修改为：' .. value)
+        M.InfoNoLog('移动速度修改为: ' .. value)
     end
 end
 
@@ -1050,7 +1080,7 @@ local function applyMount(M, value)
     if value ~= gDevHackMountRunningSpeed
             and setSpeed(2, value, gDevHackMountBackwardsSpeed, gDevHackMountStrafeSpeed, gDevHackMountWalkingSpeed) then
         gDevHackMountRunningSpeed = value
-        M.InfoNoLog('地面坐骑速度修改为：' .. value)
+        M.InfoNoLog('地面坐骑速度修改为: ' .. value)
     end
 end
 
@@ -1061,9 +1091,9 @@ local function restoreMount()
 end
 
 local hackRows = {
-    {'SpeedHack', '##hackSpeed', '   移动速度作弊： ', '应用移动', '还原移动', applyWalking, restoreWalking},
-    {'HackZoom', '##hackZoom', '   最大视距作弊： ', '应用视距', '还原视距', applyZoom, restoreZoom},
-    {'MountSpeedHack', '##hackMountSpeed', '   地面坐骑速度： ', '应用坐骑', '还原坐骑', applyMount, restoreMount},
+    {'SpeedHack', '##hackSpeed', '   移动速度作弊: ', '应用移动', '还原移动', applyWalking, restoreWalking},
+    {'HackZoom', '##hackZoom', '   最大视距作弊: ', '应用视距', '还原视距', applyZoom, restoreZoom},
+    {'MountSpeedHack', '##hackMountSpeed', '   地面坐骑速度: ', '应用坐骑', '还原坐骑', applyMount, restoreMount},
 }
 local function numeric(value)
     local number = tonumber(value)
@@ -1094,11 +1124,11 @@ local drawToolsTab = function(M)
     if replace ~= main.AttackRangeReplace then
         local settings = MoogleTelegraphs and MoogleTelegraphs.Settings
         if replace and not settings then
-            M.InfoNoLog('接管攻击距离显示需要先加载 MoogleTelegraphs。')
+            M.InfoNoLog('接管攻击距离显示需要先加载 MoogleTelegraphs.')
         else
             main.AttackRangeReplace = replace
             if settings then settings.DrawAttackRange = not replace end
-            M.InfoNoLog(replace and '已接管攻击范围显示。' or '已取消接管攻击范围显示。')
+            M.InfoNoLog(replace and '已接管攻击范围显示.' or '已取消接管攻击范围显示.')
         end
     end
     if main.AttackRangeHelper then
@@ -1133,7 +1163,7 @@ local function developerView(M)
         if clicked('取消视角', 280, 20) then
             dev.JobView = false
             M.GetSelfPos()
-            M.InfoNoLog('退出视角调试, 视角还原到：' .. (M.SelfPos or '等待玩家'))
+            M.InfoNoLog('退出视角调试, 视角还原到: ' .. (M.SelfPos or '等待玩家'))
         end
         return
     end
@@ -1143,13 +1173,13 @@ local function developerView(M)
     sameLine(0, 50)
     if clicked('开始', 120, 20) then
         if not M.SelfPos then
-            M.ShowMsgUI(3, {'当前没有加入小队！'})
+            M.ShowMsgUI(3, {'当前没有加入小队!'})
         elseif not table.contains(M.JobPosName, dev.ViewedJob) then
-            M.ShowMsgUI(3, {'填写有误！请重新填写'})
+            M.ShowMsgUI(3, {'填写有误!请重新填写'})
         else
             dev.JobView = true
             M.GetSelfPos()
-            M.InfoNoLog('进入视角调试模式, 当前视角：' .. (M.SelfPos or '等待玩家'))
+            M.InfoNoLog('进入视角调试模式, 当前视角: ' .. (M.SelfPos or '等待玩家'))
         end
     end
 end
@@ -1185,7 +1215,7 @@ end
 
 local drawDeveloperTab = function(M)
     indent()
-    GUI:TextColored(1, 0, 0, 1, '※本页内容为开发工具，请勿乱动！')
+    GUI:TextColored(1, 0, 0, 1, '※本页内容为开发工具, 请勿乱动!')
     GUI:Separator(); GUI:Dummy(0, 0)
     developerView(M)
     GUI:Separator(); GUI:Dummy(0, 0); GUI:BulletText('调试')
@@ -1200,7 +1230,7 @@ local drawDeveloperTab = function(M)
         if type(M.RequestReloadGuide) == 'function' then
             M.RequestReloadGuide()
         else
-            M.ShowMsgUI(3, {'当前根入口版本较旧，请使用 Minion 的 Reload 完成重载。'})
+            M.ShowMsgUI(3, {'当前根入口版本较旧, 请使用 Minion 的 Reload 完成重载.'})
         end
     end
     GUI:Dummy(6, 0); indent()
@@ -1245,7 +1275,7 @@ end
 -- 三个外链入口原来是公共区里的三行字+按钮，新版外观收进左侧导航底部
 local function openFeedbackGroup(M)
     closeLinkHandle(M, 'QQ群', io.popen('start "" "https://qm.qq.com/q/BGzv02jsiI"'))
-    M.InfoNoLog('加群答案为：MuAiCore(注意大小写)<se.1>')
+    M.InfoNoLog('加群答案为: MuAiCore(注意大小写)<se.1>')
 end
 
 local function openHomepage(M)
@@ -1263,8 +1293,19 @@ end
 local COMMON_TEXT = HINT_TEXT
 local COMMON_BTN_W, COMMON_BTN_H = 120, 18
 
-local function commonLine(text)
+-- 底部公共区的缩进：标题「版本信息」与左栏「查看日志」文字左对齐，下面的数据行再缩进 1 个汉字
+local function footerIndent(M, sub)
+    local ui = M and M.MainUI
+    local px = sub and ui and ui.footerSubIndent or ui and ui.footerIndent
+    if type(px) == 'number' and px > 0 then
+        GUI:Dummy(px, 0)
+        GUI:SameLine(0, 0)
+    end
     GUI:AlignFirstTextHeightToWidgets()
+end
+
+local function commonLine(M, text, sub)
+    footerIndent(M, sub)
     GUI:TextColored(COMMON_TEXT[1], COMMON_TEXT[2], COMMON_TEXT[3], 1, text)
 end
 
@@ -1272,7 +1313,10 @@ end
 local drawCommon = function(M)
     GUI:Dummy(0, 1)
     GUI:Separator()
-    commonLine(' 版本信息')
+    -- 版本信息行上方再留 3px 空白，和横线拉开一点距离
+    GUI:SetCursorPosY(GUI:GetCursorPosY() + 3)
+    footerIndent(M)
+    GUI:TextColored(COMMON_TEXT[1], COMMON_TEXT[2], COMMON_TEXT[3], 1, '版本信息')
     -- MUAI_UPDATE_CHANNELS_STATUS_BEGIN
     if type(M.DrawUpdateBranchStatus) == 'function' then
         M.DrawUpdateBranchStatus()
@@ -1281,22 +1325,26 @@ local drawCommon = function(M)
     -- MUAI_UPDATE_CHANNELS_STATUS_END
     if M.LatestVer == nil then
         if M.VersionState == 'checking' then
-            commonLine('   正在检查在线版本，请稍候…')
-            commonLine('   失败会自动重试两次。')
+            commonLine(M, '正在检查在线版本, 请稍候...', true)
+            commonLine(M, '失败会自动重试两次.', true)
         else
-            GUI:TextColored(1, 1, 0, 1, '   获取在线版本信息失败！请检查网络状态，')
-            GUI:TextColored(1, 1, 0, 1, '   或点击上方链接查看版本状态！')
+            footerIndent(M, true)
+            GUI:TextColored(1, 1, 0, 1, '获取在线版本信息失败!请检查网络状态, ')
+            footerIndent(M, true)
+            GUI:TextColored(1, 1, 0, 1, '或点击上方链接查看版本状态!')
         end
-        GUI:AlignFirstTextHeightToWidgets()
-        commonLine('                      ver.' .. M.VERSION .. ' ')
+        footerIndent(M, true)
+        GUI:TextColored(COMMON_TEXT[1], COMMON_TEXT[2], COMMON_TEXT[3], 1, 'ver.' .. M.VERSION)
         sameLine(footerRight - 120, 0)
         if clicked('尝试检查版本', 120, COMMON_BTN_H) then
             M.CheckVersion()
         end
     else
         if M.LatestVer > M.VERSION then
-            GUI:TextColored(0, 1, 0, 1, '  有新的版本: ver.' .. M.LatestVer .. '   当前版本: ver.' .. M.VERSION)
-            GUI:TextColored(1, 1, 0, 1, '  提示：如无法正常更新，请点击上方链接手动覆盖！')
+            footerIndent(M, true)
+            GUI:TextColored(0, 1, 0, 1, '有新的版本: ver.' .. M.LatestVer .. '   当前版本: ver.' .. M.VERSION)
+            footerIndent(M, true)
+            GUI:TextColored(1, 1, 0, 1, '提示: 如无法正常更新, 请点击上方链接手动覆盖!')
             -- 更新按钮单独一行右对齐，跟公共区其它按钮同一条右边缘
             GUI:Dummy(0, 0)
             sameLine(footerRight - 200, 0)
@@ -1308,8 +1356,8 @@ local drawCommon = function(M)
                 end
             end
         else
-            GUI:AlignFirstTextHeightToWidgets()
-            GUI:TextColored(0, 1, 0, 1, '   当前已是最新版本: ver.' .. M.VERSION .. '   ')
+            footerIndent(M, true)
+            GUI:TextColored(0, 1, 0, 1, '当前已是最新版本: ver.' .. M.VERSION .. '   ')
             sameLine(footerRight - 100, 0)
             if clicked('检查更新', 100, COMMON_BTN_H) then
                 M.CheckVersion()
@@ -1320,14 +1368,19 @@ end
 
 -- 带图标的按钮：Button 的 label 走 '##' 当纯点击区，图标和文字按屏幕坐标自己画。
 -- 这样图标才能和文字一样在按钮里垂直居中（宿主按钮的文字是固定居中的，没法在里面塞图）。
-local function iconButton(id, text, iconName, width, height, iconSize, iconPad, r, g, b)
+local function iconButton(id, text, iconName, width, height, iconSize, iconPad, r, g, b, darkIcon, border)
     local sx, sy = GUI:GetCursorScreenPos()
     GUI:Button('##' .. id, width, height)
     local clickedNow = GUI:IsItemClicked(0)
     if type(sx) == 'number' and type(sy) == 'number' then
+        -- 按钮描边：圆角跟 FrameRounding(6) 对齐，1px 线贴在按钮矩形外沿
+        if border then
+            GUI:AddRect(sx, sy, sx + width, sy + height,
+                    GUI:GetColorU32(border[1], border[2], border[3], border[4] or 1), 6)
+        end
         local iconX = sx + iconPad
         local iconY = sy + math.floor((height - iconSize) * 0.5)
-        GUI:AddImage(navIconFile(iconName), iconX, iconY, iconX + iconSize, iconY + iconSize)
+        GUI:AddImage(navIconFile(iconName, darkIcon), iconX, iconY, iconX + iconSize, iconY + iconSize)
         -- 15 是这套字体的墨迹高；AddText 的锚点比墨迹顶略高，+1 之后才真正落在框内居中
         GUI:AddText(iconX + iconSize + ICON_TEXT_GAP, sy + math.floor((height - 15) * 0.5) + 1,
                 GUI:GetColorU32(r, g, b, 1), text)
@@ -1355,22 +1408,35 @@ local function drawSidebar(M, bodyH, navSX)
     local hoverBg = theme.navItemHover or {0.170, 0.185, 0.250, 1}
     local selectedBg = theme.navSelected or {0.160, 0.210, 0.500, 1}
     local navText = theme.navText or {0.760, 0.780, 0.840, 1}
+    local itemBorder = theme.navBorder or {0.330, 0.370, 0.490, 1}
+    local selectedBorder = theme.navSelectedBorder or {0.360, 0.500, 0.920, 1}
+    local light = theme.light == true
     -- 行距自己用 Dummy 精确控制：宿主默认 ItemSpacing.y 会让每个按钮下面再空一截，
     -- 那样「按钮 + Dummy(间距)」实际间隔是 2*ItemSpacing + 间距，看着比设定值大一倍
     GUI:PushStyleVar(GUI.StyleVar_ItemSpacing, 0, 0)
     local btnW = navButtonWidth(navSX)
+    -- 选中项悬浮时不再套用普通项的高亮色（白底主题下普通项 hover 是浅灰，会把白字淹没），
+    -- 只在选中底色上略微提亮，保持选中态辨识度
+    local selectedHoverBg = {
+        selectedBg[1] + (1 - selectedBg[1]) * 0.10,
+        selectedBg[2] + (1 - selectedBg[2]) * 0.10,
+        selectedBg[3] + (1 - selectedBg[3]) * 0.10,
+        selectedBg[4],
+    }
     local picked, current
     for index, tab in ipairs(tabs.tabs) do
         local selected = tab.isselected
         if selected then current = index end
         local bg = selected and selectedBg or itemBg
+        local hbg = selected and selectedHoverBg or hoverBg
         GUI:PushStyleColor(GUI.Col_Button, bg[1], bg[2], bg[3], bg[4])
-        GUI:PushStyleColor(GUI.Col_ButtonHovered, hoverBg[1], hoverBg[2], hoverBg[3], hoverBg[4])
-        GUI:PushStyleColor(GUI.Col_ButtonActive, hoverBg[1], hoverBg[2], hoverBg[3], hoverBg[4])
+        GUI:PushStyleColor(GUI.Col_ButtonHovered, hbg[1], hbg[2], hbg[3], hbg[4])
+        GUI:PushStyleColor(GUI.Col_ButtonActive, hbg[1], hbg[2], hbg[3], hbg[4])
         local tr, tg, tb = navText[1], navText[2], navText[3]
         if selected then tr, tg, tb = 1, 1, 1 end
         local hit = iconButton(tab.selected.name, tab.selected.name, navIcons[index] or 'Jobs',
-                btnW, NAV_ITEM_H, NAV_ICON, NAV_ICON_PAD, tr, tg, tb)
+                btnW, NAV_ITEM_H, NAV_ICON, NAV_ICON_PAD, tr, tg, tb, light and not selected,
+                selected and selectedBorder or itemBorder)
         GUI:PopStyleColor(); GUI:PopStyleColor(); GUI:PopStyleColor()
         if hit then picked = index end
         GUI:Dummy(0, NAV_ITEM_GAP)
@@ -1390,11 +1456,18 @@ local function drawSidebar(M, bodyH, navSX)
     local bottomY = (bodyH or BODY_H_DEFAULT) - NAV_PAD - quickTotal
     if GUI:GetCursorPosY() < bottomY then GUI:SetCursorPosY(bottomY) end
     for index, entry in ipairs(quick) do
+        -- 记录快捷入口按钮的实际屏幕左缘，底部「版本信息」按它与「查看日志」按钮左对齐
+        if index == 1 then
+            local qsx = GUI:GetCursorScreenPos()
+            if type(qsx) == 'number' then
+                M.MainUI.quickLeftX = qsx
+            end
+        end
         GUI:PushStyleColor(GUI.Col_Button, itemBg[1], itemBg[2], itemBg[3], itemBg[4])
         GUI:PushStyleColor(GUI.Col_ButtonHovered, hoverBg[1], hoverBg[2], hoverBg[3], hoverBg[4])
         GUI:PushStyleColor(GUI.Col_ButtonActive, hoverBg[1], hoverBg[2], hoverBg[3], hoverBg[4])
         local hit = iconButton(entry[1], entry[1], quickIcons[index] or 'Log',
-                btnW, QUICK_ITEM_H, QUICK_ICON, QUICK_ICON_PAD, navText[1], navText[2], navText[3])
+                btnW, QUICK_ITEM_H, QUICK_ICON, QUICK_ICON_PAD, navText[1], navText[2], navText[3], light, itemBorder)
         GUI:PopStyleColor(); GUI:PopStyleColor(); GUI:PopStyleColor()
         if hit then entry[2](M) end
         if index < #quick then GUI:Dummy(0, QUICK_ITEM_GAP) end
@@ -1481,7 +1554,7 @@ local function drawMainWindow(M, renderers, footer)
         -- 和左右两栏一样的顶部占位，三栏首行齐平
         GUI:Dummy(0, COLUMN_PAD_TOP)
         if M.RaidLoadFailures and #M.RaidLoadFailures > 0 then
-            GUI:TextWrapped('副本脚本加载失败：' .. table.concat(M.RaidLoadFailures, '、'))
+            GUI:TextWrapped('副本脚本加载失败: ' .. table.concat(M.RaidLoadFailures, ', '))
             if GUI:Button('重新加载副本脚本') then M.LoadRaidScripts(true) end
         end
         local draw = renderers[tabindex]
@@ -1552,13 +1625,29 @@ local function drawMainWindow(M, renderers, footer)
         -- 落在正文列/第三栏的右缘上，和左边贴边的文字左右对称，不会右边空一截
         local footerBase = winW - 8
         local footerTopY = GUI:GetCursorPosY()
+        -- 底部文字缩进：和左栏快捷入口按钮（「查看日志」）左缘对齐，数据行再多缩进一个汉字
+        local footerCurX = GUI:GetCursorScreenPos()
+        local footerIndentPx = 0
+        if type(footerCurX) == 'number' then
+            local quickLeftX = M.MainUI.quickLeftX
+            if type(quickLeftX) ~= 'number' and type(navSX) == 'number' then
+                quickLeftX = navSX
+            end
+            if type(quickLeftX) == 'number' then
+                footerIndentPx = math.max(0, quickLeftX - footerCurX)
+            end
+        end
+        local footerCharW = tonumber(GUI:CalcTextSize('中')) or 15
+        M.MainUI.footerIndent = footerIndentPx
+        -- CalcTextSize 的字宽比实际墨迹宽略大（含字距），直接加整宽视觉上会超过 1 个汉字，按 0.75 折算
+        M.MainUI.footerSubIndent = footerIndentPx + math.floor(footerCharW * 0.75 + 0.5)
         local panelRightSaved = M.MainUI.panelRight
         M.MainUI.panelRight = footerBase
         footerRight = footerBase
         footer(M)
         -- 最下方的空白：内容内边距在 Begin 期是 0，原本自动的 8px 底边距没了，
         -- 这里补回来（WIN_PAD + 3），窗口底部才和以前一样不至于贴着按钮被裁掉
-        GUI:Dummy(0, WIN_PAD + 3)
+        GUI:Dummy(0, WIN_PAD)
         footerRight = PANEL_RIGHT
         M.MainUI.panelRight = panelRightSaved
         -- 实测这一帧除正文栏以外的固定高度，下一帧用它给正文栏算可用高度（整窗不超 MAX_WIN_H）。

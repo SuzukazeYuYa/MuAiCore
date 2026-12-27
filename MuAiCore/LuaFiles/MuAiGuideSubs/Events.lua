@@ -188,7 +188,7 @@ Events.init = function(M)
         end
         if TimeSince(retry.startedAt) >= partyLoadRetryTimeout then
             partyLoadRetry = nil
-            local msg = ('小队职能初始化超时，已识别 %d/%d 人，请重新加载小队列表。'):format(retry.count, expected)
+            local msg = ('小队职能初始化超时, 已识别 %d/%d 人, 请重新加载小队列表.'):format(retry.count, expected)
             M.LogOnce('Events', 'party_load_retry_timeout_' .. tostring(mapId),
                     msg, { mapId = mapId, count = retry.count, expected = expected })
             M.InfoNoLog(msg)
@@ -237,10 +237,10 @@ Events.init = function(M)
         if isDrawBlackListOn() then
             if previousMap ~= Player.localmapid then
                 if table.contains(M.Config.Main.DrawBlackList, Player.localmapid) then
-                    M.InfoNoLog("进入绘制黑名单区域，MoogleTelegraphs的[敌人范围]已关闭。")
+                    M.InfoNoLog("进入绘制黑名单区域, MoogleTelegraphs的[敌人范围]已关闭.")
                     MoogleTelegraphs.Settings.DrawEnemyAoE = false
                 elseif table.contains(M.Config.Main.DrawBlackList, previousMap) then
-                    M.InfoNoLog("离开绘制黑名单区域，MoogleTelegraphs的[敌人范围]已开启。")
+                    M.InfoNoLog("离开绘制黑名单区域, MoogleTelegraphs的[敌人范围]已开启.")
                     MoogleTelegraphs.Settings.DrawEnemyAoE = true
                 end
             end
@@ -256,7 +256,7 @@ Events.init = function(M)
                     and MoogleTelegraphs.Settings.DrawEnemyAoE == false
             then
                 MoogleTelegraphs.Settings.DrawEnemyAoE = true
-                M.Info("当前已由MuAiCore管理莫古力敌人范围开关，检测MoogleTelegraphs的[敌人范围]被关闭，已将其恢复到开启状态。")
+                M.Info("当前已由MuAiCore管理莫古力敌人范围开关, 检测MoogleTelegraphs的[敌人范围]被关闭, 已将其恢复到开启状态.")
             end
         end
     end

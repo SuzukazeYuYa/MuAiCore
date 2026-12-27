@@ -57,10 +57,17 @@ DefaultJobsUI.drawPane = function(M, listWidth, listHeight)
     -- 宽度也和传入值对不上，在这一栏里怎么算都居中不了；BeginChild 的矩形就是传入的宽高。
     -- 顺带推一套滚动条配色，默认滚动条底和栏底几乎同色，滚起来看不出来。
     GUI:PushStyleVar(GUI.StyleVar_WindowPadding, 4, 4)
-    GUI:PushStyleColor(GUI.Col_ScrollbarBg, 0.10, 0.11, 0.14, 1)
-    GUI:PushStyleColor(GUI.Col_ScrollbarGrab, 0.40, 0.43, 0.52, 1)
-    GUI:PushStyleColor(GUI.Col_ScrollbarGrabHovered, 0.50, 0.54, 0.64, 1)
-    GUI:PushStyleColor(GUI.Col_ScrollbarGrabActive, 0.60, 0.65, 0.76, 1)
+    -- 滚动条颜色取调色板（跟随主题），默认主题下仍是原来那套灰蓝
+    local theme = (M.UITool and M.UITool.Theme) or {}
+    local function sc(key, r, g, b) return theme[key] or { r, g, b } end
+    local sbBg = sc('listScrollBg', 0.10, 0.11, 0.14)
+    local sbGrab = sc('listScrollGrab', 0.40, 0.43, 0.52)
+    local sbHover = sc('scrollGrabHovered', 0.50, 0.54, 0.64)
+    local sbActive = sc('scrollGrabActive', 0.60, 0.65, 0.76)
+    GUI:PushStyleColor(GUI.Col_ScrollbarBg, sbBg[1], sbBg[2], sbBg[3], 1)
+    GUI:PushStyleColor(GUI.Col_ScrollbarGrab, sbGrab[1], sbGrab[2], sbGrab[3], 1)
+    GUI:PushStyleColor(GUI.Col_ScrollbarGrabHovered, sbHover[1], sbHover[2], sbHover[3], 1)
+    GUI:PushStyleColor(GUI.Col_ScrollbarGrabActive, sbActive[1], sbActive[2], sbActive[3], 1)
     -- 列表被裁掉时仍要配对结束子窗口。绘制失败也先恢复外栏的样式，再交给主窗口记录。
     local visible = GUI:BeginChild('##DefaultJobs', listW, listHeight, true, 0)
     local ok, result = true, nil

@@ -104,7 +104,7 @@ MultiGuide.init = function(M)
         local player = M.Party and M.Party[playerJob]
         if not player or player.id == nil then return end
         playerData[player.id] = selectedPlayer(player)
-        M.InfoNoLog(string.format('已经将[%s]加入到指导列表。', tostring(player.name)))
+        M.InfoNoLog(string.format('已经将[%s]加入到指导列表.', tostring(player.name)))
         M.MultiGuide.RefreshDic()
     end
 
@@ -114,7 +114,7 @@ MultiGuide.init = function(M)
         local player = M.Party and M.Party[playerJob]
         if not player or player.id == nil then return end
         playerData[player.id] = nil
-        M.InfoNoLog(string.format('已经将[%s]从指导列表中移除。', tostring(player.name)))
+        M.InfoNoLog(string.format('已经将[%s]从指导列表中移除.', tostring(player.name)))
         M.MultiGuide.RefreshDic()
     end
 

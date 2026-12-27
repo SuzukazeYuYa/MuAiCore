@@ -67,9 +67,9 @@ end
 
 ---@param M MuAiGuide
 FruFastCfg.init = function(M)
-    M.FastFruMgl = function() applyPreset(M, mgl, '已切换为莫古力&MMW攻略默认配置。') end
-    M.FastFruJapanConfig = function() applyPreset(M, japan, '已切换为日基攻略默认配置。') end
-    M.FastFruMLM = function() applyPreset(M, mlm, '已切换到莫灵喵默认设置，请根据组内情况调整可选配置。') end
+    M.FastFruMgl = function() applyPreset(M, mgl, '已切换为莫古力&MMW攻略默认配置.') end
+    M.FastFruJapanConfig = function() applyPreset(M, japan, '已切换为日基攻略默认配置.') end
+    M.FastFruMLM = function() applyPreset(M, mlm, '已切换到莫灵喵默认设置, 请根据组内情况调整可选配置.') end
 end
 
 return FruFastCfg

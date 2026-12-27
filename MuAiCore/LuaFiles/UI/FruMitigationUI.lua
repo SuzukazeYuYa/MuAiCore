@@ -23,16 +23,16 @@ local defaults = {
 }
 local extras = { [20] = 'melee_monkEx.lua', [39] = 'melee_reaperEx.lua', [35] = 'magic_redmEx.lua', [42] = 'magic_pcmEx.lua' }
 local timelines = {
-    [19] = ' 请继承时间轴：\n   1.Jackpot\\fru-Tank-Self-Pld\n   2.Jackpot\\fru-Tank-Team',
-    [32] = ' 请继承时间轴：\n   1.Jackpot\\fru-Tank-Self-Drk\n   2.Jackpot\\fru-Tank-Team',
-    tank = ' 请继承时间轴：\n   暂不支持，有能力请自行开发',
-    melee = ' 请继承时间轴：MuAi\\MuAiMitigationMeleeFru',
-    range = ' 请继承时间轴：MuAi\\MuAiMitigationRangeFru',
-    magic = ' 请继承时间轴：MuAi\\MuAiMitigationMagicFru',
+    [19] = ' 请继承时间轴: \n   1.Jackpot\\fru-Tank-Self-Pld\n   2.Jackpot\\fru-Tank-Team',
+    [32] = ' 请继承时间轴: \n   1.Jackpot\\fru-Tank-Self-Drk\n   2.Jackpot\\fru-Tank-Team',
+    tank = ' 请继承时间轴: \n   暂不支持, 有能力请自行开发',
+    melee = ' 请继承时间轴: MuAi\\MuAiMitigationMeleeFru',
+    range = ' 请继承时间轴: MuAi\\MuAiMitigationRangeFru',
+    magic = ' 请继承时间轴: MuAi\\MuAiMitigationMagicFru',
 }
 local credits = {
-    { '构思&方案：', 'Jackpot、CatZ' }, { 'UI：', 'MuAi' },
-    { '坦克减伤：', 'Jackpot' }, { 'DPS减伤：', 'MuAi' },
+    { '构思&方案: ', 'Jackpot, CatZ' }, { 'UI: ', 'MuAi' },
+    { '坦克减伤: ', 'Jackpot' }, { 'DPS减伤: ', 'MuAi' },
 }
 
 local function jobRole(M, job)
@@ -115,9 +115,9 @@ local function drawTeam(M, state, cfg, role, skills)
     end
     GUI:Separator()
     GUI:PushTextWrapPos(0)
-    GUI:TextColored(1, 0, 0, 1, '※请谨慎使用，慎防挂友认亲！')
-    GUI:TextColored(1, 0, 0, 1, '※默语默认打钩，此状态下发送到默语，可以复制出去做宏。')
-    GUI:TextColored(1, 0, 0, 1, '※默语取消打钩，则直接发送到小队频道！（慎用）')
+    GUI:TextColored(1, 0, 0, 1, '※请谨慎使用, 慎防挂友认亲!')
+    GUI:TextColored(1, 0, 0, 1, '※默语默认打钩, 此状态下发送到默语, 可以复制出去做宏.')
+    GUI:TextColored(1, 0, 0, 1, '※默语取消打钩, 则直接发送到小队频道!(慎用)')
     GUI:PopTextWrapPos()
     GUI:Button('发送团队减伤', 270, 20)
     local send = GUI:IsItemClicked(0)
@@ -153,7 +153,7 @@ end
 local function drawDefaults(M, job, role)
     GUI:Separator()
     -- 普通文本（不带圆点）：和上面三个小节里的条目区分开，不再看起来像某一节的子项
-    GUI:Text('使用默认配置：')
+    GUI:Text('使用默认配置: ')
     GUI:Dummy(0, 20)
     GUI:SameLine()
     GUI:Button('清空选择', 90, 20)
@@ -193,11 +193,11 @@ local function drawContents(M, state, job, role, skills, jobName, path)
     local tool, cfg = M.UITool, M.Config.FruMitigation
     -- 内嵌进主界面正文栏后可用宽度只有三百多，长提示按窗口右边缘折行，不再被裁掉半句
     GUI:PushTextWrapPos(0)
-    GUI:TextColored(1, 0, 0, 1, '※请勿盲目勾选，需要根据技能CD情况合理设置。')
-    GUI:TextColored(1, 0, 0, 1, '※如果你使用A轴且需要本工具，那么不要继承A轴的减伤!')
-    GUI:TextColored(1, 0, 0, 1, '※需要对应的时间轴，请确认好继承自己职业的时间轴。')
+    GUI:TextColored(1, 0, 0, 1, '※请勿盲目勾选, 需要根据技能CD情况合理设置.')
+    GUI:TextColored(1, 0, 0, 1, '※如果你使用A轴且需要本工具, 那么不要继承A轴的减伤!')
+    GUI:TextColored(1, 0, 0, 1, '※需要对应的时间轴, 请确认好继承自己职业的时间轴.')
     GUI:PopTextWrapPos()
-    GUI:TextColored(1, 1, 0, 1, ' 当前职业：' .. jobName)
+    GUI:TextColored(1, 1, 0, 1, ' 当前职业: ' .. jobName)
     GUI:TextColored(1, 1, 0, 1, timelines[job] or timelines[role])
     local hasTank = role == 'tank' and type(cfg.Tank) == 'table'
     if not hasTank and state.section == 2 then state.section = 0 end
@@ -206,7 +206,7 @@ local function drawContents(M, state, job, role, skills, jobName, path)
     -- 原来压在页面最底部，长表格展开后要滚到很下面才找得到
     drawDefaults(M, job, role)
     GUI:Separator()
-    GUI:Text('配置文件工具：')
+    GUI:Text('配置文件工具: ')
     tool.DrawPresetBar(M, {
         state = state, path = path, configKey = 'FruMitigation', job = job,
         listKey = 'FruMitigationCustomList', indexKey = 'FruMitigationCustomListIndex',
@@ -257,7 +257,7 @@ function FruMitigationUI.drawInline(M)
     local player = M.MainUI and M.MainUI.open and (TensorCore and TensorCore.mGetPlayer and TensorCore.mGetPlayer() or Player)
     local job = player and player.job
     if not job then
-        GUI:Text('当前玩家尚未就绪。')
+        GUI:Text('当前玩家尚未就绪.')
         return
     end
     if M.IsHealer(job) then
@@ -268,7 +268,7 @@ function FruMitigationUI.drawInline(M)
     local role = skills and jobRole(M, job)
     local jobName = role and M.GetJobNameById(job)
     if not jobName or type(M.Config.FruMitigation) ~= 'table' then
-        GUI:Text('当前职业没有对应的减伤配置。')
+        GUI:Text('当前职业没有对应的减伤配置.')
         return
     end
     local path = M.Config.FruMitigationPath .. '\\' .. jobName

@@ -54,7 +54,7 @@ RaidMgr.init = function(M)
     --- 读取副本脚本
     M.LoadRaidScripts = function(isReload)
         if isReload and M.UpdateFilesBusy and M.UpdateFilesBusy() then
-            M.ShowMsgUI(3, { '更新进行中，完成后再重载副本脚本。' })
+            M.ShowMsgUI(3, { '更新进行中, 完成后再重载副本脚本.' })
             return false
         end
         local previousCurrent = M.CurRaidScript
@@ -154,9 +154,9 @@ RaidMgr.init = function(M)
                 }, isReload and 'reload_complete' or 'initial_complete')
         if isReload then
             if allLoaded then
-                M.InfoNoLog('重载副本脚本成功。')
+                M.InfoNoLog('重载副本脚本成功.')
             else
-                M.InfoNoLog('重载副本脚本失败，部分脚本未能正确加载。')
+                M.InfoNoLog('重载副本脚本失败, 部分脚本未能正确加载.')
             end
         end
         return allLoaded, failedFiles

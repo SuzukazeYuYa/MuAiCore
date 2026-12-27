@@ -183,7 +183,7 @@ FruMitigCfg.init = function(M)
 
     mitigation.LoadDefaultByName = function(fileName)
         local preset = presets[fileName]
-        if not preset then M.InfoNoLog('读取默认配置失败，已关闭全部开关。') end
+        if not preset then M.InfoNoLog('读取默认配置失败, 已关闭全部开关.') end
         M.Config.FruMitigation = loadPreset(preset)
     end
 

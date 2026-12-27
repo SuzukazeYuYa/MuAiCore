@@ -74,8 +74,8 @@ SponsorUI.drawInline = function(M)
         GUI:TextColored(0, 1, 0, 1, '感谢支持'); GUI:SameLine()
         GUI:TextColored(1, 1, 0, 1, '(不分先后)')
         tools.WithColumns(3, 'SponsorList', false, drawGrid, sponsorRows)
-        local sponsorTip = M.SponsorState == 'loading' and '   正在获取最新赞助名单…'
-                or (M.SponsorState == 'fail' and '   在线名单获取失败，当前为本地名单，稍后自动重试' or nil)
+        local sponsorTip = M.SponsorState == 'loading' and '   正在获取最新赞助名单...'
+                or (M.SponsorState == 'fail' and '   在线名单获取失败, 当前为本地名单, 稍后自动重试' or nil)
         if sponsorTip then GUI:TextColored(1, 1, 0, 1, sponsorTip) end
         GUI:Dummy(0, 4)
         GUI:TextColored(1, 0, 0, 1, '注意:赞助仅代表您个人支持本插件, 无任何特殊权限')

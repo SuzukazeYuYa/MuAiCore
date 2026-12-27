@@ -38,7 +38,7 @@ local windows = {
     DmuDpsUI = {
         title = 'Dmu Mitigation Setting', config = 'DmuDpsCfg',
         help = {
-            '本插件暂时仅提供UI控制，本人未制作相关减伤轴,',
+            '本插件暂时仅提供UI控制, 本人未制作相关减伤轴,',
             '有需要可以自行制作, 或使用其他人做好的时间轴, ',
             '本插件将尽可能的提供技术支持!',
         },
@@ -244,7 +244,7 @@ function DmuMitigationUI.init(M)
         local job = player and player.job
         local skill, tank = job and skills[job], window.tank
         if not skill or (tank and not M.IsTank(job)) or (not tank and not M.IsDps(job)) then
-            GUI:Text(tank and '当前职业没有 CatZ 坦克减伤配置。' or '当前职业没有妖星减伤配置。')
+            GUI:Text(tank and '当前职业没有 CatZ 坦克减伤配置.' or '当前职业没有妖星减伤配置.')
             return
         end
         local paladin, ui, config = skill[3] ~= nil, M.UITool, M.Config

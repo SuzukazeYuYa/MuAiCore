@@ -102,7 +102,7 @@ end
 local function splitPositions(text)
     local values = split(text)
     if #values == 8 then return values end
-    return nil, '场地标点必须填写 8 项。'
+    return nil, '场地标点必须填写 8 项.'
 end
 
 local function csv(M, state, cfg, key, label, width, inline, id, parse)
@@ -125,20 +125,20 @@ local function button(label, width)
 end
 
 local defaultExplain = table.concat({
-    '1.国服野队为当前主流，细节自行查看和修改。',
-    '2.基本上mmw仅需改动P2光爆和P3地火，默认为六芒星、车头法原版。',
-    '   其他均已自动调好，不需要修改设置。',
-    '3.MLM攻略目前在适配中，大体上已经完成，如果有问题',
-    '   请反馈时候帮忙提供一个卫月回放！',
-    '4.各类繁杂的设置仅供缝合攻略使用，能不动尽量别动。',
+    '1.国服野队为当前主流, 细节自行查看和修改.',
+    '2.基本上mmw仅需改动P2光爆和P3地火, 默认为六芒星, 车头法原版.',
+    '   其他均已自动调好, 不需要修改设置.',
+    '3.MLM攻略目前在适配中, 大体上已经完成, 如果有问题',
+    '   请反馈时候帮忙提供一个卫月回放!',
+    '4.各类繁杂的设置仅供缝合攻略使用, 能不动尽量别动.',
 }, '\n')
 
 local function defaults(M)
-    GUI:TextColored(1, 1, 0, 1, '※以下为默认值，多打法部分需自调')
+    GUI:TextColored(1, 1, 0, 1, '※以下为默认值, 多打法部分需自调')
     -- 四个一键配置排 2×2，一行四个会把窗口撑宽
     if button('国野主流') then
         M.Config.FruCfg = M.CreateFruDefaultCfg()
-        M.InfoNoLog('已切换为国服野队主流配置，但是细节仍需检查<se.3>。')
+        M.InfoNoLog('已切换为国服野队主流配置, 但是细节仍需检查<se.3>.')
     end
     GUI:SameLine(0, 12)
     if button('日基') then M.FastFruJapanConfig() end
@@ -147,7 +147,7 @@ local function defaults(M)
     GUI:SameLine(0, 12)
     if button('莫灵喵') then M.FastFruMLM() end
     GUI:Dummy(0, 2)
-    GUI:TextColored(1, 1, 0, 1, '一键配置说明（悬停查看）')
+    GUI:TextColored(1, 1, 0, 1, '一键配置说明(悬停查看)')
     tip(defaultExplain)
 end
 
@@ -163,7 +163,7 @@ end
 local function basics(M, state, cfg)
     csv(M, state, cfg, 'JobPos', '基础八方: ', 0)
     csv(M, state, cfg, 'PosInfo', '场地标点: ', 140, false, nil, splitPositions)
-    tip('按 C 开始逆时针一周填写，共 8 项。会影响 UI 上的站位显示。')
+    tip('按 C 开始逆时针一周填写, 共 8 项.会影响 UI 上的站位显示.')
 end
 
 local function protean(M, state, cfg)
@@ -172,7 +172,7 @@ local function protean(M, state, cfg)
 end
 
 local function catchTwo(M, state, cfg)
-    GUI:TextColored(0, 1, 1, 1, '※含优先级设置，如高换反着写即可')
+    GUI:TextColored(0, 1, 1, 1, '※含优先级设置, 如高换反着写即可')
     csv(M, state, cfg, 'CatchTwoUp', '上方分组: ', 100)
     csv(M, state, cfg, 'CatchTwoDown', '下方分组: ', 100)
     csv(M, state, cfg, 'CatchTwoDownFall', '需要换位时: ', 60)
@@ -192,8 +192,8 @@ local function lightFire(M, state, cfg)
     end
     if cfg.FruLightFireType == 1 then
         csv(M, state, cfg, 'FruLightFireRestPos', '闲人站位: ', 80)
-        tip(direction == 1 and '左上、右上、左下、右下分别对应几号闲人'
-                or '左上、左下、右上、右下分别对应几号闲人')
+        tip(direction == 1 and '左上, 右上, 左下, 右下分别对应几号闲人'
+                or '左上, 左下, 右上, 右下分别对应几号闲人')
     end
 end
 
@@ -265,13 +265,13 @@ end
 
 local relativityHints = { '   ※看小队列表获取优先级', '   ※日基自动摇号定优先级' }
 local apocalypseGroupHints = {
-    '   ※左右预站位，低优先级交换，含车头法', '   ※莫灵喵标记攻击左非攻击右',
-    '   ※上下预站位，高优先级交换', '   ※双分组固定站位',
+    '   ※左右预站位, 低优先级交换, 含车头法', '   ※莫灵喵标记攻击左非攻击右',
+    '   ※上下预站位, 高优先级交换', '   ※双分组固定站位',
 }
 local apocalypseHints = {
-    '   ※车头固定，其他人去下一点',
-    '   ※人群固定，车头去人群下一点',
-    '   ※地火起点固定，去自己起点最近点',
+    '   ※车头固定, 其他人去下一点',
+    '   ※人群固定, 车头去人群下一点',
+    '   ※地火起点固定, 去自己起点最近点',
 }
 
 local function relativity(M, _, cfg)
@@ -282,7 +282,7 @@ local function danceTaker(M, cfg, key)
     combo(M, cfg, key, '暗夜引导: ', 60, options.DanceTaker)
     GUI:SameLine(0, 8)
     GUI:TextColored(1, 0, 0, 1, 'T 必填')
-    tip('※T 玩家必填，其他人随意！')
+    tip('※T 玩家必填, 其他人随意!')
 end
 
 local function apocalypse(M, _, cfg)
@@ -387,12 +387,12 @@ local function crystallizeMarks(M, state, cfg)
             end
         end
     end
-    if not state.MarkInputRight then GUI:TextColored(1, 0, 0, 1, '错误，请检查填写的内容!') end
+    if not state.MarkInputRight then GUI:TextColored(1, 0, 0, 1, '错误, 请检查填写的内容!') end
 end
 
 local pickupTakes = {
-    [2] = '※科技算法已更新，兼容所有科技，无需额外设置。\n1.仅攻击 1-4，仍需保证优先级正确。\n2.三种标记，会先看BUFF，再 1左2右，不必优先级正确。',
-    [3] = '※蓝BUFF自动给自己标攻击 1~4，根据标记指路。\n※红BUFF根据优先级分左右，请保证优先级正确！',
+    [2] = '※科技算法已更新, 兼容所有科技, 无需额外设置.\n1.仅攻击 1-4, 仍需保证优先级正确.\n2.三种标记, 会先看BUFF, 再 1左2右, 不必优先级正确.',
+    [3] = '※蓝BUFF自动给自己标攻击 1~4, 根据标记指路.\n※红BUFF根据优先级分左右, 请保证优先级正确!',
 }
 
 local function crystallize(M, state, cfg)
@@ -417,10 +417,10 @@ end
 
 local function wingTower(M, state, cfg)
     if combo(M, cfg, 'DarkLightWingsType', '基本方案: ', 100) == 1 then
-        hint('  ※MT无脑去1塔对面，人群看左右刀')
+        hint('  ※MT无脑去1塔对面, 人群看左右刀')
         combo(M, cfg, 'DarkLightWingsTakeTowerType', '踩塔方案: ', 100)
     else
-        hint('  ※人群无脑下塔左，坦克拉刀保下半场')
+        hint('  ※人群无脑下塔左, 坦克拉刀保下半场')
         cfg.DarkLightWingsTakeTowerType = 1
     end
     GUI:AlignFirstTextHeightToWidgets()
@@ -432,12 +432,12 @@ local function wingTower(M, state, cfg)
         GUI:SameLine()
         if button('近战踩下塔', 110) then
             cfg.DarkLightWings = { Down = { 'D1', 'D2' }, Left = { 'H1', 'H2' }, Right = { 'D3', 'D4' } }
-            M.InfoNoLog('近战踩1塔。')
+            M.InfoNoLog('近战踩1塔.')
         end
         GUI:SameLine(0, 10)
         if button('治疗踩下塔', 110) then
             cfg.DarkLightWings = { Down = { 'H1', 'H2' }, Left = { 'D1', 'D2' }, Right = { 'D3', 'D4' } }
-            M.InfoNoLog('治疗踩1塔。')
+            M.InfoNoLog('治疗踩1塔.')
         end
         GUI:Dummy(0, 2)
     end
@@ -471,15 +471,15 @@ local function diagrams(M, _, cfg)
 end
 
 local warningLines = {
-    '一、如果你用A轴绘制',
-    ' 1.如果你开启本工具[地火]，则需要关闭A轴中984.8、1097.4、1187.6中带有[Draw]内容',
-    ' 2.如果你开启本工具[左右刀]，则需要关闭A轴中1029.9、1033.6、1147.4、1150.3 中带有[Draw]内容',
-    ' 3.如果你开启本工具[挡枪]且[非A+]，则需要关闭A轴中、1051.2~1065.6、1162.6~1177中带有[Draw]全部内容',
-    '二、如果你用NyaDraw, 地火和左右刀有重复，请酌情关闭。',
+    '一, 如果你用A轴绘制',
+    ' 1.如果你开启本工具[地火], 则需要关闭A轴中984.8, 1097.4, 1187.6中带有[Draw]内容',
+    ' 2.如果你开启本工具[左右刀], 则需要关闭A轴中1029.9, 1033.6, 1147.4, 1150.3 中带有[Draw]内容',
+    ' 3.如果你开启本工具[挡枪]且[非A+], 则需要关闭A轴中, 1051.2~1065.6, 1162.6~1177中带有[Draw]全部内容',
+    '二, 如果你用NyaDraw, 地火和左右刀有重复, 请酌情关闭.',
 }
 
 local function diagramWarnings()
-    GUI:TextColored(1, 0, 0, 1, '※重要提示(防瞎眼)※（悬停查看）')
+    GUI:TextColored(1, 0, 0, 1, '※重要提示(防瞎眼)※(悬停查看)')
     tip(table.concat(warningLines, '\n'))
 end
 
@@ -525,7 +525,7 @@ end
 local function drawContents(M, state)
     local main, cfg = M.Config.Main, M.Config.FruCfg
     main.AnyOneReactionOn = M.UITool.Checkbox('关闭一些本插件和Anyone重复功能', main.AnyOneReactionOn)
-    tip('包含: P2 滑冰瞄准器、P3 自动背对、引导灯画图')
+    tip('包含: P2 滑冰瞄准器, P3 自动背对, 引导灯画图')
     GUI:Separator()
     GUI:TextColored(1, 0, 0, 1, '※八方按 C 逆时针一周填写')
     if state.section == nil then state.section = 0 end

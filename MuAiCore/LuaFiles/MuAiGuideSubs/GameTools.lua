@@ -121,6 +121,8 @@ GameTools.init = function(M)
     end
 
     --- 读取小队列表
+    ---@return table members
+    ---@return boolean replayFallback 是否走了“分组列表只有自己”的回放兜底分支
     M.GetPartyPlayers = function()
         local curPt = TensorCore.getEntityGroupList('Party') or {}
         local members, seen = {}, {}
@@ -131,16 +133,32 @@ GameTools.init = function(M)
                 seen[id] = true
             end
         end
-        local addSelf = #curPt == 3 or #curPt == 7
-        -- 回放时宿主的分组列表可能只有自己。
+        -- 回放时宿主的分组列表可能只有自己：保持旧版的宽松收集，不校验第一个条目的 id 范围和职业，
+        -- 其余队员从 entityList('Party') 补齐（同样不限定 id 上限，避免回放演员被 validMemberId 过滤）。
         if #curPt == 1 then
-            addMember(curPt[1])
-            curPt = TensorCore.entityList('Party') or {}
+            local selfEnt = curPt[1]
+            if selfEnt ~= nil then
+                local id = selfEnt.id
+                if id == nil or not seen[id] then
+                    members[1] = selfEnt
+                    if id ~= nil then seen[id] = true end
+                end
+            end
+            for _, ent in pairs(TensorCore.entityList('Party') or {}) do
+                local id = ent and ent.id
+                if ent ~= nil and (id == nil or not seen[id])
+                        and M.IsPlayer(ent) and ent.name and ent.name ~= '' then
+                    members[#members + 1] = ent
+                    if id ~= nil then seen[id] = true end
+                end
+            end
+            return members, true
         end
+        local addSelf = #curPt == 3 or #curPt == 7
         for _, ent in pairs(curPt) do addMember(ent) end
         -- 只补到本次结果，宿主的小队列表可能被多个调用方共享。
         if addSelf then addMember(Player) end
-        return members
+        return members, false
     end
 
     local getPartyMemberKey = function(member)
@@ -310,28 +328,77 @@ GameTools.init = function(M)
         return selfPos
     end
 
+    -- 回放兜底用：本地玩家 id 可能与回放演员不一致，再按 contentid / 同名同服找自己。
+    local function matchSelfPos(party, size)
+        if not party or (size ~= 4 and size ~= 8) then return end
+        local slots = size == 4 and lightPartySlots or M.JobPosName
+        local player = M.GetPlayer()
+        if not player then return end
+        local playerId = player.id
+        local playerCid = player.contentid or player.contentID or player.contentId or player.ContentID
+        local playerName, playerHome = player.name, player.homeworld
+        local byIdentity
+        for _, slot in ipairs(slots) do
+            local member = party[slot]
+            if member then
+                if playerId ~= nil and member.id == playerId then return slot end
+                if byIdentity == nil then
+                    local cid = member.contentid or member.contentID or member.contentId or member.ContentID
+                    if playerCid ~= nil and tonumber(playerCid) ~= 0 and cid == playerCid then
+                        byIdentity = slot
+                    elseif type(playerName) == 'string' and playerName ~= '' and member.name == playerName
+                            and (playerHome == nil or member.homeworld == nil or member.homeworld == playerHome) then
+                        byIdentity = slot
+                    end
+                end
+            end
+        end
+        return byIdentity
+    end
+
     M.IsPartyReady = function(size)
-        return M.SelfPos ~= nil and M.GetPartyCnt() == size and checkedSelfPos(M.Party, size) == M.SelfPos
+        if M.SelfPos == nil or M.GetPartyCnt() ~= size then return false end
+        local pos = checkedSelfPos(M.Party, size) or matchSelfPos(M.Party, size)
+        return pos == M.SelfPos
     end
 
     M.LoadParty = function(forceReset, mapId)
         local expected = M.GetExpectedPartySize(mapId or (Player and Player.localmapid))
-        local members = M.GetPartyPlayers()
+        local members, replayFallback = M.GetPartyPlayers()
         local count = #members
         local size = expected or count
-        local restored, party
+        -- 非编成地图回放时 member 可能多于 8 个，仍按满编 8 人编队。
+        if replayFallback and expected == nil and count > 8 then size = 8 end
+        local restored, party, selfPos
         if count == size and (size == 4 or size == 8) then
             restored = forceReset ~= true and getRememberedParty(members)
             party = restored or assignParty(members)
+            selfPos = checkedSelfPos(party, size)
+            if selfPos == nil and replayFallback then selfPos = matchSelfPos(party, size) end
+        elseif replayFallback and ((size == 4 and count == 4) or (size == 8 and count >= 8)) then
+            -- 回放兜底：旧版允许成员数多于编成人数（宿主代理 + 回放演员），assignParty 只取前 size 人；
+            -- 校验失败时仍发布名单，自己找不到只影响 SelfPos，不让整份小队列表作废。
+            restored = forceReset ~= true and getRememberedParty(members)
+            party = restored or assignParty(members)
+            selfPos = checkedSelfPos(party, size) or matchSelfPos(party, size)
         end
-        local selfPos = checkedSelfPos(party, size)
+        if party ~= nil and selfPos == nil and replayFallback then
+            M.Party, M.SelfPos = party, nil
+            if restored then
+                M.Debug('复用小队列表记忆：队员和职业未变化')
+            else
+                M.RememberParty('load')
+            end
+            M.MultiGuide.onPartyChange()
+            return false, count
+        end
         if not selfPos then
             if M.Party == nil or next(M.Party) or M.SelfPos then
                 M.Party, M.SelfPos = {}, nil
                 M.MultiGuide.onPartyChange()
             end
             if forceReset or not expected then
-                M.InfoNoLog(('小队职能未就绪，已识别 %d 人。'):format(count))
+                M.InfoNoLog(('小队职能未就绪, 已识别 %d 人.'):format(count))
             end
             return false, count
         end

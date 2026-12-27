@@ -32,11 +32,11 @@ local choices = {
     eyeEffect = effectTypes,
     disType = { 'D左TH右', 'TH左D右' },
     eyeType = { '盗火固定式', '眼进人群出', '眼动人前人后', '其他(关闭)' },
-    forsakenType = { '斜点全顺', '其他（关闭）' },
+    forsakenType = { '斜点全顺', '其他(关闭)' },
     forsakenTypeStart = { '左下:4', '右下:3', '右上:2', '左上:1' },
 }
 local lockTip = '开启后会完全禁止可能会改变面向的事, \n\n约等于停手, 请谨慎使用'
-local markTip = '标记自身(随机): 龙诗同款,自动123先到先得\n\n标记全队: 如果有人噶了导致没有BUFF会不标记\n\n标记自身(优先级): 按照设置的优先级分配123, 如果有人嘎了没BUFF可能会错\n\n  举例, 假设优先级为[MT,ST,D1,D2,D3,D4,H1,H2], \n\n  1.你是D3 buff为第2目标, 且同组点名为MT,D1,D3, 此时你标记为锁链3\n\n  2.你是H1 buff为第1目标, 且同组点名为MT,H1,H2, 此时你标记为攻击2 \n\n标记全队和标记自身(优先级)共用同一套标记优先级。\n原有优先级方案不自动修正被占用的号。\n\n补位标记: 本人先不标, 等同Buff组其余人标记齐后补唯一空号。\n攻击1和2 -> 攻击3; 锁链1和3 -> 锁链2; 禁止1 -> 禁止2。\n只补本人, 不改队友标记; 缺Buff或同组标记不齐时继续等待。'
+local markTip = '标记自身(随机): 龙诗同款,自动123先到先得\n\n标记全队: 如果有人噶了导致没有BUFF会不标记\n\n标记自身(优先级): 按照设置的优先级分配123, 如果有人嘎了没BUFF可能会错\n\n  举例, 假设优先级为[MT,ST,D1,D2,D3,D4,H1,H2], \n\n  1.你是D3 buff为第2目标, 且同组点名为MT,D1,D3, 此时你标记为锁链3\n\n  2.你是H1 buff为第1目标, 且同组点名为MT,H1,H2, 此时你标记为攻击2 \n\n标记全队和标记自身(优先级)共用同一套标记优先级.\n原有优先级方案不自动修正被占用的号.\n\n补位标记: 本人先不标, 等同Buff组其余人标记齐后补唯一空号.\n攻击1和2 -> 攻击3; 锁链1和3 -> 锁链2; 禁止1 -> 禁止2.\n只补本人, 不改队友标记; 缺Buff或同组标记不齐时继续等待.'
 
 -- 行首对齐：勾选框、圆点这些"行首部件"都排在正文列左侧，文字统一落在 TEXT_X。
 -- 字号由用户系统决定，所以这些宽度都按当前字体实测，不写死像素。
@@ -168,7 +168,7 @@ local function orderState(state, source)
     end
     for _, role in ipairs(p3DefaultOrder) do addOrderRole(cache, seen, role) end
     for _, group in ipairs(cache.groups) do
-        cache.groupTips[group] = '按住拖动调整优先级；点击编辑 ' .. group .. ' 组内部顺序: '
+        cache.groupTips[group] = '按住拖动调整优先级; 点击编辑 ' .. group .. ' 组内部顺序: '
                 .. table.concat(cache.roles[group], '/')
         cache.roleTips[group] = '按住拖动调整 ' .. group .. ' 组内部优先级'
     end
@@ -307,18 +307,18 @@ local function drawP1(M, state, cfg)
     section('一神')
     cfg.Fire1Type = cfg.Fire1Type or 1
     combo(tool, cfg, 'Fire1Type', '##P1Fire1Type', ' 站位方案: ', 175,
-            '上为场地北侧安全区，下为南侧安全区。\n按击退连线分组，分摊和分散均适用。\n击退前先去接击退位置，击退后去下方安全区。\n请在开战前选择。')
+            '上为场地北侧安全区, 下为南侧安全区.\n按击退连线分组, 分摊和分散均适用.\n击退前先去接击退位置, 击退后去下方安全区.\n请在开战前选择.')
     csv(M, state, cfg, 'BeamOrder', '##BeamOrder', ' 激光站位顺序  ')
     section('二神')
     label(tool, ' 站位方案: ')
     local current = cfg.blackMudType == 2 and 3 or cfg.Line2Type
     local selected = tool.Combo('##P1Line2Type', current, choices.Line2Type, 165, #choices.Line2Type)
     if selected == 3 then cfg.blackMudType = 2 else cfg.Line2Type, cfg.blackMudType = selected, 1 end
-    tool.Tooltip('八人先C再A：两轮在离场中12米的C、A侧放泥。\n放泥后重力组回中，石头组面向Boss左MT组、右ST组分散，第二轮整体旋转半圈。\n默认预站位TN上、DPS下；实际已组成的四人组优先。\n三名受击退者去对面踩泥，原击退源留在原侧，和对面过来的三人一起踩泥。\n八层全消后结束本段指路。请在开战前选择。')
+    tool.Tooltip('八人先C再A: 两轮在离场中12米的C, A侧放泥.\n放泥后重力组回中, 石头组面向Boss左MT组, 右ST组分散, 第二轮整体旋转半圈.\n默认预站位TN上, DPS下; 实际已组成的四人组优先.\n三名受击退者去对面踩泥, 原击退源留在原侧, 和对面过来的三人一起踩泥.\n八层全消后结束本段指路.请在开战前选择.')
     section('唰啦啦传送')
     advice(' 攻略: 回转寿司, 相同buff优先正点放  ')
     checkbox(tool, cfg, 'transUnOpt', '开启近战负优化[寿司优化]##P1transUnOpt',
-            '启动后混乱在外, 睡眠在内 \n\n纯粹是特么的负优化！')
+            '启动后混乱在外, 睡眠在内 \n\n纯粹是特么的负优化!')
     section('最后雷火')
     advice(' 攻略: 固定式')
     if checkbox(tool, cfg, 'autoLookAt', '自动调整面向##P1autoLookAt') then
@@ -335,11 +335,11 @@ local function drawP2(M, _, cfg)
     advice(cfg.completeConeLeft and ' 攻略: 完全扇左钢右, 闲人随点名' or ' 攻略: 混合优化, 闲人固定')
     combo(tool, cfg, 'fixType', '##T8fixType', ' 固定方式: ', 165)
     checkbox(tool, cfg, 'completeConeLeft', '完全扇左钢右##P2CompleteConeLeft',
-            '可与职能固定或职能固定[近U]组合，保留对应的普通或近U站位。\n踩塔扇形在左、钢铁在右，闲人按最近点名分侧。\n第八轮闲人沿用第七轮左右塔分组，不等待不存在的新点名。\n优先于偶数塔上扇下钢，左右以面向Boss为准。请在开战前选择。')
+            '可与职能固定或职能固定[近U]组合, 保留对应的普通或近U站位.\n踩塔扇形在左, 钢铁在右, 闲人按最近点名分侧.\n第八轮闲人沿用第七轮左右塔分组, 不等待不存在的新点名.\n优先于偶数塔上扇下钢, 左右以面向Boss为准.请在开战前选择.')
     checkbox(tool, cfg, 'useBbyPos', 'BBY站位##P2UseBbyPos', '勾选后使用宝宝椅站位')
     if not cfg.completeConeLeft then
         checkbox(tool, cfg, 'evenConeCircle', '偶数塔上扇下钢##P2EvenConeCircle',
-                '偶数塔两边都是靠Boss扇形、靠外钢铁，不需要队伍编号标记。\n第2/6轮：同塔新点名不同留边，相同则后位换边。\n第4/8轮：同类点名按T、H、近战、远程优先分左右。\n闲人两侧接扇、对面引导分身；优先于BBY偶数站位。\n奇数塔仍按上方设置。请在开战前选择。')
+                '偶数塔两边都是靠Boss扇形, 靠外钢铁, 不需要队伍编号标记.\n第2/6轮: 同塔新点名不同留边, 相同则后位换边.\n第4/8轮: 同类点名按T, H, 近战, 远程优先分左右.\n闲人两侧接扇, 对面引导分身; 优先于BBY偶数站位.\n奇数塔仍按上方设置.请在开战前选择.')
     end
     combo(tool, cfg, 'endTower', '##endTower', ' 最后一脚: ', 120)
     section('异三角')
@@ -397,7 +397,7 @@ local function drawP4(M, _, cfg)
     local tool = M.UITool
     advice(' 攻略: 盗火, MWW, 不同的地方做了选项')
     if checkbox(tool, cfg, 'sendMacro', '发宏##p4sendMacro',
-            '在第三次大十字读条判定在小队频道发宏, \n\n发的是最终解法, 不是绿玩宏, 请谨慎使用！') then
+            '在第三次大十字读条判定在小队频道发宏, \n\n发的是最终解法, 不是绿玩宏, 请谨慎使用!') then
         checkbox(tool, cfg, 'useEcho', '不发小队而是发默语##p4useEcho', nil)
     end
     -- 这四行共用一列，标签和下拉各自对齐
@@ -424,15 +424,15 @@ local function drawP5(M, state, cfg)
     local tool = M.UITool
     section('疯狂交响曲')
     checkbox(tool, cfg, 'isLeaning', '斜米站位##p5isLeaning', '不勾选就是常规八方')
-    csv(M, state, cfg, 'jobOrder', '##P5MaddeningOrchestraOrder', ' 站位顺序:  ', '顺序: C（下）开始逆时针一周')
-    section('混沌末世（地火）')
+    csv(M, state, cfg, 'jobOrder', '##P5MaddeningOrchestraOrder', ' 站位顺序:  ', '顺序: C(下)开始逆时针一周')
+    section('混沌末世(地火)')
     checkbox(tool, cfg, 'groundFireGuide', '两步法指路##P5groundFireGuide',
-            '单独控制混沌末世的两步法动态指路；同时需要开启P5“是否指路”\n\nPS: 本功能由String佬开发, 感谢！~')
+            '单独控制混沌末世的两步法动态指路; 同时需要开启P5"是否指路"\n\nPS: 本功能由String佬开发, 感谢!~')
     label(tool, ' 预警次数:  ')
     local count, changed = tool.WithWidth(100, GUI.InputInt, GUI, '##P5groundCnt', cfg.groundCnt, 1, 1)
-    tool.Tooltip('预警颜色: 第1~5个圈颜色分别为红、橙、黄、靛蓝、绿, 超过5个固定为绿色\n\n请根据自身情况调整数量, 建议3~4, 数量过多可能会花!\n\nPS: 设置为0表示关闭')
+    tool.Tooltip('预警颜色: 第1~5个圈颜色分别为红, 橙, 黄, 靛蓝, 绿, 超过5个固定为绿色\n\n请根据自身情况调整数量, 建议3~4, 数量过多可能会花!\n\nPS: 设置为0表示关闭')
     if changed then cfg.groundCnt = math.max(0, math.min(7, count)) end
-    section('遗弃末世（软狂暴）')
+    section('遗弃末世(软狂暴)')
     advice(' 攻略: 斜点出发, 全顺, 其他方案请选择关闭!')
     checkbox(tool, cfg, 'showBlackHole', '显示黑洞范围##P5showBlackHole')
     combo(tool, cfg, 'forsakenType', '##P4ForsakenType', ' 跑位方案:  ', 100)

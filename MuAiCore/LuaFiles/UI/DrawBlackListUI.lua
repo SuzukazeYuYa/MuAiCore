@@ -6,6 +6,11 @@ local DrawBlackListUI = {}
 local MANUAL_H = 78
 local BTN_H = 25
 local TEXT_DIM = {0.62, 0.64, 0.71}
+-- 颜色统一走调色板（跟随「常规设置-主题」），取不到时退回下面的写死值（即默认主题的取值）
+local function themeColor(key, fallback)
+    local theme = MuAiGuide and MuAiGuide.UITool and MuAiGuide.UITool.Theme
+    return (theme and theme[key]) or fallback
+end
 -- 列表行距：宿主的 CheckBox 行高 + 行间距，随 UI 缩放变，所以只当首帧兜底值，
 -- 真实值在第一帧画列表时量出来存进 state.rowPitch（见 drawRows）
 local ROW_H = 24
@@ -29,7 +34,8 @@ local function clicked(label, width, height)
 end
 
 local function dim(text)
-    GUI:TextColored(TEXT_DIM[1], TEXT_DIM[2], TEXT_DIM[3], 1, text)
+    local c = themeColor('textDim', TEXT_DIM)
+    GUI:TextColored(c[1], c[2], c[3], 1, text)
 end
 
 local function currentMapId()
@@ -149,20 +155,25 @@ local CHECK_BORDER_ON = {0.40, 0.88, 0.58}
 local CHECK_MARK = {0.55, 1.00, 0.70}
 
 -- 自己画的方框 + 对勾。box 用宿主 FrameHeight 当边长，跟标签行高对得上
+-- 颜色取自调色板（checkOff/checkOn/...），跟着主题一起变色，默认主题下就是原来那套绿框亮勾
 local function drawCheckBox(on, hovered, bx, by, box)
-    local bg = on and (hovered and CHECK_BG_ON_HOVER or CHECK_BG_ON)
-            or (hovered and CHECK_BG_OFF_HOVER or CHECK_BG_OFF)
-    local bd = on and CHECK_BORDER_ON or CHECK_BORDER_OFF
+    local bg = on and (hovered and themeColor('checkOnHover', CHECK_BG_ON_HOVER)
+            or themeColor('checkOn', CHECK_BG_ON))
+            or (hovered and themeColor('checkOffHover', CHECK_BG_OFF_HOVER)
+            or themeColor('checkOff', CHECK_BG_OFF))
+    local bd = on and themeColor('checkBorderOn', CHECK_BORDER_ON)
+            or themeColor('checkBorderOff', CHECK_BORDER_OFF)
     GUI:AddRectFilled(bx, by, bx + box, by + box, GUI:GetColorU32(bg[1], bg[2], bg[3], 1), 3)
     GUI:AddRect(bx, by, bx + box, by + box, GUI:GetColorU32(bd[1], bd[2], bd[3], 1), 3)
     if not on then return end
+    local mark = themeColor('checkMarkOn', CHECK_MARK)
     -- 对勾按方格边长取比例，UI 缩放变了也不会画歪或溢出
     local x0, y0 = bx + box * 0.24, by + box * 0.53
     local x1, y1 = bx + box * 0.42, by + box * 0.70
     local x2, y2 = bx + box * 0.77, by + box * 0.31
     local th = box >= 18 and 2 or 1
-    GUI:AddLine(x0, y0, x1, y1, GUI:GetColorU32(CHECK_MARK[1], CHECK_MARK[2], CHECK_MARK[3], 1), th)
-    GUI:AddLine(x1, y1, x2, y2, GUI:GetColorU32(CHECK_MARK[1], CHECK_MARK[2], CHECK_MARK[3], 1), th)
+    GUI:AddLine(x0, y0, x1, y1, GUI:GetColorU32(mark[1], mark[2], mark[3], 1), th)
+    GUI:AddLine(x1, y1, x2, y2, GUI:GetColorU32(mark[1], mark[2], mark[3], 1), th)
 end
 
 -- 宿主的方框在这里一律压成透明：列表行、单独一行的勾选项都走同一套自绘方框，
@@ -248,10 +259,14 @@ local function drawListBox(width, height, rows, set, list, state)
         GUI:SetCursorScreenPos(sx - LIST_FRAME_INSET, sy)
     end
     GUI:PushStyleVar(GUI.StyleVar_WindowPadding, LIST_INNER_PAD, LIST_INNER_PAD)
-    GUI:PushStyleColor(GUI.Col_ScrollbarBg, 0.10, 0.11, 0.14, 1)
-    GUI:PushStyleColor(GUI.Col_ScrollbarGrab, 0.40, 0.43, 0.52, 1)
-    GUI:PushStyleColor(GUI.Col_ScrollbarGrabHovered, 0.50, 0.54, 0.64, 1)
-    GUI:PushStyleColor(GUI.Col_ScrollbarGrabActive, 0.60, 0.65, 0.76, 1)
+    local sbBg = themeColor('listScrollBg', {0.10, 0.11, 0.14})
+    local sbGrab = themeColor('listScrollGrab', {0.40, 0.43, 0.52})
+    local sbHover = themeColor('scrollGrabHovered', {0.50, 0.54, 0.64})
+    local sbActive = themeColor('scrollGrabActive', {0.60, 0.65, 0.76})
+    GUI:PushStyleColor(GUI.Col_ScrollbarBg, sbBg[1], sbBg[2], sbBg[3], 1)
+    GUI:PushStyleColor(GUI.Col_ScrollbarGrab, sbGrab[1], sbGrab[2], sbGrab[3], 1)
+    GUI:PushStyleColor(GUI.Col_ScrollbarGrabHovered, sbHover[1], sbHover[2], sbHover[3], 1)
+    GUI:PushStyleColor(GUI.Col_ScrollbarGrabActive, sbActive[1], sbActive[2], sbActive[3], 1)
     GUI:BeginChild('##blList', width + LIST_FRAME_INSET, height, true, 0)
     drawRows(rows, set, list, state)
     GUI:EndChild()
@@ -274,9 +289,9 @@ local function bulkPick(M, rows, list, set, pick)
         end
     end
     if count == 0 then
-        M.ShowMsgUI(3, { pick and '当前筛选结果都已经在黑名单里了。' or '当前筛选结果都不在黑名单里。' })
+        M.ShowMsgUI(3, { pick and '当前筛选结果都已经在黑名单里了.' or '当前筛选结果都不在黑名单里.' })
     else
-        M.ShowMsgUI(3, { string.format(pick and '已加入 %d 个地图。' or '已移除 %d 个地图。', count) })
+        M.ShowMsgUI(3, { string.format(pick and '已加入 %d 个地图.' or '已移除 %d 个地图.', count) })
     end
 end
 
@@ -289,7 +304,7 @@ end
 local function drawClearAll(M, list, width)
     if clicked('清空全部', width, BTN_H) then
         if #list == 0 then
-            M.ShowMsgUI(3, { '黑名单已经是空的。' })
+            M.ShowMsgUI(3, { '黑名单已经是空的.' })
         else
             M.ShowMsgUI(1, { '确认清空全部 ' .. #list .. ' 个黑名单地图?' }, function()
                 MuAiGuide.Config.Main.DrawBlackList = {}

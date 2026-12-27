@@ -3,7 +3,7 @@ local UIMgr = {}
 -- 固定配色：控件颜色由宿主 ImGui style 决定，用户换主题时整窗外观会跟着变。
 -- 这里统一压一套常量色，保证不同环境看到的主界面一致。
 -- 底色一律 alpha 1.00：窗口/子窗口/弹窗都不透出游戏画面（之前 0.96 / 0.90 放大看能明显看到底图）
-local palette = {
+local basePalette = {
     windowBg      = {0.055, 0.055, 0.070, 1.00},
     -- 与 windowBg 完全同色：子窗口铺满窗口内容区，两者只要差一点，放大就能看出「框比栏亮」的色差
     childBg       = {0.055, 0.055, 0.070, 1.00},
@@ -43,7 +43,281 @@ local palette = {
     navItemHover  = {0.170, 0.185, 0.250, 1.00},
     navSelected   = {0.160, 0.210, 0.500, 1.00},
     navText       = {0.760, 0.780, 0.840, 1.00},
+    -- 第一栏（左侧导航）按钮描边：普通按钮一色，选中项用更亮的主色描边
+    navBorder     = {0.330, 0.370, 0.490, 1.00},
+    navSelectedBorder = {0.360, 0.500, 0.920, 1.00},
+    -- 下面这些原先散落在各 UI 模块里写死（黑名单/默认优先级自己的勾选框、滚动条、次要文字色）。
+    -- 收进调色板后才会跟着主题一起换色，默认主题的取值和原来写死的一模一样，观感不变。
+    textDim       = {0.620, 0.640, 0.710, 1.00},
+    checkOff      = {0.200, 0.220, 0.280, 1.00},
+    checkOffHover = {0.270, 0.300, 0.370, 1.00},
+    checkOn       = {0.150, 0.360, 0.250, 1.00},
+    checkOnHover  = {0.190, 0.440, 0.310, 1.00},
+    checkBorderOff = {0.480, 0.520, 0.640, 1.00},
+    checkBorderOn  = {0.400, 0.880, 0.580, 1.00},
+    checkMarkOn    = {0.550, 1.000, 0.700, 1.00},
+    listScrollBg  = {0.100, 0.110, 0.140, 1.00},
+    listScrollGrab = {0.400, 0.430, 0.520, 1.00},
+    scrollGrabHovered = {0.500, 0.540, 0.640, 1.00},
+    scrollGrabActive  = {0.600, 0.650, 0.760, 1.00},
+    -- 标题栏自绘的三处颜色（图标按钮、版本号文字、窗口顶部分割线）
+    titleIcon     = {0.730, 0.760, 0.830, 1.00},
+    titleLabel    = {0.690, 0.720, 0.810, 1.00},
+    titleDivider  = {0.190, 0.200, 0.240, 1.00},
+    -- 小队列表其它行悬浮高亮（中性冷色薄底 + 描边）
+    rowHover      = {0.720, 0.760, 0.880, 0.10},
+    rowHoverBorder = {0.720, 0.760, 0.880, 0.14},
 }
+
+-- ============================ 主题 ============================
+-- 默认主题「暗夜靛蓝」就是上面这套原始配色；其余主题不单独维护几十个色值，
+-- 而是在原始配色上按色相/饱和度整体染色：明暗层次（背景深、控件浅、文字亮）全部保留，
+-- 只是整窗换一种主色调。这样以后调默认配色，其它主题会自动跟着走。
+local themeList = {
+    { key = 'default', name = '暗夜靛蓝' },
+    { key = 'red',     name = '烈焰红',   hue = 2,   sat = 1.00, bgSat = 2.2 },
+    { key = 'orange',  name = '落日橙',   hue = 26,  sat = 1.00, bgSat = 2.2 },
+    { key = 'yellow',  name = '琥珀黄',   hue = 46,  sat = 1.00, bgSat = 2.2 },
+    { key = 'green',   name = '翡翠绿',   hue = 138, sat = 1.00, bgSat = 2.2 },
+    { key = 'cyan',    name = '青空青',   hue = 184, sat = 1.00, bgSat = 2.2 },
+    { key = 'blue',    name = '深海蓝',   hue = 216, sat = 1.10, bgSat = 2.2 },
+    { key = 'purple',  name = '幽影紫',   hue = 272, sat = 1.00, bgSat = 2.2 },
+    { key = 'pink',    name = '樱花粉',   hue = 330, sat = 0.95, bgSat = 2.2 },
+    { key = 'gray',    name = '冷岩灰',   hue = 220, sat = 0.10, bgSat = 0,   lift = 1.85 },
+    { key = 'black',   name = '曜石黑',   hue = 220, sat = 0.00, bgSat = 0,   dim = 0.72 },
+    -- 白底主题：明度整体翻转（底变浅、字变深），另外手调选中/勾选框这类需要保持辨识度的控件色
+    { key = 'white',   name = '初雪白',   light = true, over = {
+        overlayBg     = {0.00, 0.00, 0.00, 0.45},   -- 弹窗遮罩仍要压暗游戏画面，不能翻成白色
+        rowBgAlt      = {0.00, 0.00, 0.00, 0.06},
+        navItem       = {0.92, 0.93, 0.96, 1.00},
+        navItemHover  = {0.85, 0.88, 0.94, 1.00},
+        navSelected   = {0.20, 0.42, 0.86, 1.00},   -- 选中项仍是深蓝底 + 白字白图标
+        navText       = {0.13, 0.15, 0.22, 1.00},
+        navBorder     = {0.70, 0.74, 0.83, 1.00},
+        navSelectedBorder = {0.82, 0.89, 1.00, 1.00},
+        checkOn       = {0.60, 0.86, 0.68, 1.00},
+        checkOnHover  = {0.52, 0.82, 0.62, 1.00},
+        checkBorderOn = {0.20, 0.62, 0.36, 1.00},
+        checkMarkOn   = {0.05, 0.20, 0.10, 1.00},
+        -- 白底上淡色高亮看不见，改成偏深的蓝灰底 + 更实的描边
+        rowHover      = {0.22, 0.30, 0.50, 0.16},
+        rowHoverBorder = {0.22, 0.30, 0.50, 0.32},
+    } },
+}
+
+local function rgbToHsv(r, g, b)
+    local max, min = math.max(r, g, b), math.min(r, g, b)
+    local d = max - min
+    local h = 0
+    if d > 0 then
+        if max == r then h = ((g - b) / d) % 6
+        elseif max == g then h = (b - r) / d + 2
+        else h = (r - g) / d + 4 end
+        h = h / 6
+    end
+    local s = max > 0 and d / max or 0
+    return h, s, max
+end
+
+local function hsvToRgb(h, s, v)
+    local i = math.floor(h * 6) % 6
+    local f = h * 6 - math.floor(h * 6)
+    local p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+    if i == 0 then return v, t, p
+    elseif i == 1 then return q, v, p
+    elseif i == 2 then return p, v, t
+    elseif i == 3 then return p, q, v
+    elseif i == 4 then return t, p, v
+    else return v, p, q end
+end
+
+local function buildTheme(def)
+    local out = {}
+    for key, base in pairs(basePalette) do
+        local c = { base[1], base[2], base[3], base[4] }
+        if def.light then
+            local h, s, v = rgbToHsv(c[1], c[2], c[3])
+            -- 明度翻转：原本的深底变浅底、亮字变深字。原本很深的那批（底/控件）只保留极少量色相，
+            -- 不然白底会整片泛紫；亮色文字的色相全部保留，只是压暗
+            local ns = s * (v <= 0.22 and 0.12 or 0.80)
+            c[1], c[2], c[3] = hsvToRgb(h, math.min(1, ns), 1 - v)
+        elseif def.hue then
+            local _, s, v = rgbToHsv(c[1], c[2], c[3])
+            s = s * (def.sat or 1)
+            -- 只有深色的底/控件（v 很小）才额外拉高饱和度，底色才看得出偏色；
+            -- 文字、边框这类亮色只按原饱和度走，免得整窗看着一片荧光
+            if v <= 0.22 then
+                s = s * (def.bgSat or 1)
+                if def.lift then v = math.min(1, v * def.lift) end
+                if def.dim then v = v * def.dim end
+            end
+            c[1], c[2], c[3] = hsvToRgb(def.hue / 360, math.min(1, s), v)
+        end
+        out[key] = c
+    end
+    if def.over then
+        for key, color in pairs(def.over) do
+            out[key] = { color[1], color[2], color[3], color[4] or 1 }
+        end
+    end
+    return out
+end
+
+-- palette 是「当前生效」的调色板，始终是同一张表：其它模块早就拿到了 ui.Theme 这个引用，
+-- 切换主题时就地改值，不需要到处重新取引用
+local palette = {}
+local themeByKey, activeTheme
+for _, def in ipairs(themeList) do
+    themeByKey = themeByKey or {}
+    themeByKey[def.key] = def
+end
+
+local function applyTheme(key)
+    local def = themeByKey[key or ''] or themeList[1]
+    local built = buildTheme(def)
+    for k, v in pairs(built) do palette[k] = v end
+    -- 标记当前是不是白底主题：模块里判断要不要换深色图标 / 压暗写死的亮色文字
+    palette.light = def.light == true
+    activeTheme = def.key
+    return activeTheme
+end
+applyTheme('default')
+
+-- 各模块里写死的亮色文字（红/绿/黄/青/白…）在白底上看不清，白底主题下统一压成深色：
+-- 明度翻转，带色相的保留住色相（红还是红、绿还是绿），只是把亮度压暗到白底上看得清。
+-- 因为挂钩只在画我们自己窗口时临时生效、每帧都重新取 palette.light，所以切回暗色主题立刻恢复原色
+local function lightTextRGB(r, g, b)
+    if not palette.light then return r, g, b end
+    if type(r) ~= 'number' or type(g) ~= 'number' or type(b) ~= 'number' then return r, g, b end
+    local h, s, v = rgbToHsv(r, g, b)
+    if v <= 0.55 then return r, g, b end
+    local nv = 1 - v
+    -- 彩色文字（红/绿/黄/青等）压到深色但保留色相，最低给到 0.26，绿字才不会糊成黑色
+    if s > 0.12 then nv = math.max(nv, 0.26) end
+    return hsvToRgb(h, s, nv)
+end
+-- 给用 GetColorU32 + AddText 自绘文字的地方（绕开 TextColored）用
+--
+-- 注意：绝不能把 GUI.TextColored / GUI.Separator 永久替换掉——GUI 是宿主各 LuaMod 共用的全局对象，
+-- 永久挂钩既会波及其它插件/窗口，插件重载时旧闭包还会残留（它闭包里的 palette 永远停在旧主题）。
+-- 所以只在「我们自己画窗的这段时间」临时挂上，画完立刻还原；原函数在首次 setup 时就存下来。
+local hostTextColored, hostSeparator
+local textHooksInstalled, separatorHooksInstalled = false, false
+
+local function isOurLuaFunc(fn)
+    if type(fn) ~= 'function' or not (debug and debug.getinfo) then return false end
+    local ok, info = pcall(debug.getinfo, fn, 'S')
+    return ok and type(info) == 'table' and type(info.source) == 'string'
+            and info.source:find('MuAiGuide', 1, true) ~= nil
+end
+
+-- 清掉旧版本残留的永久挂钩（从闭包里把宿主原函数解出来）
+local function unwrapLegacyHook(name)
+    if not GUI then return end
+    local fn = GUI[name]
+    for _ = 1, 8 do
+        if not isOurLuaFunc(fn) then break end
+        local nextFn
+        if debug and debug.getupvalue then
+            for i = 1, 12 do
+                local key, value = debug.getupvalue(fn, i)
+                if not key then break end
+                if type(value) == 'function' and value ~= fn and not isOurLuaFunc(value) then
+                    nextFn = value
+                    break
+                end
+            end
+        end
+        if not nextFn then break end
+        fn = nextFn
+    end
+    if fn ~= nil and fn ~= GUI[name] then pcall(function() GUI[name] = fn end) end
+end
+
+local function installDrawHooks()
+    local saved = { TextColored = GUI.TextColored, Separator = GUI.Separator, Columns = GUI.Columns }
+    -- 记住进入多列布局前的整行起点与可用宽度，并记录多列期间待补的分割线。
+    -- 根因：老式 Columns 会给每一列挂独立裁剪区，直接在列内 AddLine 即使坐标是整行宽，也会被裁成半截；
+    -- 所以多列期间先暂存，等 Columns(1) 结束列裁剪后再画到同一子窗口的整宽区域上。
+    local columnSpan, inColumns
+    local pendingLines = {}
+    local function flushPendingLines()
+        if #pendingLines == 0 then return end
+        local lines = pendingLines
+        pendingLines = {}
+        for _, line in ipairs(lines) do
+            GUI:AddLine(line.x0, line.y, line.x1, line.y, line.color, 1)
+        end
+    end
+    saved.flush = flushPendingLines
+    if type(saved.Columns) == 'function' then
+        GUI.Columns = function(self, count, ...)
+            if type(count) == 'number' and count > 1 then
+                local cx = GUI:GetCursorScreenPos()
+                local cw = tonumber(GUI:GetContentRegionAvailWidth()) or 0
+                columnSpan = (type(cx) == 'number' and cw > 0) and { x = cx, w = cw } or nil
+                inColumns = true
+                return saved.Columns(self, count, ...)
+            end
+            local result = saved.Columns(self, count, ...)
+            if type(count) == 'number' then
+                inColumns = false
+                columnSpan = nil
+                flushPendingLines()
+            end
+            return result
+        end
+    end
+    if not textHooksInstalled and type(hostTextColored) == 'function' then
+        GUI.TextColored = function(self, r, g, b, a, ...)
+            r, g, b = lightTextRGB(r, g, b)
+            return hostTextColored(self, r, g, b, a, ...)
+        end
+        textHooksInstalled = true
+    end
+    if not separatorHooksInstalled and type(hostSeparator) == 'function' then
+        -- 宿主 Separator 画出来的线不认推给它的 Col_Separator（白底主题下几乎和背景同色）。
+        -- 保留原调用管布局，再按当前调色板的 separator 自己补一条线
+        GUI.Separator = function(self, ...)
+            local sx, sy = GUI:GetCursorScreenPos()
+            local w = tonumber(GUI:GetContentRegionAvailWidth()) or 0
+            local result = hostSeparator(self, ...)
+            local c = palette.separator
+            if c and type(sx) == 'number' and type(sy) == 'number' and w > 0 then
+                local x0, x1 = sx, sx + w
+                if columnSpan then
+                    x0, x1 = columnSpan.x, columnSpan.x + columnSpan.w
+                else
+                    -- 兜底：非 Columns 场景若拿到的宽度仍小于整窗宽度（缩进/换列），按宿主整窗跨度补线
+                    local winX = GUI:GetWindowPos()
+                    local winW = GUI:GetWindowSize()
+                    if type(winX) == 'number' and type(winW) == 'number' and winW > w + 1 then
+                        x0, x1 = winX, winX + winW
+                    end
+                end
+                local packed = GUI:GetColorU32(c[1], c[2], c[3], c[4] or 1)
+                if inColumns then
+                    pendingLines[#pendingLines + 1] = {
+                        x0 = math.floor(x0), x1 = math.floor(x1), y = math.floor(sy), color = packed,
+                    }
+                else
+                    GUI:AddLine(math.floor(x0), math.floor(sy), math.floor(x1), math.floor(sy), packed, 1)
+                end
+            end
+            return result
+        end
+        separatorHooksInstalled = true
+    end
+    return saved
+end
+
+local function restoreDrawHooks(saved)
+    if not saved then return end
+    if saved.TextColored ~= nil then GUI.TextColored = saved.TextColored end
+    if saved.Separator ~= nil then GUI.Separator = saved.Separator end
+    if saved.Columns ~= nil then GUI.Columns = saved.Columns end
+    textHooksInstalled, separatorHooksInstalled = false, false
+end
 
 -- 名称在前、索引在后：宿主缺少某个 Col_ 常量时索引为 nil，跳过即可，不报错。
 -- 首次绘制时才读 GUI.Col_*，避免本文件被加载时宿主 GUI 尚未就绪。
@@ -161,7 +435,37 @@ end
 function UIMgr.setupTools(M)
     local ui = {}
     M.UITool = ui
+    -- 启动时按存档里的主题恢复配色（老存档没有这个字段时 SyncNestedFields 会补成 default）
+    if M.Config and M.Config.Main then applyTheme(M.Config.Main.Theme) end
     ui.Theme = palette
+    ui.Themes = themeList
+    -- 切换主题：只改 palette 里的值（引用不变），并同步回配置
+    function ui.SetTheme(key)
+        local applied = applyTheme(key)
+        if M.Config and M.Config.Main then M.Config.Main.Theme = applied end
+        return applied
+    end
+    -- 当前配置里的主题在下拉里的序号（配置值失效/没填时回默认主题）
+    function ui.ThemeIndex(key)
+        local want = key or activeTheme
+        for i, def in ipairs(themeList) do
+            if def.key == want then return i end
+        end
+        return 1
+    end
+    -- 自绘文字取色前过一遍（白底主题下把写死的亮色文字压暗，切回暗色立即恢复）
+    ui.TextRGB = lightTextRGB
+    -- 首次 setup：清掉旧版永久挂钩，记下宿主原函数（此后只在画我们自己的窗口时临时挂钩）
+    if GUI then
+        if not hostTextColored then
+            unwrapLegacyHook('TextColored')
+            hostTextColored = GUI.TextColored
+        end
+        if not hostSeparator then
+            unwrapLegacyHook('Separator')
+            hostSeparator = GUI.Separator
+        end
+    end
 
     function ui.WithWidth(width, fn, ...)
         GUI:PushItemWidth(width)
@@ -227,12 +531,19 @@ function UIMgr.setupTools(M)
         for _ = 1, beginPushed do pcall(GUI.PopStyleVar, GUI) end
         state.visible = visible
         if open ~= nil then state.open = open end
+        local drawHooks
         local function closeScoped()
+            if drawHooks and drawHooks.flush then drawHooks.flush() end
             endWindow()
             for _ = 1, stylePushes do GUI:PopStyleVar() end
             popPalette(pushed)
+            restoreDrawHooks(drawHooks)
+            drawHooks = nil
         end
-        if visible or drawWhenClipped then return finishScope(closeScoped, fn, ...) end
+        if visible or drawWhenClipped then
+            drawHooks = installDrawHooks()
+            return finishScope(closeScoped, fn, ...)
+        end
         closeScoped()
     end
 
@@ -249,21 +560,27 @@ function UIMgr.setupTools(M)
         return titleOptions
     end
 
-    local brandPath
-    local function drawBrand(x, y)
-        if brandPath == nil then
+    local brandPaths = {}
+    local function findImage(name)
+        if brandPaths[name] == nil then
             -- 路径统一用正斜杠（宿主 FileExists/AddImage 对分隔符宽容度不一样，
             -- 赞助页头像那一套用的就是 '/'），并且拿不到就重试，别把「第一次没装上图」
             -- 这个结果永久缓存下来，补装图片后重载插件还得重启一次
-            local path = (GetLuaModsPath() .. 'MuAiCore/Image/WindowBrand.png'):gsub('\\', '/')
-            brandPath = FileExists(path) and path or false
+            local path = (GetLuaModsPath() .. 'MuAiCore/Image/' .. name):gsub('\\', '/')
+            brandPaths[name] = FileExists(path) and path or false
         end
-        if brandPath then
-            GUI:AddImage(brandPath, x + 13, y + 9, x + 141, y + 35)
+        return brandPaths[name] or nil
+    end
+    local function drawBrand(x, y)
+        -- 白底主题用深色版品牌图（白字压成深色），没装深色版时退回原图
+        local path = (palette.light and findImage('WindowBrandDark.png')) or findImage('WindowBrand.png')
+        if path then
+            GUI:AddImage(path, x + 13, y + 9, x + 141, y + 35)
             return x + 150
         end
         -- 单独更新 Lua 时即使漏装了图片，窗口仍能打开。
-        GUI:AddText(x + 13, y + 15, GUI:GetColorU32(1, 1, 1, 1), 'MuAiCore')
+        local tc = palette.text
+        GUI:AddText(x + 13, y + 15, GUI:GetColorU32(tc[1], tc[2], tc[3], 1), 'MuAiCore')
         return x + 22 + GUI:CalcTextSize('MuAiCore')
     end
 
@@ -276,7 +593,13 @@ function UIMgr.setupTools(M)
             local bg = close and GUI:GetColorU32(0.75, 0.22, 0.24, 1) or GUI:GetColorU32(0.20, 0.22, 0.30, 1)
             GUI:AddRectFilled(mid - 14, y + 8, mid + 14, y + 36, bg, 7, 15)
         end
-        local color = hovered and GUI:GetColorU32(1, 1, 1, 1) or GUI:GetColorU32(0.73, 0.76, 0.83, 1)
+        local glyph = palette.titleIcon
+        local color
+        if hovered then
+            color = GUI:GetColorU32(1, 1, 1, 1)
+        else
+            color = GUI:GetColorU32(glyph[1], glyph[2], glyph[3], 1)
+        end
         if close then
             GUI:AddLine(mid - 5, y + 17, mid + 5, y + 27, color, 1.7)
             GUI:AddLine(mid + 5, y + 17, mid - 5, y + 27, color, 1.7)
@@ -292,7 +615,8 @@ function UIMgr.setupTools(M)
         local width = GUI:GetWindowSize()
         local labelX = drawBrand(x, y)
         local label = subtitle or (M.GetVersionLabel and M.GetVersionLabel()) or tostring(M.VERSION or '')
-        GUI:AddText(labelX, y + (subtitle and 15 or 18), GUI:GetColorU32(0.69, 0.72, 0.81, 1), label)
+        local lc = palette.titleLabel
+        GUI:AddText(labelX, y + (subtitle and 15 or 18), GUI:GetColorU32(lc[1], lc[2], lc[3], 1), label)
         if titleButton('##closeWindow', width - 40, x, y, true) then
             state.open, state.titleFolded = false, nil
             return false
@@ -306,7 +630,8 @@ function UIMgr.setupTools(M)
             end
             if state.titleFolded then GUI:SetWindowSize(width, 44); return false end
         end
-        GUI:AddLine(x + 1, y + 43, x + width - 1, y + 43, GUI:GetColorU32(0.19, 0.20, 0.24, 1), 1)
+        local dc = palette.titleDivider
+        GUI:AddLine(x + 1, y + 43, x + width - 1, y + 43, GUI:GetColorU32(dc[1], dc[2], dc[3], 1), 1)
         GUI:SetCursorPos(padX, 44 + padY)
         return true
     end
@@ -409,7 +734,7 @@ function UIMgr.setupTools(M)
         end
         indent(opts.indent)
         if modeOwner[modeKey] then
-            ui.AddLabel('新配置名：', false)
+            ui.AddLabel('新配置名: ', false)
             local text, changed = ui.WithWidth(200, GUI.InputText, GUI, '##NewFileName', state.draft or '',
                     GUI.InputTextFlags_CharsNoBlank)
             if changed then
