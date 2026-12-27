@@ -531,7 +531,7 @@ try {
     # v4 只读 Lua 清单。v5 预检两份清单后，在同一事务中清理。
     $removalRules = [ordered]@{
         'RemovedFiles.txt' = '^MuAiCore\\LuaFiles\\[^:]+\.lua$'
-        'RemovedAssets.txt' = '^MuAiCore\\(?:LuaFiles\\MuAiGuideSubs\\StartP5Worker\.ps1|Native\\[^\\]+\.(?:dll|exe|txt))$'
+        'RemovedAssets.txt' = '^MuAiCore\\(?:LuaFiles\\MuAiGuideSubs\\StartP5Worker\.ps1|Native\\[^\\]+\.(?:dll|exe|txt)|Image\\[^\\]+\.png)$'
     }
     foreach ($manifest in $removalRules.Keys) {
         $removalList = Join-Path (Join-Path $SourceRoot 'MuAiCore') $manifest
