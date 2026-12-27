@@ -74,26 +74,43 @@ local basePalette = {
 -- 只是整窗换一种主色调。这样以后调默认配色，其它主题会自动跟着走。
 local themeList = {
     { key = 'default', name = '暗夜靛蓝' },
-    { key = 'red',     name = '烈焰红',   hue = 2,   sat = 1.00, bgSat = 2.2 },
-    { key = 'orange',  name = '落日橙',   hue = 26,  sat = 1.00, bgSat = 2.2 },
-    { key = 'yellow',  name = '琥珀黄',   hue = 46,  sat = 1.00, bgSat = 2.2 },
-    { key = 'green',   name = '翡翠绿',   hue = 138, sat = 1.00, bgSat = 2.2 },
-    { key = 'cyan',    name = '青空青',   hue = 184, sat = 1.00, bgSat = 2.2 },
-    { key = 'blue',    name = '深海蓝',   hue = 216, sat = 1.10, bgSat = 2.2 },
-    { key = 'purple',  name = '幽影紫',   hue = 272, sat = 1.00, bgSat = 2.2 },
-    { key = 'pink',    name = '樱花粉',   hue = 330, sat = 0.95, bgSat = 2.2 },
+    { key = 'red',     name = '烈焰红',   hue = 2,   sat = 1.00, bgSat = 2.8 },
+    { key = 'orange',  name = '落日橙',   hue = 26,  sat = 1.00, bgSat = 2.8 },
+    { key = 'yellow',  name = '琥珀黄',   hue = 46,  sat = 1.00, bgSat = 2.8 },
+    { key = 'green',   name = '翡翠绿',   hue = 138, sat = 1.00, bgSat = 2.8 },
+    { key = 'cyan',    name = '青空青',   hue = 184, sat = 1.00, bgSat = 2.8 },
+    { key = 'blue',    name = '深海蓝',   hue = 216, sat = 1.10, bgSat = 2.8 },
+    { key = 'purple',  name = '幽影紫',   hue = 272, sat = 1.00, bgSat = 2.8 },
+    { key = 'pink',    name = '樱花粉',   hue = 330, sat = 0.95, bgSat = 2.8 },
     { key = 'gray',    name = '冷岩灰',   hue = 220, sat = 0.10, bgSat = 0,   lift = 1.85 },
     { key = 'black',   name = '曜石黑',   hue = 220, sat = 0.00, bgSat = 0,   dim = 0.72 },
     -- 白底主题：明度整体翻转（底变浅、字变深），另外手调选中/勾选框这类需要保持辨识度的控件色
     { key = 'white',   name = '初雪白',   light = true, over = {
         overlayBg     = {0.00, 0.00, 0.00, 0.45},   -- 弹窗遮罩仍要压暗游戏画面，不能翻成白色
-        rowBgAlt      = {0.00, 0.00, 0.00, 0.06},
-        navItem       = {0.92, 0.93, 0.96, 1.00},
-        navItemHover  = {0.85, 0.88, 0.94, 1.00},
-        navSelected   = {0.20, 0.42, 0.86, 1.00},   -- 选中项仍是深蓝底 + 白字白图标
+        rowBgAlt      = {0.00, 0.00, 0.00, 0.04},
+        -- 初雪白要真的白：窗口底纯白，控件底只带极淡冷灰；左侧按钮保持中性浅灰（不泛浅蓝）
+        windowBg      = {1.00, 1.00, 1.00, 1.00},
+        childBg       = {1.00, 1.00, 1.00, 1.00},
+        popupBg       = {1.00, 1.00, 1.00, 1.00},
+        tooltipBg     = {1.00, 1.00, 1.00, 1.00},
+        titleBg       = {0.975, 0.98, 0.99, 1.00},
+        titleActive   = {1.00, 1.00, 1.00, 1.00},
+        scrollBg      = {0.96, 0.97, 0.98, 1.00},
+        frameBg       = {0.94, 0.95, 0.97, 1.00},
+        frameHovered  = {0.89, 0.91, 0.94, 1.00},
+        frameActive   = {0.83, 0.85, 0.90, 1.00},
+        button        = {0.94, 0.95, 0.97, 1.00},
+        buttonHovered = {0.88, 0.90, 0.94, 1.00},
+        buttonActive  = {0.82, 0.84, 0.90, 1.00},
+        header        = {0.92, 0.93, 0.95, 1.00},
+        headerHovered = {0.86, 0.88, 0.92, 1.00},
+        headerActive  = {0.80, 0.82, 0.88, 1.00},
+        navItem       = {0.95, 0.95, 0.96, 1.00},
+        navItemHover  = {0.88, 0.88, 0.91, 1.00},
+        navSelected   = {0.70, 0.84, 0.98, 1.00},   -- 选中高亮改浅蓝底，配深色字/深色图标
         navText       = {0.13, 0.15, 0.22, 1.00},
-        navBorder     = {0.70, 0.74, 0.83, 1.00},
-        navSelectedBorder = {0.82, 0.89, 1.00, 1.00},
+        navBorder     = {0.72, 0.74, 0.78, 1.00},
+        navSelectedBorder = {0.42, 0.66, 0.94, 1.00},
         -- 白底主题的勾选强调色跟白底主色（蓝）走，不再保留绿色勾选框
         checkMark     = {0.24, 0.46, 0.84, 1.00},
         checkOn       = {0.64, 0.79, 0.97, 1.00},
@@ -106,16 +123,17 @@ local themeList = {
     } },
     -- 以下为 10 个彩色浅色主题：light=true 走明度翻转（浅底深字），hue 给底/边/强调色统一染色，
     -- lightBgSat 控制底色染色强度（越大底色越有颜色，1 基本等于中性灰白）；导航/勾选框等强调色在 buildTheme 里按色相自动生成
-    { key = 'light_peach',  name = '桃雾粉', light = true, hue = 338, lightBgSat = 3.3 },
-    { key = 'light_berry',  name = '鲜莓红', light = true, hue = 354, lightBgSat = 2.9 },
-    { key = 'light_coral',  name = '珊瑚橘', light = true, hue = 12,  lightBgSat = 3.2 },
-    { key = 'light_apricot', name = '暖杏奶', light = true, hue = 30,  lightBgSat = 3.2 },
-    { key = 'light_gold',   name = '香槟金', light = true, hue = 45,  lightBgSat = 2.8 },
-    { key = 'light_lime',   name = '青提绿', light = true, hue = 105, lightBgSat = 3.0 },
-    { key = 'light_mint',   name = '薄荷青', light = true, hue = 162, lightBgSat = 2.9 },
-    { key = 'light_mist',   name = '海盐蓝', light = true, hue = 200, lightBgSat = 3.0 },
-    { key = 'light_indigo', name = '靛青蓝', light = true, hue = 232, lightBgSat = 3.2 },
-    { key = 'light_iris',   name = '鸢尾紫', light = true, hue = 270, lightBgSat = 3.2 },
+    -- 底色给足主题色感（之前 2.8~3.3 偏白，现在提到 4.4~5.2，仍是浅底深字但一眼能看出粉/红/蓝/绿）
+    { key = 'light_peach',  name = '桃雾粉', light = true, hue = 338, lightBgSat = 5.2 },
+    { key = 'light_berry',  name = '鲜莓红', light = true, hue = 354, lightBgSat = 4.8 },
+    { key = 'light_coral',  name = '珊瑚橘', light = true, hue = 12,  lightBgSat = 5.0 },
+    { key = 'light_apricot', name = '暖杏奶', light = true, hue = 30,  lightBgSat = 5.0 },
+    { key = 'light_gold',   name = '香槟金', light = true, hue = 45,  lightBgSat = 4.5 },
+    { key = 'light_lime',   name = '青提绿', light = true, hue = 105, lightBgSat = 4.8 },
+    { key = 'light_mint',   name = '薄荷青', light = true, hue = 162, lightBgSat = 4.8 },
+    { key = 'light_mist',   name = '海盐蓝', light = true, hue = 200, lightBgSat = 5.0 },
+    { key = 'light_indigo', name = '靛青蓝', light = true, hue = 232, lightBgSat = 5.2 },
+    { key = 'light_iris',   name = '鸢尾紫', light = true, hue = 270, lightBgSat = 5.2 },
 }
 
 local function rgbToHsv(r, g, b)
@@ -144,6 +162,9 @@ local function hsvToRgb(h, s, v)
     else return v, p, q end
 end
 
+-- 深色主题整体提亮一档：原来的 windowBg 只有 0.055，黑得发死；向白色方向整体抬一点，
+-- 让窗口底/控件底从纯黑变成有层次的深灰（不会影响浅色主题）
+local DARK_BG_LIFT = 0.06
 local function buildTheme(def)
     local out = {}
     for key, base in pairs(basePalette) do
@@ -170,8 +191,19 @@ local function buildTheme(def)
                 s = s * (def.bgSat or 1)
                 if def.lift then v = math.min(1, v * def.lift) end
                 if def.dim then v = v * def.dim end
+                -- 彩色深色主题的底/控件底再往白色抬一档：只提饱和会变成更深的暗红/暗蓝，还是黑乎乎一片；
+                -- 冷岩灰(bgSat=0)和曜石黑都不走这里，保持中性灰/纯黑
+                if (def.bgSat or 0) > 0 then
+                    v = v + (1 - v) * 0.075
+                end
             end
             c[1], c[2], c[3] = hsvToRgb(def.hue / 360, math.min(1, s), v)
+        end
+        -- 曜石黑保持纯黑，不参与深色提亮
+        if not def.light and def.key ~= 'black' and key ~= 'overlayBg' and key ~= 'rowBg' then
+            c[1] = c[1] + (1 - c[1]) * DARK_BG_LIFT
+            c[2] = c[2] + (1 - c[2]) * DARK_BG_LIFT
+            c[3] = c[3] + (1 - c[3]) * DARK_BG_LIFT
         end
         out[key] = c
     end
@@ -184,12 +216,13 @@ local function buildTheme(def)
         end
         out.overlayBg         = { 0, 0, 0, 0.45 }
         out.rowBgAlt          = { 0, 0, 0, 0.06 }
-        out.navItem           = tone(0.05, 0.95)
-        out.navItemHover      = tone(0.11, 0.92)
-        out.navSelected       = tone(0.68, 0.56)   -- 深主题色底 + 选中项白字
-        out.navSelectedBorder = tone(0.28, 0.99)
-        out.navText           = tone(0.10, 0.24)
-        out.navBorder         = tone(0.16, 0.78)
+        -- 左侧导航/快捷按钮组：浅色主题也带明显的主题色倾向，不再接近纯白
+        out.navItem           = tone(0.12, 0.94)
+        out.navItemHover      = tone(0.22, 0.89)
+        out.navSelected       = tone(0.72, 0.54)   -- 深主题色底 + 选中项白字
+        out.navSelectedBorder = tone(0.44, 0.95)
+        out.navText           = tone(0.12, 0.22)
+        out.navBorder         = tone(0.32, 0.74)
         out.checkMark         = tone(0.66, 0.64)
         out.checkOn           = tone(0.34, 0.95)
         out.checkOnHover      = tone(0.46, 0.88)
@@ -198,6 +231,56 @@ local function buildTheme(def)
         local hover = tone(0.40, 0.45)
         out.rowHover          = { hover[1], hover[2], hover[3], 0.16 }
         out.rowHoverBorder    = { hover[1], hover[2], hover[3], 0.32 }
+    end
+    -- 曜石黑保持纯粹的黑 + 黑白灰层次：底纯黑、控件和按钮用很暗的灰区分，
+    -- 选中高亮不再是一大片中灰，改成深灰底 + 亮白描边；不跟任何主题色染色
+    if def.key == 'black' then
+        out.windowBg          = { 0, 0, 0, 1 }
+        out.childBg           = { 0, 0, 0, 1 }
+        out.popupBg           = { 0.04, 0.04, 0.04, 1 }
+        out.tooltipBg         = { 0.04, 0.04, 0.04, 1 }
+        out.titleBg           = { 0, 0, 0, 1 }
+        out.titleActive       = { 0.075, 0.075, 0.075, 1 }
+        out.scrollBg          = { 0, 0, 0, 1 }
+        -- 按钮/控件比纯黑底浅一档（之前 0.06~0.08 几乎和底融在一起，看不出是按钮）
+        out.button            = { 0.125, 0.125, 0.125, 1 }
+        out.buttonHovered     = { 0.19, 0.19, 0.19, 1 }
+        out.buttonActive      = { 0.26, 0.26, 0.26, 1 }
+        out.frameBg           = { 0.115, 0.115, 0.115, 1 }
+        out.frameHovered      = { 0.17, 0.17, 0.17, 1 }
+        out.frameActive       = { 0.23, 0.23, 0.23, 1 }
+        out.header            = { 0.095, 0.095, 0.095, 1 }
+        out.headerHovered     = { 0.15, 0.15, 0.15, 1 }
+        out.headerActive      = { 0.21, 0.21, 0.21, 1 }
+        out.tableHeader       = { 0.085, 0.085, 0.085, 1 }
+        out.separator         = { 0.27, 0.27, 0.27, 1 }
+        out.border            = { 0.45, 0.45, 0.45, 1 }
+        out.navItem           = { 0.075, 0.075, 0.075, 1 }
+        out.navItemHover      = { 0.155, 0.155, 0.155, 1 }
+        out.navSelected       = { 0.27, 0.27, 0.27, 1 }
+        out.navBorder         = { 0.38, 0.38, 0.38, 1 }
+        out.navSelectedBorder = { 0.90, 0.90, 0.90, 1 }
+        out.navText           = { 0.90, 0.90, 0.90, 1 }
+        out.checkMark         = { 0.88, 0.88, 0.88, 1 }
+        out.checkOn           = { 0.32, 0.32, 0.32, 1 }
+        out.checkOnHover      = { 0.42, 0.42, 0.42, 1 }
+        out.checkBorderOn     = { 0.82, 0.82, 0.82, 1 }
+        out.checkMarkOn       = { 0.96, 0.96, 0.96, 1 }
+    end
+    -- 深色主题（默认靛蓝 + 彩色深色主题）的左侧按钮组单独按主题色相给足饱和度：
+    -- 基础调色板里 navItem 饱和度太低，默认主题像灰黑、彩色主题容易糊成黑褐；
+    -- 冷岩灰/曜石黑维持中性/纯黑，不在此列
+    if not def.light and (def.key == 'default' or (def.bgSat or 0) > 0) then
+        local h = (((def.key == 'default' and 225) or def.hue) % 360) / 360
+        local function navTone(s, v)
+            local r, g, b = hsvToRgb(h, s, v)
+            return { r, g, b, 1 }
+        end
+        out.navItem           = navTone(0.58, 0.24)
+        out.navItemHover      = navTone(0.66, 0.33)
+        out.navBorder         = navTone(0.52, 0.48)
+        out.navSelected       = navTone(0.72, 0.54)   -- 选中高亮也按主题色走
+        out.navSelectedBorder = navTone(0.62, 0.88)
     end
     if def.over then
         for key, color in pairs(def.over) do

@@ -1685,9 +1685,13 @@ local function drawSidebar(M, bodyH, navSX)
         GUI:PushStyleColor(GUI.Col_ButtonHovered, hbg[1], hbg[2], hbg[3], hbg[4])
         GUI:PushStyleColor(GUI.Col_ButtonActive, hbg[1], hbg[2], hbg[3], hbg[4])
         local tr, tg, tb = navText[1], navText[2], navText[3]
-        if selected then tr, tg, tb = 1, 1, 1 end
+        -- 选中底色特别亮（如初雪白的浅蓝高亮）时改用深色文字和深色图标，否则白字看不清
+        local selectedOnLight = light and selected
+                and (selectedBg[1] * 0.2126 + selectedBg[2] * 0.7152 + selectedBg[3] * 0.0722) > 0.55
+        if selected and not selectedOnLight then tr, tg, tb = 1, 1, 1 end
         local hit = iconButton(tab.selected.name, tab.selected.name, navIcons[index] or 'Jobs',
-                btnW, NAV_ITEM_H, NAV_ICON, NAV_ICON_PAD, tr, tg, tb, light and not selected,
+                btnW, NAV_ITEM_H, NAV_ICON, NAV_ICON_PAD, tr, tg, tb,
+                light and (not selected or selectedOnLight),
                 selected and selectedBorder or itemBorder)
         GUI:PopStyleColor(); GUI:PopStyleColor(); GUI:PopStyleColor()
         if hit then picked = index end
