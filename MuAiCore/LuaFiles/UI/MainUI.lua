@@ -611,7 +611,6 @@ local function drawThemeSetting(M)
     local themes = tools.Themes
     local labels = {}
     for i = 1, #themes do labels[i] = themes[i].name end
-    GUI:Columns(2, 'ThemeSetting', false)
     GUI:Dummy(6, 0)
     GUI:SameLine()
     GUI:AlignFirstTextHeightToWidgets()
@@ -621,11 +620,10 @@ local function drawThemeSetting(M)
     if changed and themes[selected] then tools.SetTheme(themes[selected].key) end
     tools.Tooltip('切换界面配色主题, 立即生效')
     GUI:NextColumn()
-    GUI:Columns(1)
 end
 
 local drawBaseSettingTab = function(M)
-    drawThemeSetting(M)
+    M.UITool.WithColumns(2, 'ThemeSetting', false, drawThemeSetting, M)
     -- v4 安装器按固定文本校验下方入口。绑定键分栏由 pcall 保证恢复单列后再抛错。
     -- MUAI_UPDATE_CHANNELS_SETTINGS_BEGIN
     M.DrawUpdateBranchSettings()
