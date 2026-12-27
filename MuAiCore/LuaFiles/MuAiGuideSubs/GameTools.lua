@@ -161,14 +161,17 @@ GameTools.init = function(M)
         return members, false
     end
 
-    local getPartyMemberKey = function(member)
-        if member == nil then
-            return nil
-        end
+    local function partyContentId(member)
         local contentId = member.contentid or member.contentID or member.contentId or member.ContentID
         if contentId ~= nil and tostring(contentId) ~= '' and tonumber(contentId) ~= 0 then
-            return 'cid:' .. tostring(contentId)
+            return contentId
         end
+    end
+
+    local getPartyMemberKey = function(member)
+        if member == nil then return nil end
+        local contentId = partyContentId(member)
+        if contentId then return 'cid:' .. tostring(contentId) end
         if member.name ~= nil and tostring(member.name) ~= '' then
             return 'name:' .. tostring(member.name)
         end
@@ -311,55 +314,51 @@ GameTools.init = function(M)
         return party
     end
 
-    -- 先核对整份名单，再发布职能，避免半队覆盖上一次手动调整的站位。
-    local function checkedSelfPos(party, size)
-        if not party or (size ~= 4 and size ~= 8) then return end
-        local slots = size == 4 and lightPartySlots or M.JobPosName
-        local player = M.GetPlayer()
-        local playerId = player and player.id
-        local seen, selfPos = {}, nil
-        for _, slot in ipairs(slots) do
-            local member = party[slot]
-            local id = member and member.id
-            if not validMemberId(id) or seen[id] then return end
-            seen[id] = true
-            if id == playerId then selfPos = slot end
-        end
-        return selfPos
-    end
-
-    -- 回放兜底用：本地玩家 id 可能与回放演员不一致，再按 contentid / 同名同服找自己。
-    local function matchSelfPos(party, size)
+    -- 回放演员可能没有普通玩家的实体 ID。只有本次补员得到的名单可以按角色身份找自己。
+    local replayParty
+    local function checkedSelfPos(party, size, replay)
         if not party or (size ~= 4 and size ~= 8) then return end
         local slots = size == 4 and lightPartySlots or M.JobPosName
         local player = M.GetPlayer()
         if not player then return end
-        local playerId = player.id
-        local playerCid = player.contentid or player.contentID or player.contentId or player.ContentID
-        local playerName, playerHome = player.name, player.homeworld
-        local byIdentity
+        local playerId, seen, selfPos = player.id, {}, nil
         for _, slot in ipairs(slots) do
             local member = party[slot]
-            if member then
-                if playerId ~= nil and member.id == playerId then return slot end
-                if byIdentity == nil then
-                    local cid = member.contentid or member.contentID or member.contentId or member.ContentID
-                    if playerCid ~= nil and tonumber(playerCid) ~= 0 and cid == playerCid then
-                        byIdentity = slot
-                    elseif type(playerName) == 'string' and playerName ~= '' and member.name == playerName
-                            and (playerHome == nil or member.homeworld == nil or member.homeworld == playerHome) then
-                        byIdentity = slot
-                    end
+            local id = member and member.id
+            if not member or (not replay and not validMemberId(id)) then return end
+            -- 没有 ID 的回放演员按对象去重。找到自己后仍要检查其余位置。
+            local key = id or member
+            if seen[key] then return end
+            seen[key] = true
+            if id ~= nil and id == playerId then selfPos = slot end
+        end
+        if selfPos or not replay then return selfPos end
+
+        -- 先找唯一的角色 ID。只有缺少 ID 时才比对姓名和服务器，重名时不猜位置。
+        local playerCid = partyContentId(player)
+        local playerName, playerHome = player.name, player.homeworld
+        local byCid, byName, duplicateName
+        for _, slot in ipairs(slots) do
+            local member = party[slot]
+            local cid = partyContentId(member)
+            if playerCid and cid then
+                if cid == playerCid then
+                    if byCid then return end
+                    byCid = slot
                 end
+            elseif type(playerName) == 'string' and playerName ~= '' and member.name == playerName
+                    and (playerHome == nil or member.homeworld == nil or member.homeworld == playerHome) then
+                if byName then duplicateName = true end
+                byName = slot
             end
         end
-        return byIdentity
+        if byCid then return byCid end
+        if not duplicateName then return byName end
     end
 
     M.IsPartyReady = function(size)
         if M.SelfPos == nil or M.GetPartyCnt() ~= size then return false end
-        local pos = checkedSelfPos(M.Party, size) or matchSelfPos(M.Party, size)
-        return pos == M.SelfPos
+        return checkedSelfPos(M.Party, size, M.Party == replayParty) == M.SelfPos
     end
 
     M.LoadParty = function(forceReset, mapId)
@@ -370,18 +369,13 @@ GameTools.init = function(M)
         -- 非编成地图回放时 member 可能多于 8 个，仍按满编 8 人编队。
         if replayFallback and expected == nil and count > 8 then size = 8 end
         local restored, party, selfPos
-        if count == size and (size == 4 or size == 8) then
+        -- 回放可能同时包含宿主代理和演员，八人队仍按原顺序取前八人。
+        if (size == 4 and count == 4) or (size == 8 and (count == 8 or (replayFallback and count > 8))) then
             restored = forceReset ~= true and getRememberedParty(members)
             party = restored or assignParty(members)
-            selfPos = checkedSelfPos(party, size)
-            if selfPos == nil and replayFallback then selfPos = matchSelfPos(party, size) end
-        elseif replayFallback and ((size == 4 and count == 4) or (size == 8 and count >= 8)) then
-            -- 回放兜底：旧版允许成员数多于编成人数（宿主代理 + 回放演员），assignParty 只取前 size 人；
-            -- 校验失败时仍发布名单，自己找不到只影响 SelfPos，不让整份小队列表作废。
-            restored = forceReset ~= true and getRememberedParty(members)
-            party = restored or assignParty(members)
-            selfPos = checkedSelfPos(party, size) or matchSelfPos(party, size)
+            selfPos = checkedSelfPos(party, size, replayFallback)
         end
+        replayParty = replayFallback and party or nil
         if party ~= nil and selfPos == nil and replayFallback then
             M.Party, M.SelfPos = party, nil
             if restored then

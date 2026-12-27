@@ -3,6 +3,3 @@ MuAiCore/Native/MuAiNativeCore.dll
 MuAiCore/Native/MuAiNativeLoader.exe
 MuAiCore/Native/MuAiP5Worker.exe
 MuAiCore/Native/MinHook-LICENSE.txt
-MuAiCore/Image/mark.png
-MuAiCore/Image/sponsor_title.png
-MuAiCore/Image/thx_title.png

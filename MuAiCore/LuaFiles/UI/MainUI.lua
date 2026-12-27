@@ -417,8 +417,8 @@ local function drawPartyRows(M, slots, partyCount, down)
         -- 职能列画 PNG（不再用放大字体，避免糊）：按列宽水平居中，垂直与 25px 职业图标同心
         local sx0, sy0 = GUI:GetCursorScreenPos()
         local roleColW = multi and 39 or 52
-        -- 1.2 倍显示：原 34x22 → 41x26；垂直仍与 25px 职业图标同心（中心 sy+14）
-        local roleImgW, roleImgH = 41, 26
+        -- 1.3 倍显示：原 34x22 → 44x29；高度变了但墨迹中心仍和 35px 行带中心/职业图标对齐
+        local roleImgW, roleImgH = 44, 29
         local roleLeft = (type(cellX) == 'number' and cellX) or (type(sx0) == 'number' and sx0 - PARTY_LIST_PAD_X) or 0
         if type(sy0) == 'number' then
             local imgX = math.floor(roleLeft + (roleColW - roleImgW) * 0.5)
@@ -821,7 +821,6 @@ local function drawThemeSetting(M)
     local themes = tools.Themes
     local labels = {}
     for i = 1, #themes do labels[i] = themes[i].name end
-    GUI:Columns(2, 'ThemeSetting', false)
     GUI:Dummy(6, 0)
     GUI:SameLine()
     GUI:AlignFirstTextHeightToWidgets()
@@ -831,11 +830,10 @@ local function drawThemeSetting(M)
     if changed and themes[selected] then tools.SetTheme(themes[selected].key) end
     tools.Tooltip('切换界面配色主题, 立即生效')
     GUI:NextColumn()
-    GUI:Columns(1)
 end
 
 local drawBaseSettingTab = function(M)
-    drawThemeSetting(M)
+    M.UITool.WithColumns(2, 'ThemeSetting', false, drawThemeSetting, M)
     -- v4 安装器按固定文本校验下方入口。绑定键分栏由 pcall 保证恢复单列后再抛错。
     -- MUAI_UPDATE_CHANNELS_SETTINGS_BEGIN
     M.DrawUpdateBranchSettings()
@@ -1268,11 +1266,11 @@ local drawRaidSettingTab = function(M)
     flushAccordion(savageGroup)
     flushAccordion(fruGroup)
     flushAccordion(dmuGroup)
-    -- 页首说明：自己按正文栏宽度断行（见 drawWrapText），窗口变窄变宽都不会截句、也不会把标点甩到行首
-    GUI:Text('注意事项: ')
-    drawWrapText('  部分副本需要继承时间轴或者全局轴, 详情请到下方副本设置中查看.')
-    drawWrapText('  没有时间轴的属于插件实现, 不需要继承!')
-    drawWrapText('  插件实现的如果你想关闭, 到下方对应副本中关闭即可.')
+    -- 页首说明：保持原意每句一行，只把句子略微收短，避免自动换行把“下方/关闭”这类词从中间劈开
+    GUI:Text('注意事项:')
+    GUI:Text('1. 部分副本需继承时间轴/全局轴, 详见副本设置.')
+    GUI:Text('2. 没有时间轴的属于插件实现, 不需要继承!')
+    GUI:Text('3. 插件功能如需关闭, 请在下方对应副本中关闭.')
     GUI:Dummy(0, 4)
     -- 台阶宽度：宿主 GUI:Indent(w) 不吃宽度参数，这里把 IndentSpacing 定成 RAID_STEP，
     -- 之后所有 Indent() 一格就是 RAID_STEP，层级靠嵌套累加。
