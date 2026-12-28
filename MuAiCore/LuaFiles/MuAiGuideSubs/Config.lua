@@ -266,6 +266,8 @@ Config.init = function(M)
             TTS = false,
             --- 是否自动更新
             AutoUpdate = false,
+            -- 弹出方式：1 = 小队列表独立小窗（默认），2 = 完整主界面（自动切到小队列表页）
+            RosterPopupMode = 1,
             KeyBindFirst = 17,
             KeyBindSecond = 70,
             SpeedHack = 6,

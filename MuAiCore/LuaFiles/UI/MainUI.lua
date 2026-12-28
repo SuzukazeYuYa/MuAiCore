@@ -628,11 +628,22 @@ local drawJobTab = function(M, opts)
     if clicked('重新加载小队列表', 310, 30) then M.LoadParty(true) end
 end
 
+local popupModeLabels = {'小队列表', '完整界面'}
 local function drawBindKeys(M)
     local config, main, tools = M.Config, M.Config.Main, M.UITool
+    local popupMode = main.RosterPopupMode == 2 and 2 or 1
+    -- 弹出方式：决定直接弹出（进本）和快捷键打开的是小窗口还是完整主界面
     indent()
     GUI:AlignFirstTextHeightToWidgets()
-    GUI:Text('小队列表快捷键:  ')
+    GUI:Text('弹出方式:  ')
+    GUI:NextColumn()
+    local modeIndex, modeChanged = tools.Combo('##RosterPopupMode', popupMode, popupModeLabels, 140, #popupModeLabels)
+    if modeChanged then main.RosterPopupMode = modeIndex end
+    tools.Tooltip('弹出时显示的内容:\n小队列表 = 只弹小队列表小窗口\n完整界面 = 打开完整主界面并切到小队列表页')
+    GUI:NextColumn()
+    indent()
+    GUI:AlignFirstTextHeightToWidgets()
+    GUI:Text((main.RosterPopupMode == 2 and '完整界面快捷键:  ' or '小队列表快捷键:  '))
     GUI:NextColumn()
     local index, changed = tools.Combo('##KEYBNIN1', main.KeyBindFirst - 15, config.Key1, 60, #config.Key1)
     if changed then main.KeyBindFirst = index + 15 end

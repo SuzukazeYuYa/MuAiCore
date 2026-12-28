@@ -210,11 +210,13 @@ Events.init = function(M)
                 M.MainUI.tabs.tabs[i].isselected = i == 1
             end
         end
-        -- 进本弹的是「小队列表」独立窗口（设置窗口从它底部的按钮进）
-        if M.RosterWindow then
-            M.RosterWindow.open = true
-        else
+        local popupMode = M.Config and M.Config.Main and tonumber(M.Config.Main.RosterPopupMode) or 1
+        -- 弹出方式选项：1=小队列表独立小窗，2=完整主界面（直接弹完整界面也重置到小队列表页）
+        if popupMode == 2 or not M.RosterWindow then
+            if M.RosterWindow then M.RosterWindow.open = false end
             M.OpenUI('MainUI')
+        else
+            M.RosterWindow.open = true
         end
     end
 
@@ -345,10 +347,21 @@ Events.init = function(M)
         if GUI:IsKeyDown(M.Config.Main.KeyBindFirst)
                 and GUI:IsKeyPressed(M.Config.Main.KeyBindSecond)
         then
-            -- 快捷键改成呼出独立的「小队列表」窗口；主界面在它里面用按钮打开
+            local popupMode = M.Config and M.Config.Main and tonumber(M.Config.Main.RosterPopupMode) or 1
             local roster = M.RosterWindow
-            if not roster then
-                M.MainUI.open = not M.MainUI.open
+            -- 弹出方式选项：1=小队列表独立小窗，2=完整主界面（打开完整界面时切回小队列表页）
+            if popupMode == 2 or not roster then
+                if M.MainUI.open then
+                    M.MainUI.open = false
+                else
+                    if roster then roster.open = false end
+                    if M.MainUI.tabs ~= nil then
+                        for i = 1, 6 do
+                            M.MainUI.tabs.tabs[i].isselected = i == 1
+                        end
+                    end
+                    M.MainUI.open = true
+                end
             elseif roster.open then
                 roster.open = false
             else
