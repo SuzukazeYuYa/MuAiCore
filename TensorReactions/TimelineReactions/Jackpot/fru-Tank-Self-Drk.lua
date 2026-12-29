@@ -39,12 +39,12 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "67bdb726-db0a-77c0-80dd-a5da7d5dd1f5",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
 				mechanicTime = 16.4,
-				name = "【DRK】开启盾姿 ",
+				name = "【DRK】开启盾姿",
 				randomOffset = 5,
 				timeRange = true,
 				timelineIndex = 3,
@@ -74,7 +74,7 @@ local tbl =
 				uuid = "54105594-ef0a-3c63-806c-cebd023fd378",
 				version = 2,
 			},
-			inheritedIndex = 2,
+			inheritedIndex = 1,
 		},
 		
 		{
@@ -114,7 +114,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
 							name = "p1-1全减",
 							uuid = "03b6b0d4-7261-0445-9385-06e8b4a01dc6",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -128,7 +128,7 @@ local tbl =
 				uuid = "d851481f-7713-b2b5-912e-6d1d1c3479ce",
 				version = 2,
 			},
-			inheritedIndex = 3,
+			inheritedIndex = 2,
 		},
 		
 		{
@@ -177,12 +177,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
+							name = "p1-1全减",
+							uuid = "580a4fc9-b049-aeb6-b393-fef100cd6744",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -194,21 +206,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
-							name = "p1-1全减",
-							uuid = "580a4fc9-b049-aeb6-b393-fef100cd6744",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 24.2,
@@ -219,7 +219,7 @@ local tbl =
 				uuid = "ed93f7a2-53b0-ae5a-b9c9-6c0cca6594e1",
 				version = 2,
 			},
-			inheritedIndex = 5,
+			inheritedIndex = 3,
 		},
 		
 		{
@@ -238,7 +238,7 @@ local tbl =
 				uuid = "18871714-6e0a-4ca5-901d-ee0eb8e3cab4",
 				version = 2,
 			},
-			inheritedIndex = 6,
+			inheritedIndex = 4,
 		},
 		
 		{
@@ -257,7 +257,7 @@ local tbl =
 				uuid = "f3b61775-23e1-d1fc-9561-5bb4734302e7",
 				version = 2,
 			},
-			inheritedIndex = 7,
+			inheritedIndex = 5,
 		},
 		
 		{
@@ -308,9 +308,21 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "36f666e7-1b72-8e73-9307-8cdfd7406fb9",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
+							name = "p1-1全减",
+							uuid = "8ba9673d-5450-1ec5-a0fc-027f4574305c",
+							version = 3,
+						},
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -321,20 +333,8 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 1",
-							name = "p1-1全减",
-							uuid = "8ba9673d-5450-1ec5-a0fc-027f4574305c",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 24.2,
@@ -345,7 +345,7 @@ local tbl =
 				uuid = "cf063416-5a8b-134e-8cc2-39f1650e6795",
 				version = 2,
 			},
-			inheritedIndex = 8,
+			inheritedIndex = 6,
 		},
 		
 		{
@@ -395,7 +395,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -405,7 +405,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "594dbc47-f453-871c-b3c4-6cd2f0dde2cd",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -417,7 +417,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 2",
 							name = "p1-1无敌",
 							uuid = "c8e0f02d-ae25-bc01-b2c0-25d66b541206",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
 					},
@@ -430,7 +430,7 @@ local tbl =
 				uuid = "31c36392-6301-3a7c-bbe1-44977e4fabaa",
 				version = 2,
 			},
-			inheritedIndex = 9,
+			inheritedIndex = 7,
 		},
 		
 		{
@@ -449,7 +449,7 @@ local tbl =
 				uuid = "e24be879-ba80-b5f9-a22c-ee7d1598e224",
 				version = 2,
 			},
-			inheritedIndex = 10,
+			inheritedIndex = 8,
 		},
 		
 		{
@@ -468,7 +468,7 @@ local tbl =
 				uuid = "4bb9bcd5-04e9-5af1-bc3a-72d7d85f2804",
 				version = 2,
 			},
-			inheritedIndex = 11,
+			inheritedIndex = 9,
 		},
 		
 		{
@@ -517,12 +517,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 3",
+							name = "搭档减伤吃",
+							uuid = "511f1dd0-57b9-ef0f-86e1-777dd21b2797",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -534,21 +546,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death1 == 3",
-							name = "搭档减伤吃",
-							uuid = "511f1dd0-57b9-ef0f-86e1-777dd21b2797",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 24.2,
@@ -559,7 +559,7 @@ local tbl =
 				uuid = "95f042be-7751-66fc-acc5-823c72836eb9",
 				version = 2,
 			},
-			inheritedIndex = 12,
+			inheritedIndex = 10,
 		},
 		
 		{
@@ -578,7 +578,7 @@ local tbl =
 				uuid = "911b433e-9f05-f836-bd69-82b8c362b18d",
 				version = 2,
 			},
-			inheritedIndex = 13,
+			inheritedIndex = 11,
 		},
 		
 		{
@@ -618,29 +618,29 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death1 == 3 or tank.P1_Death1 == 4)",
+							name = "p1不吃",
+							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death1 == 3 or tank.P1_Death1 == 4)",
-							name = "p1不吃",
-							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 24.2,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 7,
 				timerEndOffset = 5,
@@ -648,7 +648,7 @@ local tbl =
 				uuid = "6e6fe62d-91cb-beb7-80cb-1e9c95a3b4e1",
 				version = 2,
 			},
-			inheritedIndex = 14,
+			inheritedIndex = 12,
 		},
 		
 		{
@@ -687,13 +687,13 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death1 == 1 or tank.P1_Death1 == 2)",
 							name = "p1自己吃",
 							uuid = "be1a0eb2-85d4-2b60-b8c1-2b934e111e59",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 24.2,
-				name = " 退避",
+				name = "退避",
 				randomOffset = 11,
 				timeRange = true,
 				timelineIndex = 7,
@@ -702,7 +702,7 @@ local tbl =
 				uuid = "0545f5a2-eee7-7779-898f-7b4f411bcbe9",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 13,
 		},
 		
 		{
@@ -721,45 +721,11 @@ local tbl =
 				uuid = "12da5a9c-8ea5-ab9b-b6b5-fe66efa9ff0f",
 				version = 2,
 			},
-			inheritedIndex = 16,
+			inheritedIndex = 14,
 		},
 	},
 	[11] = 
 	{
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							endIfUsed = true,
-							gVar = "ACR_RikuDRK3_Tankbar_OblationSelf",
-							uuid = "829b27b1-9a80-12c7-907a-6d825971e4f8",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-						inheritedIndex = 1,
-					},
-				},
-				conditions = 
-				{
-				},
-				mechanicTime = 40.3,
-				name = "【DRK】献奉",
-				timeRange = true,
-				timelineIndex = 11,
-				timerOffset = -7,
-				timerStartOffset = -8,
-				uuid = "2862e528-ac3c-fe0b-b52c-50c48ffa63c9",
-				version = 2,
-			},
-			inheritedIndex = 7,
-		},
 		
 		{
 			data = 
@@ -803,7 +769,7 @@ local tbl =
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -815,9 +781,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 40.3,
@@ -829,7 +795,7 @@ local tbl =
 				uuid = "77a3cabd-fb34-9e1b-a530-1d14d4b8d60f",
 				version = 2,
 			},
-			inheritedIndex = 3,
+			inheritedIndex = 1,
 		},
 		
 		{
@@ -871,7 +837,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "9e827713-6061-356b-b083-a6cb67f8aff1",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -884,7 +850,41 @@ local tbl =
 				uuid = "d614881f-c075-945b-ba83-5430920a9a43",
 				version = 2,
 			},
-			inheritedIndex = 4,
+			inheritedIndex = 2,
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							endIfUsed = true,
+							gVar = "ACR_RikuDRK3_Tankbar_OblationSelf",
+							uuid = "829b27b1-9a80-12c7-907a-6d825971e4f8",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+						inheritedIndex = 1,
+					},
+				},
+				conditions = 
+				{
+				},
+				mechanicTime = 40.3,
+				name = "【DRK】献奉",
+				timeRange = true,
+				timelineIndex = 11,
+				timerOffset = -7,
+				timerStartOffset = -8,
+				uuid = "2862e528-ac3c-fe0b-b52c-50c48ffa63c9",
+				version = 2,
+			},
+			inheritedIndex = 3,
 		},
 		
 		{
@@ -923,25 +923,25 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
+							name = "p1-2不吃",
+							uuid = "cf8fa8e2-72d3-9e7d-953f-1cd9cecc5d6c",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
-							name = "p1-2不吃",
-							uuid = "cf8fa8e2-72d3-9e7d-953f-1cd9cecc5d6c",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 40.3,
@@ -953,7 +953,7 @@ local tbl =
 				uuid = "3526d33c-5062-1951-a07f-01ba055a6f9f",
 				version = 2,
 			},
-			inheritedIndex = 5,
+			inheritedIndex = 4,
 		},
 		
 		{
@@ -994,7 +994,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -1006,7 +1006,7 @@ local tbl =
 				uuid = "d5b115be-8fdd-2c1e-812f-4968815e01ff",
 				version = 2,
 			},
-			inheritedIndex = 8,
+			inheritedIndex = 5,
 		},
 	},
 	[21] = 
@@ -1049,29 +1049,29 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
+							name = "p1-2全减/无敌",
+							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
-							name = "p1-2全减/无敌",
-							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 80,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 21,
 				timerEndOffset = 6,
@@ -1122,13 +1122,13 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "67bdb726-db0a-77c0-80dd-a5da7d5dd1f5",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 113.7,
-				name = "【DRK】开启盾姿 ",
+				name = "【DRK】开启盾姿",
 				randomOffset = 5,
 				timeRange = true,
 				timelineIndex = 28,
@@ -1179,29 +1179,29 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
+							name = "p1-2全减/无敌",
+							uuid = "ae014322-47f1-113d-bc96-61c09b197174",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
-							name = "p1-2全减/无敌",
-							uuid = "ae014322-47f1-113d-bc96-61c09b197174",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 121.1,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 29,
 				timerEndOffset = 5,
@@ -1299,9 +1299,21 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "36f666e7-1b72-8e73-9307-8cdfd7406fb9",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
+							name = "p1-2全减",
+							uuid = "56fbeac1-4336-487e-8eb2-403d6efc7747",
+							version = 3,
+						},
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -1312,20 +1324,8 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
-							name = "p1-2全减",
-							uuid = "56fbeac1-4336-487e-8eb2-403d6efc7747",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 129.5,
@@ -1383,12 +1383,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
+							name = "p1-2全减",
+							uuid = "414f5c18-175b-5259-ad8d-ff17da3449cf",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1400,21 +1412,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
-							name = "p1-2全减",
-							uuid = "414f5c18-175b-5259-ad8d-ff17da3449cf",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 129.5,
@@ -1466,25 +1466,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "9e827713-6061-356b-b083-a6cb67f8aff1",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
+							name = "p1-2全减",
+							uuid = "51987475-7f68-5565-8fb0-4d0e80bd9f9c",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
-							name = "p1-2全减",
-							uuid = "51987475-7f68-5565-8fb0-4d0e80bd9f9c",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "9e827713-6061-356b-b083-a6cb67f8aff1",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 129.5,
@@ -1584,7 +1584,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1594,7 +1594,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "594dbc47-f453-871c-b3c4-6cd2f0dde2cd",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -1606,7 +1606,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 2",
 							name = "p1-2无敌",
 							uuid = "c8e0f02d-ae25-bc01-b2c0-25d66b541206",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
 					},
@@ -1705,12 +1705,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 3",
+							name = "搭档减伤吃",
+							uuid = "511f1dd0-57b9-ef0f-86e1-777dd21b2797",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1722,21 +1734,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 3",
-							name = "搭档减伤吃",
-							uuid = "511f1dd0-57b9-ef0f-86e1-777dd21b2797",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 129.5,
@@ -1806,29 +1806,29 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
+							name = "p1-2不吃",
+							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
-							name = "p1-2不吃",
-							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 129.5,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 30,
 				timerEndOffset = 5,
@@ -1880,7 +1880,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 99.999000549316,
 							uuid = "d9d520fc-2452-1b63-9d3e-38afd550ce6d",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -1892,13 +1892,13 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 1 or tank.P1_Death2 == 2)",
 							name = "p1-2全减/无敌",
 							uuid = "95aa0f5d-d2d1-1147-b854-e0eaec21665e",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 129.5,
-				name = " 退避",
+				name = "退避",
 				randomOffset = 11,
 				timeRange = true,
 				timelineIndex = 30,
@@ -2002,7 +2002,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2094,25 +2094,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 36927,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
+							name = "p1-2非全减",
+							uuid = "524a71ba-2e64-19b6-ab4c-8a570e19bf04",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
-							name = "p1-2非全减",
-							uuid = "524a71ba-2e64-19b6-ab4c-8a570e19bf04",
-							version = 2,
+							actionID = 36927,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 145.6,
@@ -2165,25 +2165,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "9e827713-6061-356b-b083-a6cb67f8aff1",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
+							name = "p1-2非全减",
+							uuid = "51987475-7f68-5565-8fb0-4d0e80bd9f9c",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3 or tank.P1_Death2 == 4)",
-							name = "p1-2非全减",
-							uuid = "51987475-7f68-5565-8fb0-4d0e80bd9f9c",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "9e827713-6061-356b-b083-a6cb67f8aff1",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 145.6,
@@ -2195,7 +2195,7 @@ local tbl =
 				uuid = "c56bb243-618b-56e8-86de-b18b30c3a49b",
 				version = 2,
 			},
-			inheritedIndex = 8,
+			inheritedIndex = 6,
 		},
 		
 		{
@@ -2214,7 +2214,7 @@ local tbl =
 				uuid = "4b83362f-5d88-320f-92a8-cb4a6bd6b2ca",
 				version = 2,
 			},
-			inheritedIndex = 9,
+			inheritedIndex = 7,
 		},
 		
 		{
@@ -2263,12 +2263,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
+							name = "p1-2全减",
+							uuid = "fbd12a45-96f6-23b5-999b-60b2356f3299",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2280,21 +2292,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P1_Death2 == 1",
-							name = "p1-2全减",
-							uuid = "fbd12a45-96f6-23b5-999b-60b2356f3299",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 145.6,
@@ -2305,7 +2305,7 @@ local tbl =
 				uuid = "c6a25405-ada6-ec0f-81cb-e3891d62fd30",
 				version = 2,
 			},
-			inheritedIndex = 10,
+			inheritedIndex = 8,
 		},
 		
 		{
@@ -2324,7 +2324,7 @@ local tbl =
 				uuid = "026e45e4-613a-b64a-a1d5-8ed8b620c617",
 				version = 2,
 			},
-			inheritedIndex = 11,
+			inheritedIndex = 9,
 		},
 		
 		{
@@ -2369,12 +2369,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3)",
+							name = "p1-2无敌/不吃",
+							uuid = "954cc258-9fee-a83f-a53d-ebe4645379a4",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2386,21 +2398,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P1_Death2 == 2 or tank.P1_Death2 == 3)",
-							name = "p1-2无敌/不吃",
-							uuid = "954cc258-9fee-a83f-a53d-ebe4645379a4",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 145.6,
@@ -2411,7 +2411,7 @@ local tbl =
 				uuid = "78892c95-0ecc-0ef7-9517-bb83354ba26a",
 				version = 2,
 			},
-			inheritedIndex = 12,
+			inheritedIndex = 10,
 		},
 	},
 	[39] = 
@@ -2454,29 +2454,29 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 1",
+							name = "p2无敌",
+							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 1",
-							name = "p2无敌",
-							uuid = "5350cf08-979a-90ac-b637-3ae4ccd095e4",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 203.8,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 39,
 				timerEndOffset = 10,
@@ -2522,25 +2522,25 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
+							name = "p2不吃",
+							uuid = "32b3f779-8271-10d7-803b-d44b642fabca",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
-							name = "p2不吃",
-							uuid = "32b3f779-8271-10d7-803b-d44b642fabca",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 203.8,
@@ -2633,7 +2633,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2643,7 +2643,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "594dbc47-f453-871c-b3c4-6cd2f0dde2cd",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -2655,7 +2655,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 1",
 							name = "p2-2",
 							uuid = "cf5e6ed3-57e8-5401-9e22-fa93eebc8c50",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2750,7 +2750,7 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "7aeece52-de16-c95b-a0c1-1d196c323f03",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2761,13 +2761,13 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
 							name = "p2",
 							uuid = "1b109f36-0dc3-d121-becd-243adb0924c3",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 214.9,
-				name = "【DRK】开启盾姿 ",
+				name = "【DRK】开启盾姿",
 				randomOffset = 5,
 				timeRange = true,
 				timelineIndex = 40,
@@ -2857,28 +2857,28 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
+							name = "p2-3",
+							uuid = "97454d14-a8c1-7e3f-9a3b-b14b3f407e8b",
+							version = 3,
 						},
-						inheritedIndex = 2,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P2_Open == 2",
-							name = "p2-3",
-							uuid = "97454d14-a8c1-7e3f-9a3b-b14b3f407e8b",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 219,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 41,
 				timerEndOffset = 4,
@@ -2932,7 +2932,7 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "7aeece52-de16-c95b-a0c1-1d196c323f03",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2943,13 +2943,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "edfe7dee-0d06-0fa2-9428-2c68139b16a9",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 247.1,
-				name = "【DRK】开启盾姿 ",
+				name = "【DRK】开启盾姿",
 				randomOffset = 5,
 				timeRange = true,
 				timelineIndex = 49,
@@ -2999,9 +2999,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -3011,9 +3011,9 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isOT",
 							uuid = "7357dd1a-4953-457a-aa53-94525b7a524c",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 247.1,
@@ -3074,7 +3074,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3084,7 +3084,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "0fa627a9-8f91-edb4-83c1-35c1d93919b5",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3099,7 +3099,7 @@ local tbl =
 				uuid = "699b0143-589b-d1bb-a5c3-e8c508d25ade",
 				version = 2,
 			},
-			inheritedIndex = 5,
+			inheritedIndex = 1,
 		},
 	},
 	[68] = 
@@ -3146,7 +3146,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3156,7 +3156,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "8abe4c4e-72c6-0cf2-87b9-ee49cee036ee",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3170,7 +3170,7 @@ local tbl =
 				uuid = "9e88508a-893e-2383-a391-c1a337e332cc",
 				version = 2,
 			},
-			inheritedIndex = 3,
+			inheritedIndex = 1,
 		},
 	},
 	[71] = 
@@ -3217,7 +3217,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3227,7 +3227,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "8935f109-1f29-fdfe-89bc-87baf32d6690",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3241,7 +3241,7 @@ local tbl =
 				uuid = "0f0ae333-27cd-0546-9c07-2667216c838b",
 				version = 2,
 			},
-			inheritedIndex = 4,
+			inheritedIndex = 1,
 		},
 	},
 	[93] = 
@@ -3291,7 +3291,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "a4a256b6-f85d-33c1-9e48-d3612b113f1a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3301,7 +3301,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 100,
 							uuid = "2a251068-8ba6-0f8d-9852-bcdfbeb3c595",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3394,25 +3394,25 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_BlackRing == 3 or tank.P3_BlackRing == 4)",
+							name = "p3-不吃",
+							uuid = "32b3f779-8271-10d7-803b-d44b642fabca",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_BlackRing == 3 or tank.P3_BlackRing == 4)",
-							name = "p3-不吃",
-							uuid = "32b3f779-8271-10d7-803b-d44b642fabca",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "a6e87fc2-18f8-9d4e-b35e-13f7984533fc",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 466.4,
@@ -3507,7 +3507,7 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "67bdb726-db0a-77c0-80dd-a5da7d5dd1f5",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -3519,13 +3519,13 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_BlackRing == 1 or tank.P3_BlackRing == 2)",
 							name = "p3-1/2",
 							uuid = "fbccde26-4e08-b39a-80d7-70c1b853f777",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 466.4,
-				name = "【DRK】开启盾姿 ",
+				name = "【DRK】开启盾姿",
 				randomOffset = 5,
 				timeRandomRange = true,
 				timeRange = true,
@@ -3577,13 +3577,13 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "67bdb726-db0a-77c0-80dd-a5da7d5dd1f5",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 554,
-				name = "【DRK】开启盾姿 ",
+				name = "【DRK】开启盾姿",
 				randomOffset = 5,
 				timeRange = true,
 				timelineIndex = 130,
@@ -3591,7 +3591,7 @@ local tbl =
 				uuid = "dc068700-6a83-c5e7-89f3-8834f0084ed5",
 				version = 2,
 			},
-			inheritedIndex = 3,
+			inheritedIndex = 1,
 		},
 	},
 	[140] = 
@@ -3649,6 +3649,58 @@ local tbl =
 							{
 								
 								{
+									"2832a370-7fc6-e01b-8d1b-949869387d85",
+									true,
+								},
+							},
+							endIfUsed = true,
+							gVar = "ACR_RikuDRK3_Tankbar_OblationSelf",
+							uuid = "e7c8b700-b1e9-0e23-b0d9-7ea24081fff5",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
+							name = "p3-1",
+							uuid = "2832a370-7fc6-e01b-8d1b-949869387d85",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+				},
+				mechanicTime = 595.4,
+				name = "【DRK】献奉",
+				timeRange = true,
+				timelineIndex = 140,
+				timerOffset = -7,
+				timerStartOffset = -8,
+				uuid = "903b3c96-55b0-3ec8-8161-9a8b7449f05d",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
 									"5bd11228-6e04-8814-afac-604676843c7e",
 									true,
 								},
@@ -3671,25 +3723,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "5bd11228-6e04-8814-afac-604676843c7e",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
+							name = "p3-1",
+							uuid = "3e4c4f65-e01e-cc0b-b6d0-77d74a8c3174",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
-							name = "p3-1",
-							uuid = "3e4c4f65-e01e-cc0b-b6d0-77d74a8c3174",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "5bd11228-6e04-8814-afac-604676843c7e",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 595.4,
@@ -3742,25 +3794,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 36927,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "2c00a52d-06b2-ea1e-ace1-5825b5085b85",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
+							name = "p3-1",
+							uuid = "8eff9f3c-e339-de7d-9251-f11a6fcbd509",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
-							name = "p3-1",
-							uuid = "8eff9f3c-e339-de7d-9251-f11a6fcbd509",
-							version = 2,
+							actionID = 36927,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "2c00a52d-06b2-ea1e-ace1-5825b5085b85",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 595.4,
@@ -3816,12 +3868,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
+							name = "p3-1",
+							uuid = "60e9efa3-e8b5-62b4-8926-9296c67b9e94",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "ce1b0d8c-f414-7b9c-abad-c163d217cc8c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3833,20 +3897,8 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "766697b8-b8a5-9c05-809c-e2445d6081d3",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
-							name = "p3-1",
-							uuid = "60e9efa3-e8b5-62b4-8926-9296c67b9e94",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 595.4,
@@ -3898,25 +3950,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "5ba831d4-b3b7-01d2-abca-545fb1bbfac3",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
+							name = "p3-1",
+							uuid = "60bc6d40-20fb-776d-aaa0-d53e26b24cfc",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
-							name = "p3-1",
-							uuid = "60bc6d40-20fb-776d-aaa0-d53e26b24cfc",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "5ba831d4-b3b7-01d2-abca-545fb1bbfac3",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 595.4,
@@ -4006,25 +4058,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3638,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 2",
+							name = "p3-1",
+							uuid = "b0dc6a7d-c562-48af-bef6-88f6e9e8987e",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 2",
-							name = "p3-1",
-							uuid = "b0dc6a7d-c562-48af-bef6-88f6e9e8987e",
-							version = 2,
+							actionID = 3638,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 595.4,
@@ -4043,49 +4095,15 @@ local tbl =
 			{
 				actions = 
 				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"2832a370-7fc6-e01b-8d1b-949869387d85",
-									true,
-								},
-							},
-							endIfUsed = true,
-							gVar = "ACR_RikuDRK3_Tankbar_OblationSelf",
-							uuid = "e7c8b700-b1e9-0e23-b0d9-7ea24081fff5",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
 				},
 				conditions = 
 				{
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 1",
-							name = "p3-1",
-							uuid = "2832a370-7fc6-e01b-8d1b-949869387d85",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
 				},
+				enabled = false,
 				mechanicTime = 595.4,
-				name = "【DRK】献奉",
-				timeRange = true,
+				name = "---------------",
 				timelineIndex = 140,
-				timerOffset = -7,
-				timerStartOffset = -8,
-				uuid = "903b3c96-55b0-3ec8-8161-9a8b7449f05d",
+				uuid = "0f9a2f90-79c2-a31c-b7c9-4d9046b44d97",
 				version = 2,
 			},
 		},
@@ -4151,12 +4169,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 3",
+							name = "p3-1",
+							uuid = "60e9efa3-e8b5-62b4-8926-9296c67b9e94",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "ce1b0d8c-f414-7b9c-abad-c163d217cc8c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4168,20 +4198,8 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "766697b8-b8a5-9c05-809c-e2445d6081d3",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_BlackRing == 3",
-							name = "p3-1",
-							uuid = "60e9efa3-e8b5-62b4-8926-9296c67b9e94",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 595.4,
@@ -4251,29 +4269,29 @@ local tbl =
 					{
 						data = 
 						{
-							buffID = 743,
-							category = "Self",
-							name = "深恶痛绝",
-							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_DarkestDance == 1 or tank.P3_DarkestDance == 2)",
+							name = "自己吃二运超级跳",
+							uuid = "575eacf6-1538-72ab-8a5b-261a188e217e",
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and (tank.P3_DarkestDance == 1 or tank.P3_DarkestDance == 2)",
-							name = "自己吃二运超级跳",
-							uuid = "575eacf6-1538-72ab-8a5b-261a188e217e",
-							version = 2,
+							buffID = 743,
+							category = "Self",
+							name = "深恶痛绝",
+							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
+							version = 3,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 595.4,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 140,
 				timerEndOffset = 5,
@@ -4282,24 +4300,6 @@ local tbl =
 				version = 2,
 			},
 			inheritedIndex = 15,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-				},
-				conditions = 
-				{
-				},
-				enabled = false,
-				mechanicTime = 595.4,
-				name = "---------------",
-				timelineIndex = 140,
-				uuid = "0f9a2f90-79c2-a31c-b7c9-4d9046b44d97",
-				version = 2,
-			},
 		},
 	},
 	[150] = 
@@ -4380,7 +4380,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
 							name = "p3",
 							uuid = "adefd88b-ffb0-b18e-8aa9-074257fa6cd5",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -4433,25 +4433,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
+							name = "p3",
+							uuid = "f43e185f-07ac-d13d-8375-89c2bcda93a8",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
-							name = "p3",
-							uuid = "f43e185f-07ac-d13d-8375-89c2bcda93a8",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 644.3,
@@ -4502,25 +4502,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3636,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
+							name = "p3",
+							uuid = "39d4495f-19ea-384d-8ef6-198c6557852b",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
-							name = "p3",
-							uuid = "39d4495f-19ea-384d-8ef6-198c6557852b",
-							version = 2,
+							actionID = 3636,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 644.3,
@@ -4576,12 +4576,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
+							name = "p3",
+							uuid = "59a19b26-9a48-d0dc-a290-1dcb77439916",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4593,21 +4605,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
-							name = "p3",
-							uuid = "59a19b26-9a48-d0dc-a290-1dcb77439916",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 644.3,
@@ -4659,25 +4659,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
+							name = "p3",
+							uuid = "5f0049eb-01c3-d94f-8f2f-2aec2df61639",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 1",
-							name = "p3",
-							uuid = "5f0049eb-01c3-d94f-8f2f-2aec2df61639",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 644.3,
@@ -4727,7 +4727,7 @@ local tbl =
 				uuid = "2587ca42-77f2-adb0-acee-8ab131be346d",
 				version = 2,
 			},
-			inheritedIndex = 10,
+			inheritedIndex = 9,
 		},
 		
 		{
@@ -4767,25 +4767,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3638,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 2",
+							name = "p3",
+							uuid = "6f9f67c2-ec41-ad93-aa6f-c1e238f98069",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 2",
-							name = "p3",
-							uuid = "6f9f67c2-ec41-ad93-aa6f-c1e238f98069",
-							version = 2,
+							actionID = 3638,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 644.3,
@@ -4796,7 +4796,7 @@ local tbl =
 				uuid = "23d63940-4596-6e61-9475-35059ad34158",
 				version = 2,
 			},
-			inheritedIndex = 11,
+			inheritedIndex = 10,
 		},
 		
 		{
@@ -4815,7 +4815,7 @@ local tbl =
 				uuid = "c66eba80-e954-16f1-8bab-b7b90847888c",
 				version = 2,
 			},
-			inheritedIndex = 12,
+			inheritedIndex = 11,
 		},
 		
 		{
@@ -4834,7 +4834,7 @@ local tbl =
 				uuid = "833ce32d-32e8-b1ce-8af8-d308cac1853b",
 				version = 2,
 			},
-			inheritedIndex = 13,
+			inheritedIndex = 12,
 		},
 		
 		{
@@ -4879,12 +4879,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 3",
+							name = "p3",
+							uuid = "f234661f-802e-8167-bede-3e035a01cd84",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "ce1b0d8c-f414-7b9c-abad-c163d217cc8c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4896,20 +4908,8 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "766697b8-b8a5-9c05-809c-e2445d6081d3",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P3_DarkestDance == 3",
-							name = "p3",
-							uuid = "f234661f-802e-8167-bede-3e035a01cd84",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 644.3,
@@ -4920,7 +4920,7 @@ local tbl =
 				uuid = "e5bd4fee-6ec0-f382-aca3-ba935ccf40e2",
 				version = 2,
 			},
-			inheritedIndex = 14,
+			inheritedIndex = 13,
 		},
 		
 		{
@@ -4939,7 +4939,7 @@ local tbl =
 				uuid = "6b4a949a-2141-abd8-bc3a-a6ee6d3e3d59",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 14,
 		},
 	},
 	[156] = 
@@ -4986,9 +4986,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -4998,20 +4998,20 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "f0ab1639-be4f-87b6-9398-bb61ee37a261",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 705.3,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 156,
 				timerEndOffset = 5,
 				uuid = "0d9ea9b7-1b94-c997-a975-1dbe264912fb",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 1,
 		},
 	},
 	[162] = 
@@ -5063,9 +5063,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -5075,20 +5075,20 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isOT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 729.2,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 162,
 				timerEndOffset = 5,
 				uuid = "8cbde8e2-a1d7-9485-8463-c0532db72ff4",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 1,
 		},
 	},
 	[172] = 
@@ -5169,9 +5169,9 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "da1630f3-9785-2625-a6a5-dc65898adabc",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 760.4,
@@ -5227,7 +5227,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5238,7 +5238,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "9823c31f-560d-426a-b0ec-f6cec7fd0181",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5295,7 +5295,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5306,7 +5306,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "0e9a04c0-a148-9b9b-b2f8-a6fcb693d55b",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5369,8 +5369,20 @@ local tbl =
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
+							name = "p4",
+							uuid = "fb18948c-a48a-6846-aa92-88c40fc551ab",
+							version = 3,
+						},
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -5381,21 +5393,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
-							name = "p4",
-							uuid = "fb18948c-a48a-6846-aa92-88c40fc551ab",
-							version = 2,
-						},
-						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 760.4,
@@ -5452,7 +5452,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5463,7 +5463,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 1",
 							name = "p4",
 							uuid = "c465564c-3f1a-0d49-b9c5-50810446d615",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5560,7 +5560,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5571,7 +5571,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_DarkestDance == 2",
 							name = "p4",
 							uuid = "16ce30be-e97e-8b54-9eae-4f3cf1d72f8b",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5683,25 +5683,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
+							name = "p4",
+							uuid = "a3a213f7-1ef2-bd3f-8073-e6324632ee63",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
-							name = "p4",
-							uuid = "a3a213f7-1ef2-bd3f-8073-e6324632ee63",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 773.5,
@@ -5752,7 +5752,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
 							name = "p4",
 							uuid = "b33a09c5-767f-f164-ac35-71c8931e3b7a",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -5807,25 +5807,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
+							name = "p4",
+							uuid = "0de57b72-dc57-4f46-91c2-277df4731ac0",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
-							name = "p4",
-							uuid = "0de57b72-dc57-4f46-91c2-277df4731ac0",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 773.5,
@@ -5882,12 +5882,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
+							name = "p4",
+							uuid = "fc67891b-52bb-4d3f-aa8d-feb10e9c47bd",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5899,21 +5911,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 1",
-							name = "p4",
-							uuid = "fc67891b-52bb-4d3f-aa8d-feb10e9c47bd",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 773.5,
@@ -6007,12 +6007,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 2",
+							name = "p4",
+							uuid = "fc67891b-52bb-4d3f-aa8d-feb10e9c47bd",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6024,21 +6036,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 2",
-							name = "p4",
-							uuid = "fc67891b-52bb-4d3f-aa8d-feb10e9c47bd",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 773.5,
@@ -6089,7 +6089,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 2",
 							name = "p4",
 							uuid = "ce9af5a3-6551-2fc7-a12a-40d483b7dce9",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6171,9 +6171,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -6183,20 +6183,20 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 773.5,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 175,
 				timerStartOffset = -5,
 				uuid = "eb1af52f-bc69-7e3e-a65f-c606ec716032",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 12,
 		},
 		
 		{
@@ -6245,9 +6245,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -6257,13 +6257,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isOT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 773.5,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 175,
 				timerStartOffset = -5,
@@ -6346,7 +6346,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -6397,25 +6397,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 3 and tank.P4_AkhMorn2 == 3",
+							name = "p4",
+							uuid = "a3a213f7-1ef2-bd3f-8073-e6324632ee63",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 3 and tank.P4_AkhMorn2 == 3",
-							name = "p4",
-							uuid = "a3a213f7-1ef2-bd3f-8073-e6324632ee63",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 845.7,
@@ -6467,25 +6467,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 3 and tank.P4_AkhMorn2 == 3",
+							name = "p4",
+							uuid = "d82b2f65-c1cb-b7b5-9f98-dda8cd958842",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn1 == 3 and tank.P4_AkhMorn2 == 3",
-							name = "p4",
-							uuid = "d82b2f65-c1cb-b7b5-9f98-dda8cd958842",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 845.7,
@@ -6577,25 +6577,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
+							name = "p4",
+							uuid = "e5fd62f9-481f-0b2d-a27d-1d29197b3789",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
-							name = "p4",
-							uuid = "e5fd62f9-481f-0b2d-a27d-1d29197b3789",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 854.9,
@@ -6651,12 +6651,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
+							name = "p4",
+							uuid = "71c2dc8a-9e0a-140b-9f44-c8c4614cba40",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6668,21 +6680,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
-							name = "p4",
-							uuid = "71c2dc8a-9e0a-140b-9f44-c8c4614cba40",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 854.9,
@@ -6734,25 +6734,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
+							name = "p4",
+							uuid = "cd42bf4b-add4-e937-9e74-48b0dfe402c0",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
-							name = "p4",
-							uuid = "cd42bf4b-add4-e937-9e74-48b0dfe402c0",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 854.9,
@@ -6804,7 +6804,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 1",
 							name = "p4",
 							uuid = "880bd753-eb10-8356-883d-78034a29c6fe",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6901,12 +6901,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 2",
+							name = "p4",
+							uuid = "25003403-2a8d-1ba2-9ae7-8d476947dffa",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6918,21 +6930,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 2",
-							name = "p4",
-							uuid = "25003403-2a8d-1ba2-9ae7-8d476947dffa",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 854.9,
@@ -6983,7 +6983,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P4_AkhMorn2 == 2",
 							name = "p4",
 							uuid = "6eac5f47-c1f2-2f67-862b-570df43853d3",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -7065,9 +7065,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -7077,20 +7077,20 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isOT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 854.9,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 202,
 				timerStartOffset = -5,
 				uuid = "447a28db-4028-5d87-9325-26d62c359102",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 12,
 		},
 		
 		{
@@ -7139,9 +7139,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -7151,13 +7151,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 854.9,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 202,
 				timerStartOffset = -5,
@@ -7206,25 +7206,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
+							name = "p5",
+							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
-							name = "p5",
-							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 984.8,
@@ -7235,7 +7235,7 @@ local tbl =
 				uuid = "c9dd18dc-5ad4-41a0-ac7b-bef6ee0de9ea",
 				version = 2,
 			},
-			inheritedIndex = 4,
+			inheritedIndex = 1,
 		},
 	},
 	[215] = 
@@ -7277,25 +7277,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3636,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
+							name = "p5",
+							uuid = "8be62a4b-1a17-ace8-b617-4f1e1e2319b5",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
-							name = "p5",
-							uuid = "8be62a4b-1a17-ace8-b617-4f1e1e2319b5",
-							version = 2,
+							actionID = 3636,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1011.4,
@@ -7306,7 +7306,7 @@ local tbl =
 				uuid = "3ce2d07c-8675-d9d8-9e58-3616cbbbae2f",
 				version = 2,
 			},
-			inheritedIndex = 3,
+			inheritedIndex = 1,
 		},
 	},
 	[218] = 
@@ -7353,9 +7353,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -7365,13 +7365,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isot",
 							uuid = "a4f11d16-c270-ccaa-891a-46704e142afd",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1029.6,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 218,
 				timerStartOffset = -5,
@@ -7421,7 +7421,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 99.999000549316,
 							uuid = "5a99e178-c1d8-be9b-bd28-db2305bcaa2e",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -7433,13 +7433,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "ad264d5e-7021-a254-838a-83ca9f6eca8e",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1029.6,
-				name = " 退避",
+				name = "退避",
 				randomOffset = 11,
 				timeRange = true,
 				timelineIndex = 218,
@@ -7447,7 +7447,7 @@ local tbl =
 				uuid = "326a1a37-85d5-272a-be29-d234c524ad60",
 				version = 2,
 			},
-			inheritedIndex = 14,
+			inheritedIndex = 2,
 		},
 	},
 	[222] = 
@@ -7528,7 +7528,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
 							name = "p5",
 							uuid = "36513215-e4f7-c844-a8d3-046715ca735b",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -7581,25 +7581,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
+							name = "p5",
+							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
-							name = "p5",
-							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1033.6,
@@ -7650,25 +7650,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3636,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
+							name = "p5",
+							uuid = "5a14301e-91fd-5b7e-beb7-aa40cf41524b",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
-							name = "p5",
-							uuid = "5a14301e-91fd-5b7e-beb7-aa40cf41524b",
-							version = 2,
+							actionID = 3636,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1033.6,
@@ -7720,25 +7720,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
+							name = "p5",
+							uuid = "8b9e4e94-d5ee-91e6-958d-00b6da127dd3",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
-							name = "p5",
-							uuid = "8b9e4e94-d5ee-91e6-958d-00b6da127dd3",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1033.6,
@@ -7795,12 +7795,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
+							name = "p5",
+							uuid = "5b521d6f-129e-3861-9d1d-e61f5f430b57",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7812,21 +7824,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 1",
-							name = "p5",
-							uuid = "5b521d6f-129e-3861-9d1d-e61f5f430b57",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1033.6,
@@ -7914,25 +7914,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3638,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
+							name = "p5",
+							uuid = "a94736a5-e4f0-fc1f-a2d9-5dcded680188",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
-							name = "p5",
-							uuid = "a94736a5-e4f0-fc1f-a2d9-5dcded680188",
-							version = 2,
+							actionID = 3638,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1033.6,
@@ -7988,12 +7988,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
+							name = "p5",
+							uuid = "bc616186-0558-daed-ba9b-16b4359480b9",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8005,21 +8017,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death1 == 2",
-							name = "p5",
-							uuid = "bc616186-0558-daed-ba9b-16b4359480b9",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1033.6,
@@ -8093,7 +8093,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 99.999000549316,
 							uuid = "5a99e178-c1d8-be9b-bd28-db2305bcaa2e",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -8105,13 +8105,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isot",
 							uuid = "71d1af24-0e7c-1104-9548-aac1002348cd",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1033.6,
-				name = "  退避",
+				name = "退避",
 				randomOffset = 11,
 				timeRange = true,
 				timelineIndex = 222,
@@ -8119,7 +8119,7 @@ local tbl =
 				uuid = "7ddaca6c-7ded-3945-a07c-33b71c0bad96",
 				version = 2,
 			},
-			inheritedIndex = 14,
+			inheritedIndex = 13,
 		},
 		
 		{
@@ -8169,9 +8169,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -8181,20 +8181,20 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1033.6,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 222,
 				timerEndOffset = 5,
 				uuid = "95fbf769-2e78-dc74-b756-b9e2cd2448cc",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 14,
 		},
 	},
 	[237] = 
@@ -8236,25 +8236,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
+							name = "p5",
+							uuid = "c31ff721-5397-800a-99a2-bce1dbb9eead",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
-							name = "p5",
-							uuid = "c31ff721-5397-800a-99a2-bce1dbb9eead",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1097.4,
@@ -8266,7 +8266,7 @@ local tbl =
 				uuid = "dc120fa7-5c4b-9fdb-af64-5fcfc7d169e8",
 				version = 2,
 			},
-			inheritedIndex = 2,
+			inheritedIndex = 1,
 		},
 	},
 	[240] = 
@@ -8314,7 +8314,7 @@ local tbl =
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8326,9 +8326,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1107.5,
@@ -8339,7 +8339,7 @@ local tbl =
 				uuid = "4d8027e0-6383-eaf5-b1c4-1f3aa955dbea",
 				version = 2,
 			},
-			inheritedIndex = 7,
+			inheritedIndex = 1,
 		},
 	},
 	[247] = 
@@ -8386,9 +8386,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -8398,13 +8398,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isot",
 							uuid = "a4f11d16-c270-ccaa-891a-46704e142afd",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1146.3,
-				name = " 挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 247,
 				timerStartOffset = -5,
@@ -8450,28 +8450,28 @@ local tbl =
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
-							name = "isMT",
-							uuid = "ad264d5e-7021-a254-838a-83ca9f6eca8e",
-							version = 2,
+							comparator = 2,
+							conditionType = 4,
+							enmityValue = 99.999000549316,
+							uuid = "5a99e178-c1d8-be9b-bd28-db2305bcaa2e",
+							version = 3,
 						},
-						inheritedIndex = 3,
 					},
 					
 					{
 						data = 
 						{
-							comparator = 2,
-							conditionType = 4,
-							enmityValue = 99.999000549316,
-							uuid = "5a99e178-c1d8-be9b-bd28-db2305bcaa2e",
-							version = 2,
+							category = "Lua",
+							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
+							name = "isMT",
+							uuid = "ad264d5e-7021-a254-838a-83ca9f6eca8e",
+							version = 3,
 						},
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1146.3,
-				name = " 退避",
+				name = "退避",
 				randomOffset = 11,
 				timeRange = true,
 				timelineIndex = 247,
@@ -8479,7 +8479,7 @@ local tbl =
 				uuid = "c541b02d-86d7-3212-b388-b31956fd2928",
 				version = 2,
 			},
-			inheritedIndex = 14,
+			inheritedIndex = 2,
 		},
 	},
 	[251] = 
@@ -8560,7 +8560,7 @@ local tbl =
 							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
 							name = "p5",
 							uuid = "36513215-e4f7-c844-a8d3-046715ca735b",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -8613,25 +8613,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 7531,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
+							name = "p5",
+							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
-							name = "p5",
-							uuid = "2570bcc9-351b-96dc-b081-5e0d6fc70472",
-							version = 2,
+							actionID = 7531,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1150.3,
@@ -8682,25 +8682,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3636,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
+							name = "p5",
+							uuid = "5a14301e-91fd-5b7e-beb7-aa40cf41524b",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
-							name = "p5",
-							uuid = "5a14301e-91fd-5b7e-beb7-aa40cf41524b",
-							version = 2,
+							actionID = 3636,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1150.3,
@@ -8752,25 +8752,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3634,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
+							name = "p5",
+							uuid = "8b9e4e94-d5ee-91e6-958d-00b6da127dd3",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
-							name = "p5",
-							uuid = "8b9e4e94-d5ee-91e6-958d-00b6da127dd3",
-							version = 2,
+							actionID = 3634,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "6d8c770e-64b1-c532-849b-4f2a5176f279",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1150.3,
@@ -8827,12 +8827,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
+							name = "p5",
+							uuid = "5b521d6f-129e-3861-9d1d-e61f5f430b57",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8844,21 +8856,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 1",
-							name = "p5",
-							uuid = "5b521d6f-129e-3861-9d1d-e61f5f430b57",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1150.3,
@@ -8927,25 +8927,25 @@ local tbl =
 					{
 						data = 
 						{
-							actionID = 3638,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
-							version = 2,
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
+							name = "p5",
+							uuid = "a94736a5-e4f0-fc1f-a2d9-5dcded680188",
+							version = 3,
 						},
+						inheritedIndex = 1,
 					},
 					
 					{
 						data = 
 						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
-							name = "p5",
-							uuid = "a94736a5-e4f0-fc1f-a2d9-5dcded680188",
-							version = 2,
+							actionID = 3638,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "0f73c4c8-816b-4788-a3fd-e72b9dd3c3d3",
+							version = 3,
 						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1150.3,
@@ -9020,12 +9020,24 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
+							name = "p5",
+							uuid = "bc616186-0558-daed-ba9b-16b4359480b9",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 3,
 							mpType = 2,
 							mpValue = 3000,
 							uuid = "53628e10-2c26-c038-b7e1-908bfb5926ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -9037,21 +9049,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "69915919-2b59-a958-8223-c06fa51e55ff",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "local m = MuAiGuide and MuAiGuide.FruMitigation\nlocal tank = m and m.TankForJob and m.TankForJob(32)\nreturn type(tank) == \"table\" and tank.P5_Death2 == 2",
-							name = "p5",
-							uuid = "bc616186-0558-daed-ba9b-16b4359480b9",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1150.3,
@@ -9132,9 +9132,9 @@ local tbl =
 							category = "Self",
 							name = "深恶痛绝",
 							uuid = "2411cfc1-3dbf-b4ff-82d2-f9809ecef3f6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -9144,20 +9144,20 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"mt\"",
 							name = "isMT",
 							uuid = "9e2b6d3f-96aa-0f2d-b35b-8b494302f297",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1150.3,
-				name = "  挑衅",
+				name = "挑衅",
 				timeRange = true,
 				timelineIndex = 251,
 				timerEndOffset = 5,
 				uuid = "11d1554d-36d8-ae49-a833-50462c508678",
 				version = 2,
 			},
-			inheritedIndex = 15,
+			inheritedIndex = 13,
 		},
 		
 		{
@@ -9200,7 +9200,7 @@ local tbl =
 							conditionType = 4,
 							enmityValue = 99.999000549316,
 							uuid = "5a99e178-c1d8-be9b-bd28-db2305bcaa2e",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -9212,13 +9212,13 @@ local tbl =
 							conditionLua = "return _G[\"ACR_\"..gACRSelectedProfiles[TensorCore.mGetPlayer().job]..\"_TankStance\"] == \"ot\"",
 							name = "isot",
 							uuid = "71d1af24-0e7c-1104-9548-aac1002348cd",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 				},
 				mechanicTime = 1150.3,
-				name = "  退避",
+				name = "退避",
 				randomOffset = 11,
 				timeRange = true,
 				timelineIndex = 251,
@@ -9268,7 +9268,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "60f82eab-d231-ccb5-ae30-728b5bfb2f64",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -9281,7 +9281,7 @@ local tbl =
 				uuid = "3b2e7d25-3879-fe06-a44c-84e6094da8d5",
 				version = 2,
 			},
-			inheritedIndex = 2,
+			inheritedIndex = 1,
 		},
 		
 		{
@@ -9320,7 +9320,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "4654df9b-ce44-60cb-bd46-54492328a1e9",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -9333,14 +9333,14 @@ local tbl =
 				uuid = "b7f431cf-abe5-6d31-b7cf-ddbe9aa413cc",
 				version = 2,
 			},
-			inheritedIndex = 3,
+			inheritedIndex = 2,
 		},
 	},
 	inheritedProfiles = 
 	{
 	},
-	mapID = 1238,
-	version = 5,
+	timelineName = "fru",
+	version = "1.0.5",
 }
 
 
