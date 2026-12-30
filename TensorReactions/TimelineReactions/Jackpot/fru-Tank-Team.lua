@@ -52,7 +52,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -63,7 +63,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -74,9 +74,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.SinsMite.Target == true",
 							name = "罪雷/罪炎",
 							uuid = "04e3b82f-6f43-20ef-8c84-b5eb7a8a5fd8",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 24.2,
@@ -85,6 +85,75 @@ local tbl =
 				timelineIndex = 7,
 				timerStartOffset = -14,
 				uuid = "f98343b6-2994-8889-883a-abc59bb6accd",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+				},
+				mechanicTime = 24.2,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 7,
+				timerStartOffset = -14,
+				uuid = "ccd4b07b-06b2-cbad-9edc-fef7f46318f2",
 				version = 2,
 			},
 		},
@@ -136,9 +205,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -149,7 +218,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -161,9 +230,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.SinsMite.Field == true",
 							name = "罪雷/罪炎",
 							uuid = "d01345a7-ba99-7936-b84a-d6c95d330ddb",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 24.2,
@@ -175,76 +244,7 @@ local tbl =
 				uuid = "a13f699d-a985-8bef-8e03-499bfcbb146a",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-				},
-				mechanicTime = 24.2,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 7,
-				timerStartOffset = -14,
-				uuid = "ccd4b07b-06b2-cbad-9edc-fef7f46318f2",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[22] = 
@@ -299,7 +299,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -310,7 +310,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -321,9 +321,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory1.Target == true\n",
 							name = "光焰圆光1",
 							uuid = "04e3b82f-6f43-20ef-8c84-b5eb7a8a5fd8",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 85.9,
@@ -384,9 +384,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -397,7 +397,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -409,9 +409,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory1.Field == true\n",
 							name = "光焰圆光1",
 							uuid = "31ab76f4-7187-621e-a662-ed4ce9c463e0",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 85.9,
@@ -472,7 +472,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -485,9 +485,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -497,9 +497,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory1.Field == true\n",
 							name = "光焰圆光1",
 							uuid = "45b5a263-1078-0c09-a0a3-484e600e9107",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 85.9,
@@ -564,7 +564,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -575,7 +575,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -586,9 +586,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory2.Target == true\n",
 							name = "光焰圆光1",
 							uuid = "04e3b82f-6f43-20ef-8c84-b5eb7a8a5fd8",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 121.1,
@@ -649,9 +649,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -662,7 +662,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -674,9 +674,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory2.Field == true\n",
 							name = "光焰圆光2",
 							uuid = "31ab76f4-7187-621e-a662-ed4ce9c463e0",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 121.1,
@@ -737,7 +737,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -750,9 +750,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -762,9 +762,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory2.Field == true\n",
 							name = "光焰圆光2",
 							uuid = "45e642b8-ea86-a5ac-b8ae-2c3e17b11633",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 121.1,
@@ -830,7 +830,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -841,7 +841,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -852,9 +852,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DiamondDust.Target == true",
 							name = "钻石星尘",
 							uuid = "c058cc26-470e-62db-b9c3-bde9471fad6d",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 235.3,
@@ -914,9 +914,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -927,7 +927,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -939,9 +939,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DiamondDust.Field == true",
 							name = "钻石星尘",
 							uuid = "5445b3a1-a843-d27d-9994-c41c0d85fcab",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 235.3,
@@ -1002,7 +1002,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -1015,9 +1015,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -1027,9 +1027,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DiamondDust.Field == true",
 							name = "钻石星尘",
 							uuid = "902e6218-616f-c4ba-bf9f-cf77d14ff1c3",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 235.3,
@@ -1044,6 +1044,92 @@ local tbl =
 	},
 	[57] = 
 	{
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"e7311729-96d4-eb5d-b5a2-fff96ff5ec9a",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.SinBound.Field == true",
+							name = "罪神圣",
+							uuid = "e7311729-96d4-eb5d-b5a2-fff96ff5ec9a",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 259.9,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 57,
+				timerStartOffset = -10,
+				uuid = "c449219e-80c3-a55e-a348-f8356a79ae8b",
+				version = 2,
+			},
+		},
 		
 		{
 			data = 
@@ -1092,9 +1178,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -1105,7 +1191,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -1117,9 +1203,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.SinBound.Field == true",
 							name = "罪神圣",
 							uuid = "5445b3a1-a843-d27d-9994-c41c0d85fcab",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 259.9,
@@ -1131,93 +1217,7 @@ local tbl =
 				uuid = "88e75b45-9a8b-35f5-8d86-a74b00f6a332",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"e7311729-96d4-eb5d-b5a2-fff96ff5ec9a",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.SinBound.Field == true",
-							name = "罪神圣",
-							uuid = "e7311729-96d4-eb5d-b5a2-fff96ff5ec9a",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 259.9,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 57,
-				timerStartOffset = -10,
-				uuid = "c449219e-80c3-a55e-a348-f8356a79ae8b",
-				version = 2,
-			},
+			inheritedIndex = 2,
 		},
 	},
 	[65] = 
@@ -1273,7 +1273,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1284,7 +1284,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1295,9 +1295,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedRay.Target == true\n",
 							name = "神圣射线",
 							uuid = "173a4977-27e4-5e4b-afc9-9c8d70b4464d",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 283.4,
@@ -1309,6 +1309,92 @@ local tbl =
 				version = 2,
 			},
 			inheritedIndex = 1,
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"c18e702d-a50a-80b7-8b32-501fe59f2712",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedRay.Field == true\n",
+							name = "神圣射线",
+							uuid = "c18e702d-a50a-80b7-8b32-501fe59f2712",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 283.4,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 65,
+				timerStartOffset = -14,
+				uuid = "df200670-7bf4-364b-8115-03b85faf33ab",
+				version = 2,
+			},
 		},
 		
 		{
@@ -1358,9 +1444,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -1371,7 +1457,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -1383,9 +1469,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedRay.Field == true\n",
 							name = "神圣射线",
 							uuid = "d0ef0a99-f7be-0136-9718-1eeaf777a7d5",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 283.4,
@@ -1397,93 +1483,7 @@ local tbl =
 				uuid = "a8019037-a9eb-1cf2-9011-b043db9f2892",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"c18e702d-a50a-80b7-8b32-501fe59f2712",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedRay.Field == true\n",
-							name = "神圣射线",
-							uuid = "c18e702d-a50a-80b7-8b32-501fe59f2712",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 283.4,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 65,
-				timerStartOffset = -14,
-				uuid = "df200670-7bf4-364b-8115-03b85faf33ab",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[80] = 
@@ -1539,7 +1539,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1550,7 +1550,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1561,9 +1561,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.LightRampant.Target == true\n",
 							name = "光之失控",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 331.8,
@@ -1572,6 +1572,92 @@ local tbl =
 				timelineIndex = 80,
 				timerStartOffset = -14,
 				uuid = "4f5edc68-0279-ff39-a804-70daaf0e76b7",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"5f47df17-1f0b-1b44-9a09-12e3fd82f603",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.LightRampant.Field == true\n",
+							name = "光之失控",
+							uuid = "5f47df17-1f0b-1b44-9a09-12e3fd82f603",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 331.8,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 80,
+				timerStartOffset = -8,
+				uuid = "34566028-3eda-50fd-b492-5b1ba4574f46",
 				version = 2,
 			},
 		},
@@ -1623,9 +1709,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -1636,7 +1722,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -1648,9 +1734,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.LightRampant.Field == true\n",
 							name = "光之失控",
 							uuid = "a7eae0f7-4f3f-3af7-8831-8ed1ea837ce0",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 331.8,
@@ -1662,93 +1748,7 @@ local tbl =
 				uuid = "14b6703b-ccea-c73a-a799-91295c02cced",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"5f47df17-1f0b-1b44-9a09-12e3fd82f603",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.LightRampant.Field == true\n",
-							name = "光之失控",
-							uuid = "5f47df17-1f0b-1b44-9a09-12e3fd82f603",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 331.8,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 80,
-				timerStartOffset = -8,
-				uuid = "34566028-3eda-50fd-b492-5b1ba4574f46",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[95] = 
@@ -1804,7 +1804,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1815,7 +1815,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1826,9 +1826,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HouseOfLight.Target == true\n",
 							name = "光之海啸",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 368.8,
@@ -1837,6 +1837,92 @@ local tbl =
 				timelineIndex = 95,
 				timerStartOffset = -14,
 				uuid = "f230d3d4-db43-fba8-9585-edbfc8df36b7",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"f1b1bdfc-b1f1-73fe-be94-dd76a24fecbc",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.HouseOfLight.Field == true\n",
+							name = "光之海啸",
+							uuid = "f1b1bdfc-b1f1-73fe-be94-dd76a24fecbc",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 368.8,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 95,
+				timerStartOffset = -14,
+				uuid = "c90594e9-d459-fe15-9302-3376faddad66",
 				version = 2,
 			},
 		},
@@ -1888,9 +1974,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -1901,7 +1987,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -1913,9 +1999,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HouseOfLight.Field == true\n",
 							name = "光之海啸",
 							uuid = "85c05f64-1e68-d5e2-8b41-b2a77870cb43",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 368.8,
@@ -1927,93 +2013,7 @@ local tbl =
 				uuid = "37a16c10-674c-9727-b2ab-dc9ec9b5fbb7",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"f1b1bdfc-b1f1-73fe-be94-dd76a24fecbc",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.HouseOfLight.Field == true\n",
-							name = "光之海啸",
-							uuid = "f1b1bdfc-b1f1-73fe-be94-dd76a24fecbc",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 368.8,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 95,
-				timerStartOffset = -14,
-				uuid = "c90594e9-d459-fe15-9302-3376faddad66",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[100] = 
@@ -2069,7 +2069,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2080,7 +2080,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2091,9 +2091,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AbsoluteZero.Target == true\n",
 							name = "绝对零度",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 388.7,
@@ -2102,6 +2102,92 @@ local tbl =
 				timelineIndex = 100,
 				timerStartOffset = -14,
 				uuid = "8f10298c-bdf0-bb1b-b67b-6f6ca8b501c1",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"fcf77b20-face-8b32-94a6-fd507f3c9b3c",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.AbsoluteZero.Field == true\n",
+							name = "绝对零度",
+							uuid = "fcf77b20-face-8b32-94a6-fd507f3c9b3c",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 388.7,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 100,
+				timerStartOffset = -14,
+				uuid = "e3af70a5-8890-4e11-8432-37fa6dbb0c60",
 				version = 2,
 			},
 		},
@@ -2153,9 +2239,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -2166,7 +2252,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -2178,9 +2264,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AbsoluteZero.Field == true\n",
 							name = "绝对零度",
 							uuid = "df76433a-5b0c-0196-a85a-bc2abf33c3a3",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 388.7,
@@ -2192,93 +2278,7 @@ local tbl =
 				uuid = "e82a4bef-664c-5d59-aae6-9f93b584846d",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"fcf77b20-face-8b32-94a6-fd507f3c9b3c",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.AbsoluteZero.Field == true\n",
-							name = "绝对零度",
-							uuid = "fcf77b20-face-8b32-94a6-fd507f3c9b3c",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 388.7,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 100,
-				timerStartOffset = -14,
-				uuid = "e3af70a5-8890-4e11-8432-37fa6dbb0c60",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[123] = 
@@ -2334,7 +2334,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2345,7 +2345,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2356,9 +2356,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Relativity.Target == true\n",
 							name = "时间压缩",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 532.4,
@@ -2367,6 +2367,92 @@ local tbl =
 				timelineIndex = 123,
 				timerStartOffset = -14,
 				uuid = "08e1c75a-3c92-c669-b8cf-1d68b6a71fa6",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"accedc80-6959-8004-8469-7b7584a8f2b2",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.Relativity.Field == true\n",
+							name = "时间压缩",
+							uuid = "accedc80-6959-8004-8469-7b7584a8f2b2",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 532.4,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 123,
+				timerStartOffset = -14,
+				uuid = "98e01c00-ded2-370a-969d-60e4420bc852",
 				version = 2,
 			},
 		},
@@ -2418,9 +2504,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -2431,7 +2517,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -2443,9 +2529,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Relativity.Field == true\n",
 							name = "时间压缩",
 							uuid = "ef4a947c-34a3-5954-b41a-c5003d5a50af",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 532.4,
@@ -2457,8 +2543,11 @@ local tbl =
 				uuid = "b3afeaf8-97b1-1544-99a3-accd393df8f7",
 				version = 2,
 			},
-			inheritedIndex = 11,
+			inheritedIndex = 3,
 		},
+	},
+	[134] = 
+	{
 		
 		{
 			data = 
@@ -2484,7 +2573,7 @@ local tbl =
 								},
 								
 								{
-									"accedc80-6959-8004-8469-7b7584a8f2b2",
+									"e87ac20e-b2d7-9976-b786-8c1384952b4e",
 									true,
 								},
 							},
@@ -2506,7 +2595,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -2519,35 +2608,32 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.Relativity.Field == true\n",
-							name = "时间压缩",
-							uuid = "accedc80-6959-8004-8469-7b7584a8f2b2",
-							version = 2,
+							conditionLua = "return MuAiGuide.Config.FruMitigation.ShockwavePulsar.Field == true\n",
+							name = "罪熔毁",
+							uuid = "e87ac20e-b2d7-9976-b786-8c1384952b4e",
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
-				mechanicTime = 532.4,
+				mechanicTime = 569.3,
 				name = "【PLD】圣光幕帘",
 				timeRange = true,
-				timelineIndex = 123,
+				timelineIndex = 134,
 				timerStartOffset = -14,
-				uuid = "98e01c00-ded2-370a-969d-60e4420bc852",
+				uuid = "1df63513-3e98-9f1e-800d-9357be7ced6b",
 				version = 2,
 			},
 		},
-	},
-	[134] = 
-	{
 		
 		{
 			data = 
@@ -2596,9 +2682,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -2609,7 +2695,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -2621,9 +2707,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShockwavePulsar.Field == true\n",
 							name = "罪熔毁",
 							uuid = "5445b3a1-a843-d27d-9994-c41c0d85fcab",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 569.3,
@@ -2635,93 +2721,7 @@ local tbl =
 				uuid = "3d82b9db-ce60-53e4-a9a2-55a2b9ff0b48",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"e87ac20e-b2d7-9976-b786-8c1384952b4e",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.ShockwavePulsar.Field == true\n",
-							name = "罪熔毁",
-							uuid = "e87ac20e-b2d7-9976-b786-8c1384952b4e",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 569.3,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 134,
-				timerStartOffset = -14,
-				uuid = "1df63513-3e98-9f1e-800d-9357be7ced6b",
-				version = 2,
-			},
+			inheritedIndex = 2,
 		},
 	},
 	[139] = 
@@ -2777,7 +2777,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2788,7 +2788,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2799,9 +2799,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher.Target == true\n",
 							name = "破盾一击",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 587.1,
@@ -2810,6 +2810,92 @@ local tbl =
 				timelineIndex = 139,
 				timerStartOffset = -14,
 				uuid = "3fa185aa-ad22-b635-ac04-dcc07a9e6bc5",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"12ed8c93-3b50-5150-b29a-d437c235be86",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher.Field == true\n",
+							name = "破盾一击",
+							uuid = "12ed8c93-3b50-5150-b29a-d437c235be86",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 587.1,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 139,
+				timerStartOffset = -8,
+				uuid = "486f85c9-72f4-ff06-ab55-fa672318f950",
 				version = 2,
 			},
 		},
@@ -2861,7 +2947,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -2874,7 +2960,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -2886,9 +2972,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher.Field == true\n",
 							name = "破盾一击",
 							uuid = "b3053605-a0d0-819f-9396-e15d414c3345",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 587.1,
@@ -2900,93 +2986,7 @@ local tbl =
 				uuid = "ae3c8fa8-7024-50c2-a2cf-74a3a24dec3e",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"12ed8c93-3b50-5150-b29a-d437c235be86",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher.Field == true\n",
-							name = "破盾一击",
-							uuid = "12ed8c93-3b50-5150-b29a-d437c235be86",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 587.1,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 139,
-				timerStartOffset = -8,
-				uuid = "486f85c9-72f4-ff06-ab55-fa672318f950",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[152] = 
@@ -3042,7 +3042,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3053,7 +3053,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3064,9 +3064,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkWater.Target == true\n\n",
 							name = "黑暗狂水",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 651.2,
@@ -3126,9 +3126,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -3139,7 +3139,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3151,9 +3151,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkWater.Field == true\n",
 							name = "黑暗狂水",
 							uuid = "f7617e54-56cc-6052-8835-c3dee6ce0733",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 651.2,
@@ -3214,7 +3214,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -3227,9 +3227,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -3239,9 +3239,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkWater.Field == true\n",
 							name = "黑暗狂水",
 							uuid = "33bf1be9-d5b7-cfca-b76e-54380c883af3",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 651.2,
@@ -3308,7 +3308,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3319,7 +3319,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3330,9 +3330,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Target == true\n",
 							name = "记忆终结",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 670.1,
@@ -3341,6 +3341,92 @@ local tbl =
 				timelineIndex = 154,
 				timerStartOffset = -14.5,
 				uuid = "3de6a885-9708-b6b2-962c-1e9869ace1d3",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"9397fd33-56b6-2e9c-8dd1-a55dd604e766",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Field == true\n",
+							name = "记忆终结",
+							uuid = "9397fd33-56b6-2e9c-8dd1-a55dd604e766",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 670.1,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 154,
+				timerStartOffset = -10,
+				uuid = "dba46259-9187-292a-9b40-9de77498e4c4",
 				version = 2,
 			},
 		},
@@ -3392,9 +3478,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -3405,7 +3491,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3417,9 +3503,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Field == true\n",
 							name = "记忆终结",
 							uuid = "87b30a28-6fd9-c79d-befd-5e6d6571382d",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 670.1,
@@ -3431,93 +3517,7 @@ local tbl =
 				uuid = "b52b60bb-43f1-b835-88b1-697732a0ed85",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"9397fd33-56b6-2e9c-8dd1-a55dd604e766",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Field == true\n",
-							name = "记忆终结",
-							uuid = "9397fd33-56b6-2e9c-8dd1-a55dd604e766",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 670.1,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 154,
-				timerStartOffset = -10,
-				uuid = "dba46259-9187-292a-9b40-9de77498e4c4",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[166] = 
@@ -3573,7 +3573,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3584,7 +3584,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3595,9 +3595,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkLitDragonSong.Target == true\n",
 							name = "光暗龙诗",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 738.2,
@@ -3606,6 +3606,92 @@ local tbl =
 				timelineIndex = 166,
 				timerStartOffset = -14,
 				uuid = "9fc29c23-02e6-59b3-a40e-0110306e12fb",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"054e09fc-8358-fc67-8a91-771185eb8032",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkLitDragonSong.Field == true\n",
+							name = "光暗龙诗",
+							uuid = "054e09fc-8358-fc67-8a91-771185eb8032",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 738.2,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 166,
+				timerStartOffset = -14,
+				uuid = "53ba21b6-6a5f-8ba9-a6bf-2d431ca2ba59",
 				version = 2,
 			},
 		},
@@ -3657,9 +3743,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -3670,7 +3756,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3682,9 +3768,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkLitDragonSong.Field == true\n",
 							name = "光暗龙诗",
 							uuid = "4b49b0d5-c5eb-6145-83e6-dadb3a09e981",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 738.2,
@@ -3696,93 +3782,7 @@ local tbl =
 				uuid = "f963bfe3-786f-bbc9-8d81-f693cd3fac8a",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"054e09fc-8358-fc67-8a91-771185eb8032",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkLitDragonSong.Field == true\n",
-							name = "光暗龙诗",
-							uuid = "054e09fc-8358-fc67-8a91-771185eb8032",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 738.2,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 166,
-				timerStartOffset = -14,
-				uuid = "53ba21b6-6a5f-8ba9-a6bf-2d431ca2ba59",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[176] = 
@@ -3838,7 +3838,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3849,7 +3849,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3860,9 +3860,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah1.Target == true\n",
 							name = "无尽顿悟1",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 783.4,
@@ -3871,6 +3871,93 @@ local tbl =
 				timelineIndex = 176,
 				timerStartOffset = -14,
 				uuid = "1348ccca-d90c-9d28-8b7e-5ab85b802458",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"1d36c999-cf6a-7c13-bb54-860a7bc4d40d",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+						inheritedIndex = 1,
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah1.Field == true\n",
+							name = "无尽顿悟1",
+							uuid = "1d36c999-cf6a-7c13-bb54-860a7bc4d40d",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 783.4,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 176,
+				timerStartOffset = -10,
+				uuid = "497c5de8-fc9c-170e-a2f6-f13e44aada1f",
 				version = 2,
 			},
 		},
@@ -3922,9 +4009,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -3935,7 +4022,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -3947,9 +4034,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah1.Field == true\n",
 							name = "无尽顿悟1",
 							uuid = "1bdc1d31-2379-c969-9ea5-433d7869867c",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 783.4,
@@ -3961,94 +4048,7 @@ local tbl =
 				uuid = "83e09aa1-8852-af9e-aeac-15ac7ad39363",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"1d36c999-cf6a-7c13-bb54-860a7bc4d40d",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-						inheritedIndex = 1,
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah1.Field == true\n",
-							name = "无尽顿悟1",
-							uuid = "1d36c999-cf6a-7c13-bb54-860a7bc4d40d",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 783.4,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 176,
-				timerStartOffset = -10,
-				uuid = "497c5de8-fc9c-170e-a2f6-f13e44aada1f",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[179] = 
@@ -4104,7 +4104,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4115,7 +4115,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4126,9 +4126,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Target == true\n",
 							name = "时间结晶",
 							uuid = "a7d9901a-f27c-5a5a-820f-6002d5ee5908",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 798.9,
@@ -4137,6 +4137,92 @@ local tbl =
 				timelineIndex = 179,
 				timerStartOffset = -14,
 				uuid = "004760c2-3a63-3f37-80bd-2e593c87a094",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"378a3730-2ab0-f79b-9af3-34cffa9a9e00",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Field == true\n",
+							name = "时间结晶",
+							uuid = "378a3730-2ab0-f79b-9af3-34cffa9a9e00",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 798.9,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 179,
+				timerStartOffset = -10,
+				uuid = "0e73a0e7-1503-a7a3-b68e-9e1516354d4c",
 				version = 2,
 			},
 		},
@@ -4188,9 +4274,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -4201,7 +4287,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -4213,9 +4299,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Field == true\n",
 							name = "时间结晶",
 							uuid = "6940ad0f-ae93-ffd9-ba5c-b398ecce0a1a",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 798.9,
@@ -4227,93 +4313,7 @@ local tbl =
 				uuid = "4e87350b-3f3b-2d5f-9a7f-0c5574fdf3dd",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"378a3730-2ab0-f79b-9af3-34cffa9a9e00",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Field == true\n",
-							name = "时间结晶",
-							uuid = "378a3730-2ab0-f79b-9af3-34cffa9a9e00",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 798.9,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 179,
-				timerStartOffset = -10,
-				uuid = "0e73a0e7-1503-a7a3-b68e-9e1516354d4c",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[198] = 
@@ -4366,7 +4366,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -4379,7 +4379,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -4391,9 +4391,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedWings.Field == true\n",
 							name = "神圣之翼",
 							uuid = "5445b3a1-a843-d27d-9994-c41c0d85fcab",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 845.7,
@@ -4454,7 +4454,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -4467,9 +4467,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -4479,9 +4479,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedWings.Field == true\n",
 							name = "神圣之翼",
 							uuid = "bda91556-8a86-b554-b47a-d1c7402daf1a",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 845.7,
@@ -4547,7 +4547,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4558,7 +4558,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4569,9 +4569,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah2.Target == true\n",
 							name = "无尽顿悟2",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 864.8,
@@ -4580,6 +4580,92 @@ local tbl =
 				timelineIndex = 204,
 				timerStartOffset = -14,
 				uuid = "f7f9cd54-3b66-e8d3-95e9-2f41baec0cb6",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"9274dc85-a176-8e61-a160-050ac7c9f10a",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah2.Field == true\n",
+							name = "无尽顿悟2",
+							uuid = "9274dc85-a176-8e61-a160-050ac7c9f10a",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 864.8,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 204,
+				timerStartOffset = -10,
+				uuid = "d6789e6a-1d6b-a491-b138-7914e002c783",
 				version = 2,
 			},
 		},
@@ -4631,9 +4717,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -4644,7 +4730,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -4656,9 +4742,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah2.Field == true\n",
 							name = "无尽顿悟2",
 							uuid = "1bdc1d31-2379-c969-9ea5-433d7869867c",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 864.8,
@@ -4670,93 +4756,7 @@ local tbl =
 				uuid = "01a39645-c02a-5bf9-9a12-66cb87560749",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"9274dc85-a176-8e61-a160-050ac7c9f10a",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah2.Field == true\n",
-							name = "无尽顿悟2",
-							uuid = "9274dc85-a176-8e61-a160-050ac7c9f10a",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 864.8,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 204,
-				timerStartOffset = -10,
-				uuid = "d6789e6a-1d6b-a491-b138-7914e002c783",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[209] = 
@@ -4812,7 +4812,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4823,7 +4823,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4834,9 +4834,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade1.Target == true\n",
 							name = "光尘之剑1",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 984.8,
@@ -4845,6 +4845,92 @@ local tbl =
 				timelineIndex = 209,
 				timerStartOffset = -10,
 				uuid = "9a3e1ac8-588b-32e4-b19c-bbdcda13a7be",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"96c17c75-d5a0-d303-af50-bcdbe411bc37",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade1.Field == true\n",
+							name = "光尘之剑1",
+							uuid = "96c17c75-d5a0-d303-af50-bcdbe411bc37",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 984.8,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 209,
+				timerStartOffset = -14,
+				uuid = "a8b531f0-0c40-f3fe-b1aa-0fbb93970951",
 				version = 2,
 			},
 		},
@@ -4896,9 +4982,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -4909,7 +4995,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -4921,9 +5007,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade1.Field == true\n",
 							name = "光尘之剑1",
 							uuid = "4b013d21-c17b-4222-865a-af1a1ee38bb6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 984.8,
@@ -4935,93 +5021,7 @@ local tbl =
 				uuid = "40ad759d-ba58-16b0-8bb4-aeceb8544cf0",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"96c17c75-d5a0-d303-af50-bcdbe411bc37",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade1.Field == true\n",
-							name = "光尘之剑1",
-							uuid = "96c17c75-d5a0-d303-af50-bcdbe411bc37",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 984.8,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 209,
-				timerStartOffset = -14,
-				uuid = "a8b531f0-0c40-f3fe-b1aa-0fbb93970951",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[215] = 
@@ -5077,7 +5077,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5088,7 +5088,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5099,9 +5099,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn1.Target == true\n",
 							name = "死亡轮回1",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1011.4,
@@ -5161,9 +5161,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -5174,7 +5174,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5186,9 +5186,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn1.Field == true\n",
 							name = "死亡轮回1",
 							uuid = "74a74d82-1f03-0ef3-bed9-8daae86c0fcb",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1011.4,
@@ -5249,7 +5249,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -5262,9 +5262,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -5274,9 +5274,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn1.Field == true\n",
 							name = "死亡轮回1",
 							uuid = "9f9f4d22-b26e-8e5e-a56c-2f3ee298113d",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1011.4,
@@ -5342,7 +5342,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5353,7 +5353,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5364,9 +5364,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing1.Target == true\n",
 							name = "星灵之剑1",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1065,
@@ -5426,9 +5426,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -5439,7 +5439,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5451,9 +5451,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing1.Field == true\n",
 							name = "星灵之剑1",
 							uuid = "92f2bb51-2f50-775f-b018-7004ec379459",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1065,
@@ -5515,7 +5515,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -5528,9 +5528,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -5540,9 +5540,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing1.Field == true\n",
 							name = "星灵之剑1",
 							uuid = "9296c250-ae1a-3a05-aa72-2c26eaafd67a",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1065,
@@ -5623,7 +5623,7 @@ local tbl =
 							category = "Lua",
 							conditionLua = "return TensorCore.getLBGauge() == 30000",
 							uuid = "8fbb5c87-8e9b-c439-b5e8-be9af950ef40",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5634,7 +5634,7 @@ local tbl =
 							conditionType = 13,
 							jobValue = "PALADIN",
 							uuid = "1d009305-ccaa-3601-9455-7b242ab3ec69",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5645,7 +5645,7 @@ local tbl =
 							conditionType = 13,
 							jobValue = "DARKKNIGHT",
 							uuid = "bc411f08-1c31-3441-939e-0a9dbe803945",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -5714,7 +5714,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5725,7 +5725,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5736,9 +5736,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Target == true\n",
 							name = "光尘之剑2",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1097.4,
@@ -5747,6 +5747,92 @@ local tbl =
 				timelineIndex = 237,
 				timerStartOffset = -14,
 				uuid = "2ffde658-38a9-e63f-b95d-da8461a52530",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"cd6e3cac-1c6f-fff1-8823-c87a098fed13",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Field == true\n",
+							name = "光尘之剑2",
+							uuid = "cd6e3cac-1c6f-fff1-8823-c87a098fed13",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 1097.4,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 237,
+				timerStartOffset = -14,
+				uuid = "33291dab-c1be-89fd-8dc0-83dd2c6897d0",
 				version = 2,
 			},
 		},
@@ -5798,9 +5884,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -5811,7 +5897,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -5823,9 +5909,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Field == true\n",
 							name = "光尘之剑2",
 							uuid = "4b013d21-c17b-4222-865a-af1a1ee38bb6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1097.4,
@@ -5837,93 +5923,7 @@ local tbl =
 				uuid = "9f3131f4-a3cc-464d-b61d-56ee846e663e",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"cd6e3cac-1c6f-fff1-8823-c87a098fed13",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Field == true\n",
-							name = "光尘之剑2",
-							uuid = "cd6e3cac-1c6f-fff1-8823-c87a098fed13",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 1097.4,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 237,
-				timerStartOffset = -14,
-				uuid = "33291dab-c1be-89fd-8dc0-83dd2c6897d0",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[243] = 
@@ -5979,7 +5979,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5990,7 +5990,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6001,9 +6001,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn2.Target == true\n",
 							name = "死亡轮回2",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1124,
@@ -6063,9 +6063,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -6076,7 +6076,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -6088,9 +6088,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn2.Field == true\n",
 							name = "死亡轮回2",
 							uuid = "74a74d82-1f03-0ef3-bed9-8daae86c0fcb",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1124,
@@ -6151,7 +6151,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6164,9 +6164,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -6176,9 +6176,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn2.Field == true\n",
 							name = "死亡轮回2",
 							uuid = "1613864a-4a55-75e4-a4cd-ced8c75d43b3",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1124,
@@ -6244,7 +6244,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6255,7 +6255,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6266,9 +6266,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing2.Target == true\n",
 							name = "星灵之剑2",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1176.4,
@@ -6328,9 +6328,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -6341,7 +6341,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -6353,9 +6353,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing2.Field == true\n",
 							name = "星灵之剑2",
 							uuid = "92f2bb51-2f50-775f-b018-7004ec379459",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1176.4,
@@ -6416,7 +6416,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6429,9 +6429,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -6441,9 +6441,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing2.Field == true\n",
 							name = "星灵之剑2",
 							uuid = "68a7f790-e200-0d15-af23-7fa16b73db03",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1176.4,
@@ -6509,7 +6509,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6520,7 +6520,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6531,9 +6531,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade3.Target == true\n",
 							name = "光尘之剑3",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1187.6,
@@ -6542,6 +6542,92 @@ local tbl =
 				timelineIndex = 262,
 				timerStartOffset = -14,
 				uuid = "010e2da4-e4a5-cc68-9dfa-cf01a016a03a",
+				version = 2,
+			},
+		},
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							aType = "ACR",
+							conditions = 
+							{
+								
+								{
+									"687ccafe-29f4-f64b-80b8-7a242dd89425",
+									true,
+								},
+								
+								{
+									"c779840e-159b-5b27-babb-26c78c46bc88",
+									true,
+								},
+								
+								{
+									"aebb499f-5305-1e3e-85e7-de8579008d37",
+									true,
+								},
+							},
+							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
+							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
+							variableTogglesType = 3,
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 3540,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							jobValue = "PALADIN",
+							name = "is PLD",
+							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
+							version = 3,
+						},
+						inheritedIndex = 2,
+					},
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade3.Field == true\n",
+							name = "光尘之剑3",
+							uuid = "aebb499f-5305-1e3e-85e7-de8579008d37",
+							version = 3,
+						},
+						inheritedIndex = 3,
+					},
+				},
+				mechanicTime = 1187.6,
+				name = "【PLD】圣光幕帘",
+				timeRange = true,
+				timelineIndex = 262,
+				timerStartOffset = -14,
+				uuid = "b59cae34-beef-210a-b6e9-033146460d1e",
 				version = 2,
 			},
 		},
@@ -6593,7 +6679,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6606,7 +6692,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -6618,9 +6704,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade3.Field == true\n",
 							name = "光尘之剑3",
 							uuid = "4b013d21-c17b-4222-865a-af1a1ee38bb6",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1187.6,
@@ -6632,93 +6718,7 @@ local tbl =
 				uuid = "d28dfe06-2f81-24c5-8fbb-a0fa98dd6257",
 				version = 2,
 			},
-			inheritedIndex = 11,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							aType = "ACR",
-							conditions = 
-							{
-								
-								{
-									"687ccafe-29f4-f64b-80b8-7a242dd89425",
-									true,
-								},
-								
-								{
-									"c779840e-159b-5b27-babb-26c78c46bc88",
-									true,
-								},
-								
-								{
-									"aebb499f-5305-1e3e-85e7-de8579008d37",
-									true,
-								},
-							},
-							gVar = "ACR_RikuPLD3_Tankbar_DivineVeil",
-							uuid = "75b69e30-61bd-f6b3-a5cb-d82d7c4b9170",
-							variableTogglesType = 3,
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 3540,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
-						},
-						inheritedIndex = 1,
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							jobValue = "PALADIN",
-							name = "is PLD",
-							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
-						},
-						inheritedIndex = 3,
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade3.Field == true\n",
-							name = "光尘之剑3",
-							uuid = "aebb499f-5305-1e3e-85e7-de8579008d37",
-							version = 2,
-						},
-						inheritedIndex = 7,
-					},
-				},
-				mechanicTime = 1187.6,
-				name = "【PLD】圣光幕帘",
-				timeRange = true,
-				timelineIndex = 262,
-				timerStartOffset = -14,
-				uuid = "b59cae34-beef-210a-b6e9-033146460d1e",
-				version = 2,
-			},
+			inheritedIndex = 3,
 		},
 	},
 	[268] = 
@@ -6774,7 +6774,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "bfdff204-732b-1508-a3a5-13668c515867",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6785,7 +6785,7 @@ local tbl =
 							conditionType = 6,
 							inRangeValue = 5,
 							uuid = "06c14b4e-a8b9-9f9f-ac57-e5731c2bba4c",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6796,9 +6796,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn3.Target == true\n",
 							name = "死亡轮回3",
 							uuid = "e1ddd672-da06-3edb-8e90-82df6135f0d7",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1214.2,
@@ -6858,9 +6858,9 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "d1b1510b-e792-c9df-98ad-bb62d8761229",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 2,
+						inheritedIndex = 1,
 					},
 					
 					{
@@ -6871,7 +6871,7 @@ local tbl =
 							jobValue = "DARKKNIGHT",
 							name = "is DRK",
 							uuid = "721c847b-148b-bed0-adb9-6d6aa997b038",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 2,
 					},
@@ -6883,9 +6883,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn3.Field == true",
 							name = "死亡轮回3",
 							uuid = "74a74d82-1f03-0ef3-bed9-8daae86c0fcb",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1214.2,
@@ -6946,7 +6946,7 @@ local tbl =
 							comparator = 2,
 							conditionType = 4,
 							uuid = "687ccafe-29f4-f64b-80b8-7a242dd89425",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6959,9 +6959,9 @@ local tbl =
 							jobValue = "PALADIN",
 							name = "is PLD",
 							uuid = "c779840e-159b-5b27-babb-26c78c46bc88",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 3,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -6971,9 +6971,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn3.Field == true",
 							name = "死亡轮回3",
 							uuid = "1f08e0f9-35fa-6ad5-bf47-3c05b4bb87a2",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 7,
+						inheritedIndex = 3,
 					},
 				},
 				mechanicTime = 1214.2,
@@ -6989,8 +6989,8 @@ local tbl =
 	inheritedProfiles = 
 	{
 	},
-	mapID = 1238,
-	version = 5,
+	timelineName = "fru",
+	version = "1.0.5",
 }
 
 

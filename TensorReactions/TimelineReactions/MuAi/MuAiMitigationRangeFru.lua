@@ -66,7 +66,7 @@ local tbl =
 							uuid = "3f434f17-a6c0-52cb-b4b6-905b8962a6a9",
 							version = 2.1,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 					
 					{
@@ -109,7 +109,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.SinsMite.Field == true",
 							name = "SinsMite.Field",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -122,7 +122,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -135,7 +135,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -148,7 +148,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -161,7 +161,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -174,7 +174,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 6,
 					},
@@ -188,7 +188,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -267,7 +267,7 @@ local tbl =
 							uuid = "3f434f17-a6c0-52cb-b4b6-905b8962a6a9",
 							version = 2.1,
 						},
-						inheritedIndex = 1,
+						inheritedIndex = 2,
 					},
 				},
 				conditions = 
@@ -280,7 +280,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.SinsMite.Target == true",
 							name = "SinsMite.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -293,7 +293,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -306,7 +306,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -319,7 +319,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -332,9 +332,9 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 6,
+						inheritedIndex = 5,
 					},
 				},
 				mechanicTime = 16.4,
@@ -461,7 +461,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -474,7 +474,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -487,7 +487,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -500,7 +500,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -513,7 +513,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -526,7 +526,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -537,7 +537,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory1.Field == true",
 							name = "BurnishedGlory1.Field",
 							uuid = "0fed394a-5ef8-a63f-bbca-d6e4346cafbf",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -629,7 +629,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory1.Target == true",
 							name = "BurnishedGlory1.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -642,7 +642,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -655,7 +655,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -668,7 +668,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -681,7 +681,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -696,6 +696,146 @@ local tbl =
 	},
 	[29] = 
 	{
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 2887,
+							atomicPriority = true,
+							conditions = 
+							{
+								
+								{
+									"b2e9f059-d619-667f-a2a3-bca253ea857b",
+									true,
+								},
+								
+								{
+									"902adaeb-66ba-9e87-90a8-ea6729ec5d01",
+									true,
+								},
+								
+								{
+									"13e198bc-e494-b0d7-8829-937255c149ee",
+									true,
+								},
+							},
+							gVar = "ACR_TensorRequiem3_CD",
+							targetType = "Current Target",
+							uuid = "64a36cca-0c7f-8488-a6b2-0302877d2770",
+							version = 2.1,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 7408,
+							atomicPriority = true,
+							conditions = 
+							{
+								
+								{
+									"b2e9f059-d619-667f-a2a3-bca253ea857b",
+									true,
+								},
+								
+								{
+									"d61f2545-5ba1-ec93-88f9-15abd67e9af4",
+									true,
+								},
+								
+								{
+									"1b107493-3bf9-bd29-903a-307c614d8435",
+									true,
+								},
+							},
+							gVar = "ACR_RikuNIN3_CD",
+							uuid = "3f434f17-a6c0-52cb-b4b6-905b8962a6a9",
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory2.Target == true",
+							name = "BurnishedGlory2.Target",
+							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							dequeueIfLuaFalse = true,
+							jobValue = "BARD",
+							name = "吟游诗人",
+							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							dequeueIfLuaFalse = true,
+							jobValue = "MACHINIST",
+							name = "机工士",
+							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 2887,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							name = "扳手CD",
+							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 7408,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							name = "大地神CD",
+							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
+							version = 3,
+						},
+					},
+				},
+				mechanicTime = 121.1,
+				name = "[MuAiRdps]远敏特色减",
+				timelineIndex = 29,
+				timerOffset = -9.5,
+				uuid = "7e39a6e6-3e9f-7a9a-a00d-752104f81d57",
+				version = 2,
+			},
+		},
 		
 		{
 			data = 
@@ -802,7 +942,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -815,7 +955,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -828,7 +968,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -841,7 +981,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -854,7 +994,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -867,7 +1007,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -878,7 +1018,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory2.Field == true",
 							name = "BurnishedGlory2.Field",
 							uuid = "613010af-79e1-c5e4-9325-c89d8139d7af",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -890,146 +1030,6 @@ local tbl =
 				version = 2,
 			},
 			inheritedIndex = 2,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 2887,
-							atomicPriority = true,
-							conditions = 
-							{
-								
-								{
-									"b2e9f059-d619-667f-a2a3-bca253ea857b",
-									true,
-								},
-								
-								{
-									"902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-									true,
-								},
-								
-								{
-									"13e198bc-e494-b0d7-8829-937255c149ee",
-									true,
-								},
-							},
-							gVar = "ACR_TensorRequiem3_CD",
-							targetType = "Current Target",
-							uuid = "64a36cca-0c7f-8488-a6b2-0302877d2770",
-							version = 2.1,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 7408,
-							atomicPriority = true,
-							conditions = 
-							{
-								
-								{
-									"b2e9f059-d619-667f-a2a3-bca253ea857b",
-									true,
-								},
-								
-								{
-									"d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-									true,
-								},
-								
-								{
-									"1b107493-3bf9-bd29-903a-307c614d8435",
-									true,
-								},
-							},
-							gVar = "ACR_RikuNIN3_CD",
-							uuid = "3f434f17-a6c0-52cb-b4b6-905b8962a6a9",
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.BurnishedGlory2.Target == true",
-							name = "BurnishedGlory2.Target",
-							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							dequeueIfLuaFalse = true,
-							jobValue = "BARD",
-							name = "吟游诗人",
-							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							dequeueIfLuaFalse = true,
-							jobValue = "MACHINIST",
-							name = "机工士",
-							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 2887,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							name = "扳手CD",
-							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 7408,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							name = "大地神CD",
-							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
-						},
-					},
-				},
-				mechanicTime = 121.1,
-				name = "[MuAiRdps]远敏特色减",
-				timelineIndex = 29,
-				timerOffset = -9.5,
-				uuid = "7e39a6e6-3e9f-7a9a-a00d-752104f81d57",
-				version = 2,
-			},
 		},
 	},
 	[44] = 
@@ -1141,7 +1141,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1154,7 +1154,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1167,7 +1167,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1180,7 +1180,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1193,7 +1193,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1206,7 +1206,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1217,7 +1217,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DiamondDust.Field == true",
 							name = "DiamondDust.Field ",
 							uuid = "5a6f4475-6a0c-f75c-b02c-486f6527841f",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -1305,7 +1305,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DiamondDust.Target == true",
 							name = "DiamondDust.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1318,7 +1318,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1331,7 +1331,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1344,7 +1344,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1357,7 +1357,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -1481,7 +1481,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1494,7 +1494,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1507,7 +1507,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1520,7 +1520,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1533,7 +1533,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1546,7 +1546,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1557,7 +1557,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.SinBound.Field == true",
 							name = "SinBound.Field",
 							uuid = "0cb29829-a6e6-8273-a835-a88ee6be34c2",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -1683,7 +1683,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1696,7 +1696,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1709,7 +1709,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1722,7 +1722,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1735,7 +1735,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1748,7 +1748,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1759,7 +1759,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedRay.Field == true",
 							name = "HallowedRay.Field",
 							uuid = "0cb29829-a6e6-8273-a835-a88ee6be34c2",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -1850,7 +1850,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedRay.Target == true",
 							name = "HallowedRay.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1863,7 +1863,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1876,7 +1876,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1889,7 +1889,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -1902,7 +1902,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2025,7 +2025,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2038,7 +2038,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2051,7 +2051,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2064,7 +2064,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2077,7 +2077,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2090,7 +2090,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2101,7 +2101,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.LightRampant.Field == true",
 							name = "LightRampant.Field",
 							uuid = "7c2dc57a-a52a-2d65-9c03-f73b43b72caa",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2189,7 +2189,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.LightRampant.Target == true",
 							name = "LightRampant.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2202,7 +2202,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2215,7 +2215,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2228,7 +2228,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2241,7 +2241,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2366,7 +2366,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2379,7 +2379,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2392,7 +2392,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2405,7 +2405,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2418,7 +2418,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2431,7 +2431,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2442,7 +2442,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HouseOfLight.Field == true\n",
 							name = "HouseOfLight.Field",
 							uuid = "22dcc890-a73c-5648-a4b8-555092bef2eb",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2531,7 +2531,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HouseOfLight.Target == true",
 							name = "HouseOfLight.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2544,7 +2544,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2557,7 +2557,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2570,7 +2570,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2583,7 +2583,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2706,7 +2706,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2719,7 +2719,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2732,7 +2732,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2745,7 +2745,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2758,7 +2758,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2771,7 +2771,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2782,7 +2782,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AbsoluteZero.Field == true",
 							name = "AbsoluteZero.Field",
 							uuid = "f352555a-2314-111e-805c-cc118ded9e96",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2870,7 +2870,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AbsoluteZero.Target == true",
 							name = "AbsoluteZero.Target ",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2883,7 +2883,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2896,7 +2896,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2909,7 +2909,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2922,7 +2922,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -2985,7 +2985,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HpOne.Target == true",
 							name = "HpOne.Target ",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -2998,7 +2998,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3011,7 +3011,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3132,7 +3132,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3145,7 +3145,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3158,7 +3158,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3171,7 +3171,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3184,7 +3184,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3197,7 +3197,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3208,7 +3208,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Relativity.Field == true",
 							name = "Relativity.Field",
 							uuid = "ed72bcfb-1aec-3f59-93da-5cfc7bb2c4d6",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3296,7 +3296,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Relativity.Target == true",
 							name = "Relativity.Target ",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3309,7 +3309,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3322,7 +3322,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3335,7 +3335,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3348,7 +3348,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3469,7 +3469,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3482,7 +3482,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3495,7 +3495,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3508,7 +3508,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3521,7 +3521,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3534,7 +3534,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3545,7 +3545,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShockwavePulsar.Field == true",
 							name = "ShockwavePulsar.Field",
 							uuid = "865dc6c0-13b0-adcb-8591-bfbcbb0b597d",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3634,7 +3634,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShockwavePulsar.Target == true",
 							name = "ShockwavePulsar.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3647,7 +3647,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3660,7 +3660,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3673,7 +3673,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3686,7 +3686,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3808,7 +3808,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3821,7 +3821,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3834,7 +3834,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3847,7 +3847,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3860,7 +3860,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3873,7 +3873,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3884,7 +3884,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher.Field == true",
 							name = "ShellCrusher.Field",
 							uuid = "6b10690a-bf42-0a43-a826-371cde1143e2",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -3972,7 +3972,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher.Target == true",
 							name = "ShockwavePulsar.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3985,7 +3985,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -3998,7 +3998,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4011,7 +4011,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4024,7 +4024,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -4146,7 +4146,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4159,7 +4159,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4172,7 +4172,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4185,7 +4185,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4198,7 +4198,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4211,7 +4211,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4222,7 +4222,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkWater.Field == true",
 							name = "DarkWater.Field",
 							uuid = "1e548fc5-af2e-981e-90d1-6e8162f9eeda",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -4310,7 +4310,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkWater.Target == true",
 							name = "DarkWater.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4323,7 +4323,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4336,7 +4336,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4349,7 +4349,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4362,7 +4362,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -4452,10 +4452,10 @@ local tbl =
 						data = 
 						{
 							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.ShellCrusher2.Target == true",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.ShockwavePulsar2.Target == true",
 							name = "ShockwavePulsar2.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4468,7 +4468,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4481,7 +4481,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4494,7 +4494,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4507,7 +4507,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -4522,6 +4522,146 @@ local tbl =
 	},
 	[154] = 
 	{
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 2887,
+							atomicPriority = true,
+							conditions = 
+							{
+								
+								{
+									"b2e9f059-d619-667f-a2a3-bca253ea857b",
+									true,
+								},
+								
+								{
+									"902adaeb-66ba-9e87-90a8-ea6729ec5d01",
+									true,
+								},
+								
+								{
+									"13e198bc-e494-b0d7-8829-937255c149ee",
+									true,
+								},
+							},
+							gVar = "ACR_TensorRequiem3_CD",
+							targetType = "Current Target",
+							uuid = "64a36cca-0c7f-8488-a6b2-0302877d2770",
+							version = 2.1,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 7408,
+							atomicPriority = true,
+							conditions = 
+							{
+								
+								{
+									"b2e9f059-d619-667f-a2a3-bca253ea857b",
+									true,
+								},
+								
+								{
+									"d61f2545-5ba1-ec93-88f9-15abd67e9af4",
+									true,
+								},
+								
+								{
+									"1b107493-3bf9-bd29-903a-307c614d8435",
+									true,
+								},
+							},
+							gVar = "ACR_RikuNIN3_CD",
+							uuid = "3f434f17-a6c0-52cb-b4b6-905b8962a6a9",
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Target == true",
+							name = "MemorySEnd.Target",
+							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							dequeueIfLuaFalse = true,
+							jobValue = "BARD",
+							name = "吟游诗人",
+							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							dequeueIfLuaFalse = true,
+							jobValue = "MACHINIST",
+							name = "机工士",
+							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 2887,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							name = "扳手CD",
+							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 7408,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							name = "大地神CD",
+							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
+							version = 3,
+						},
+					},
+				},
+				mechanicTime = 670.1,
+				name = "[MuAiRdps]远敏特色减",
+				timelineIndex = 154,
+				timerOffset = -9.5,
+				uuid = "435fda2d-a6e6-d599-8713-7c7f705222bd",
+				version = 2,
+			},
+		},
 		
 		{
 			data = 
@@ -4631,7 +4771,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4644,7 +4784,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4657,7 +4797,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4670,7 +4810,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4683,7 +4823,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4696,7 +4836,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4707,7 +4847,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Field == true",
 							name = "MemorySEnd.Field",
 							uuid = "41a0b38c-f383-dbb4-b87f-ca03b938a1c0",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -4719,146 +4859,6 @@ local tbl =
 				version = 2,
 			},
 			inheritedIndex = 2,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 2887,
-							atomicPriority = true,
-							conditions = 
-							{
-								
-								{
-									"b2e9f059-d619-667f-a2a3-bca253ea857b",
-									true,
-								},
-								
-								{
-									"902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-									true,
-								},
-								
-								{
-									"13e198bc-e494-b0d7-8829-937255c149ee",
-									true,
-								},
-							},
-							gVar = "ACR_TensorRequiem3_CD",
-							targetType = "Current Target",
-							uuid = "64a36cca-0c7f-8488-a6b2-0302877d2770",
-							version = 2.1,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 7408,
-							atomicPriority = true,
-							conditions = 
-							{
-								
-								{
-									"b2e9f059-d619-667f-a2a3-bca253ea857b",
-									true,
-								},
-								
-								{
-									"d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-									true,
-								},
-								
-								{
-									"1b107493-3bf9-bd29-903a-307c614d8435",
-									true,
-								},
-							},
-							gVar = "ACR_RikuNIN3_CD",
-							uuid = "3f434f17-a6c0-52cb-b4b6-905b8962a6a9",
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.MemorySEnd.Target == true",
-							name = "MemorySEnd.Target",
-							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							dequeueIfLuaFalse = true,
-							jobValue = "BARD",
-							name = "吟游诗人",
-							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							dequeueIfLuaFalse = true,
-							jobValue = "MACHINIST",
-							name = "机工士",
-							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 2887,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							name = "扳手CD",
-							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 7408,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							name = "大地神CD",
-							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
-						},
-					},
-				},
-				mechanicTime = 670.1,
-				name = "[MuAiRdps]远敏特色减",
-				timelineIndex = 154,
-				timerOffset = -9.5,
-				uuid = "435fda2d-a6e6-d599-8713-7c7f705222bd",
-				version = 2,
-			},
 		},
 	},
 	[166] = 
@@ -4969,7 +4969,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4982,7 +4982,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -4995,7 +4995,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5008,7 +5008,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5021,7 +5021,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5034,7 +5034,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5045,7 +5045,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkLitDragonSong.Field == true",
 							name = "DarkLitDragonSong.Field",
 							uuid = "2ceadea3-8b06-1bdb-83f8-0543ef3a6a19",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -5134,7 +5134,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.DarkLitDragonSong.Target == true",
 							name = "DarkLitDragonSong.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5147,7 +5147,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5160,7 +5160,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5173,7 +5173,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5186,7 +5186,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -5309,7 +5309,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5322,7 +5322,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5335,7 +5335,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5348,7 +5348,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5361,7 +5361,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5374,7 +5374,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5385,7 +5385,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah1.Field == true",
 							name = "MornAfah1.Field",
 							uuid = "902fd4ab-3e74-a878-95f8-933eb00b6c10",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -5400,6 +5400,92 @@ local tbl =
 	},
 	[179] = 
 	{
+		
+		{
+			data = 
+			{
+				actions = 
+				{
+					
+					{
+						data = 
+						{
+							actionID = 2887,
+							atomicPriority = true,
+							conditions = 
+							{
+								
+								{
+									"b2e9f059-d619-667f-a2a3-bca253ea857b",
+									true,
+								},
+								
+								{
+									"902adaeb-66ba-9e87-90a8-ea6729ec5d01",
+									true,
+								},
+								
+								{
+									"13e198bc-e494-b0d7-8829-937255c149ee",
+									true,
+								},
+							},
+							gVar = "ACR_TensorRequiem3_CD",
+							targetContentID = 9832,
+							targetType = "ContentID",
+							uuid = "64a36cca-0c7f-8488-a6b2-0302877d2770",
+							version = 2.1,
+						},
+					},
+				},
+				conditions = 
+				{
+					
+					{
+						data = 
+						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Target == true",
+							name = "CrystallizeTime.Target ",
+							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							category = "Self",
+							conditionType = 13,
+							dequeueIfLuaFalse = true,
+							jobValue = "MACHINIST",
+							name = "机工士",
+							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
+							version = 3,
+						},
+					},
+					
+					{
+						data = 
+						{
+							actionID = 2887,
+							category = "Self",
+							comparator = 2,
+							conditionType = 4,
+							name = "扳手CD",
+							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
+							version = 3,
+						},
+					},
+				},
+				mechanicTime = 798.9,
+				name = "[MuAiRdps]远敏特色减 - 机工",
+				timelineIndex = 179,
+				timerOffset = -9.5,
+				uuid = "93df229b-24f1-37da-b72f-9ef51329acac",
+				version = 2,
+			},
+		},
 		
 		{
 			data = 
@@ -5507,7 +5593,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5520,7 +5606,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5533,7 +5619,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5546,7 +5632,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5559,7 +5645,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5572,7 +5658,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5583,9 +5669,9 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Field == true",
 							name = "CrystallizeTime.Field",
 							uuid = "4cfdd4ea-1548-1552-b19e-b16e1f7287e9",
-							version = 2,
+							version = 3,
 						},
-						inheritedIndex = 8,
+						inheritedIndex = 7,
 					},
 				},
 				mechanicTime = 798.9,
@@ -5596,92 +5682,6 @@ local tbl =
 				version = 2,
 			},
 			inheritedIndex = 2,
-		},
-		
-		{
-			data = 
-			{
-				actions = 
-				{
-					
-					{
-						data = 
-						{
-							actionID = 2887,
-							atomicPriority = true,
-							conditions = 
-							{
-								
-								{
-									"b2e9f059-d619-667f-a2a3-bca253ea857b",
-									true,
-								},
-								
-								{
-									"902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-									true,
-								},
-								
-								{
-									"13e198bc-e494-b0d7-8829-937255c149ee",
-									true,
-								},
-							},
-							gVar = "ACR_TensorRequiem3_CD",
-							targetContentID = 9832,
-							targetType = "ContentID",
-							uuid = "64a36cca-0c7f-8488-a6b2-0302877d2770",
-							version = 2.1,
-						},
-					},
-				},
-				conditions = 
-				{
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Target == true",
-							name = "CrystallizeTime.Target ",
-							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Self",
-							conditionType = 13,
-							dequeueIfLuaFalse = true,
-							jobValue = "MACHINIST",
-							name = "机工士",
-							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
-						},
-					},
-					
-					{
-						data = 
-						{
-							actionID = 2887,
-							category = "Self",
-							comparator = 2,
-							conditionType = 4,
-							name = "扳手CD",
-							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
-						},
-					},
-				},
-				mechanicTime = 798.9,
-				name = "[MuAiRdps]远敏特色减 - 机工",
-				timelineIndex = 179,
-				timerOffset = -9.5,
-				uuid = "93df229b-24f1-37da-b72f-9ef51329acac",
-				version = 2,
-			},
 		},
 		
 		{
@@ -5730,7 +5730,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.CrystallizeTime.Target == true",
 							name = "CrystallizeTime.Target ",
 							uuid = "a77ea581-17da-c711-91cb-2c5a9105511a",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -5744,7 +5744,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5757,7 +5757,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -5882,7 +5882,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5895,7 +5895,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5908,7 +5908,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5921,7 +5921,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5934,7 +5934,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5947,7 +5947,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -5958,7 +5958,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.HallowedWings.Field == true",
 							name = "HallowedWings.Field",
 							uuid = "4cfdd4ea-1548-1552-b19e-b16e1f7287e9",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -6079,7 +6079,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6092,7 +6092,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6105,7 +6105,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6118,7 +6118,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6131,7 +6131,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6144,7 +6144,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6155,7 +6155,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.MornAfah2.Field == true",
 							name = "MornAfah2.Field",
 							uuid = "902fd4ab-3e74-a878-95f8-933eb00b6c10",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -6279,7 +6279,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6292,7 +6292,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6305,7 +6305,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6318,7 +6318,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6331,7 +6331,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6344,7 +6344,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6355,7 +6355,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade1.Field == true",
 							name = "FulgentBlade1.Field",
 							uuid = "4cfdd4ea-1548-1552-b19e-b16e1f7287e9",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -6445,7 +6445,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade1.Target == true",
 							name = "FulgentBlade1.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6458,7 +6458,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6471,7 +6471,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6484,7 +6484,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6497,7 +6497,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -6616,13 +6616,25 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn1.Field == true",
+							name = "AkhMorn1.Field",
+							uuid = "28c4145d-b165-75e7-92d3-05a6b09b44ec",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 13,
 							dequeueIfLuaFalse = true,
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6635,7 +6647,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6648,7 +6660,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6661,7 +6673,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6674,7 +6686,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6687,20 +6699,8 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn1.Field == true",
-							name = "AkhMorn1.Field",
-							uuid = "28c4145d-b165-75e7-92d3-05a6b09b44ec",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1011.4,
@@ -6787,7 +6787,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn1.Target == true",
 							name = "AkhMorn1.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6800,7 +6800,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6813,7 +6813,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6826,7 +6826,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6839,7 +6839,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -6962,7 +6962,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing1.Field == true",
 							name = "Polarizing1.Field",
 							uuid = "108206fe-0c0a-90a3-94f1-2914a41fb3d7",
-							version = 2,
+							version = 3,
 						},
 						inheritedIndex = 1,
 					},
@@ -6976,7 +6976,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -6989,7 +6989,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7002,7 +7002,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7015,7 +7015,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7028,7 +7028,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7041,7 +7041,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -7129,7 +7129,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing1.Target == true",
 							name = "Polarizing1.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7142,7 +7142,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7155,7 +7155,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7168,7 +7168,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7181,7 +7181,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -7275,7 +7275,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.PandoraBox.Target == true",
 							name = "PandoraBox.Targe",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7288,7 +7288,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7301,7 +7301,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7314,7 +7314,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7327,7 +7327,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -7340,7 +7340,7 @@ local tbl =
 				uuid = "5467a56e-af06-7da6-a13c-094cbe572672",
 				version = 2,
 			},
-			inheritedIndex = 2,
+			inheritedIndex = 1,
 		},
 	},
 	[237] = 
@@ -7446,13 +7446,25 @@ local tbl =
 					{
 						data = 
 						{
+							category = "Lua",
+							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Field == true",
+							name = "FulgentBlade2.Field",
+							uuid = "28c4145d-b165-75e7-92d3-05a6b09b44ec",
+							version = 3,
+						},
+						inheritedIndex = 1,
+					},
+					
+					{
+						data = 
+						{
 							category = "Self",
 							conditionType = 13,
 							dequeueIfLuaFalse = true,
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7465,7 +7477,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7478,7 +7490,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7491,7 +7503,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7504,7 +7516,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7517,20 +7529,8 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
-					},
-					
-					{
-						data = 
-						{
-							category = "Lua",
-							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Field == true",
-							name = "FulgentBlade2.Field",
-							uuid = "28c4145d-b165-75e7-92d3-05a6b09b44ec",
-							version = 2,
-						},
-						inheritedIndex = 1,
 					},
 				},
 				mechanicTime = 1097.4,
@@ -7617,7 +7617,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade2.Target == true",
 							name = "FulgentBlade2.Targe",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7630,7 +7630,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7643,7 +7643,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7656,7 +7656,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7669,7 +7669,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -7793,7 +7793,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7806,7 +7806,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7819,7 +7819,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7832,7 +7832,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7845,7 +7845,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7858,7 +7858,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7869,7 +7869,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn2.Field == true",
 							name = "AkhMorn2.Field",
 							uuid = "108206fe-0c0a-90a3-94f1-2914a41fb3d7",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -7957,7 +7957,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn2.Target == true",
 							name = "AkhMorn2.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7970,7 +7970,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7983,7 +7983,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -7996,7 +7996,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8009,7 +8009,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -8133,7 +8133,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8146,7 +8146,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8159,7 +8159,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8172,7 +8172,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8185,7 +8185,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8198,7 +8198,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8209,7 +8209,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing2.Field == true",
 							name = "Polarizing2.Field",
 							uuid = "108206fe-0c0a-90a3-94f1-2914a41fb3d7",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -8297,7 +8297,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.Polarizing2.Target == true",
 							name = "Polarizing2.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8310,7 +8310,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8323,7 +8323,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8336,7 +8336,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8349,7 +8349,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -8473,7 +8473,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8486,7 +8486,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8499,7 +8499,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8512,7 +8512,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8525,7 +8525,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8538,7 +8538,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8549,7 +8549,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade3.Field == true",
 							name = "FulgentBlade3.Field",
 							uuid = "108206fe-0c0a-90a3-94f1-2914a41fb3d7",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -8637,7 +8637,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.FulgentBlade3.Target == true",
 							name = "FulgentBlade3.Targe",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8650,7 +8650,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8663,7 +8663,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8676,7 +8676,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8689,7 +8689,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -8814,7 +8814,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8827,7 +8827,7 @@ local tbl =
 							jobValue = "DANCER",
 							name = "舞者",
 							uuid = "cede5c21-669a-8bf4-928e-ba1c127c9e62",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8840,7 +8840,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8853,7 +8853,7 @@ local tbl =
 							conditionType = 4,
 							name = "策动CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8866,7 +8866,7 @@ local tbl =
 							conditionType = 4,
 							name = "行吟CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8879,7 +8879,7 @@ local tbl =
 							conditionType = 4,
 							name = "桑巴CD",
 							uuid = "a09894ef-a730-fbf0-b932-823bcb69269a",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8890,7 +8890,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn3.Field == true",
 							name = "AkhMorn3.Field",
 							uuid = "108206fe-0c0a-90a3-94f1-2914a41fb3d7",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -8978,7 +8978,7 @@ local tbl =
 							conditionLua = "return MuAiGuide.Config.FruMitigation.AkhMorn3.Target == true",
 							name = "AkhMorn3.Target",
 							uuid = "b2e9f059-d619-667f-a2a3-bca253ea857b",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -8991,7 +8991,7 @@ local tbl =
 							jobValue = "BARD",
 							name = "吟游诗人",
 							uuid = "d61f2545-5ba1-ec93-88f9-15abd67e9af4",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -9004,7 +9004,7 @@ local tbl =
 							jobValue = "MACHINIST",
 							name = "机工士",
 							uuid = "902adaeb-66ba-9e87-90a8-ea6729ec5d01",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -9017,7 +9017,7 @@ local tbl =
 							conditionType = 4,
 							name = "扳手CD",
 							uuid = "13e198bc-e494-b0d7-8829-937255c149ee",
-							version = 2,
+							version = 3,
 						},
 					},
 					
@@ -9030,7 +9030,7 @@ local tbl =
 							conditionType = 4,
 							name = "大地神CD",
 							uuid = "1b107493-3bf9-bd29-903a-307c614d8435",
-							version = 2,
+							version = 3,
 						},
 					},
 				},
@@ -9049,8 +9049,8 @@ local tbl =
 	inheritedProfiles = 
 	{
 	},
-	mapID = 1238,
-	version = 5,
+	timelineName = "fru",
+	version = "1.0.5",
 }
 
 
