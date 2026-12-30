@@ -486,6 +486,16 @@ local towerColors, towerBuffs = { 'TowerFire', 'TowerIce', 'TowerThunder' }, { 2
 local allowedTowers = { [2015294] = true, [2015295] = true, [2015296] = true }
 local function towersActive() return DM.InState('P5Celestriad') or DM.InState('P5CelestriadGetData') end
 
+local function towerDiagnostic(state, reason)
+    if not MG.LogOnce then return end
+    MG.LogOnce('P5Celestriad', reason, '三星踩塔数据尚未齐全', {
+        reason = reason, wave = state.wave, effects = table.size(state.effects or empty),
+        fire = #(state.TowerFire or empty), ice = #(state.TowerIce or empty),
+        thunder = #(state.TowerThunder or empty), marked = state.markedCount or 0,
+        unmarked = state.unmarkedCount or 0, active = table.size(state.lit or state.castingCache),
+    }, true)
+end
+
 local function orderTowerGroup(all, group)
     for _, tower in ipairs(group) do all[#all + 1] = tower end
     if #group ~= 3 then return end
@@ -532,6 +542,60 @@ local function stopResolving(state)
     if state.resolver then state.resolver.clear() end
 end
 
+local function sameTowerPoint(a, b)
+    return math.abs(a.x - b.x) < 0.1 and math.abs(a.z - b.z) < 0.1
+end
+
+local function onTowerRing(x, z)
+    local dx, dz = x - DM.Center.x, z - DM.Center.z
+    return math.abs(dx * dx + dz * dz - 100) <= 1
+end
+
+-- 三星的地效自带完整落点。只保存本轮的九个地效，亮塔时再按物件 ID 确认激活。
+function Dmu_P5.OnAddGroundEffect(id, kind, flags, _, key, a1, _, _, _, _, _, _, _, _, status, _, x, y, z)
+    local data = Data()
+    if not data or not DM.InState('P5Celestriad') or kind ~= 7 or flags ~= 5 or status ~= 2
+            or not allowedTowers[key] or not validID(id) or id == 0xE0000000 or id ~= a1
+            or not finite(x) or not finite(y) or not finite(z) or not onTowerRing(x, z) then return end
+    local state = data.Celestriad
+    if not state.effects or state.settled or state.layoutReady then return end
+    local effects, pos = state.effects, { x = x, y = y, z = z }
+    for otherID, effect in pairs(effects) do
+        local samePoint = sameTowerPoint(effect.pos, pos)
+        if otherID == id or samePoint then
+            if otherID == id and samePoint and key == effect.contentid then return end
+            towerDiagnostic(state, 'conflicting_effect')
+            return
+        end
+    end
+    effects[id] = { id = id, contentid = key, pos = pos }
+end
+
+-- 地效尚未收齐时，由已亮塔的 ID 核实整批实体。只用同帧的完整快照，不跨帧拼接实体。
+local function readTowerSnapshot(state)
+    if table.size(state.lit) < 4 then return end
+    local result = {}
+    for id, tower in pairs(TensorCore.entityList(towerFilter) or empty) do
+        if validID(id) and object(tower) and tower.id == id and allowedTowers[tower.contentid]
+                and tower.alive == true and validPos(tower.pos) and finite(tower.pos.y)
+                and onTowerRing(tower.pos.x, tower.pos.z) then
+            local model = tower.modelid or (Argus and Argus.getEntityModel and Argus.getEntityModel(id))
+            if model ~= tower.contentid then return end
+            for _, other in pairs(result) do
+                if sameTowerPoint(other.pos, tower.pos) then return end
+            end
+            result[id] = { id = id, contentid = tower.contentid, pos = point(tower.pos.x, tower.pos.z) }
+        end
+    end
+    if table.size(result) ~= 9 then return end
+    for id, effect in pairs(state.effects) do
+        local tower = result[id]
+        if not tower or tower.contentid ~= effect.contentid or not sameTowerPoint(tower.pos, effect.pos) then return end
+    end
+    for id in pairs(state.lit) do if not result[id] then return end end
+    return result
+end
+
 local function recordTower(state, tower)
     if state.wave >= 3 or not validPos(tower.pos) then return end
     local direction = TensorCore.getHeadingToTarget(DM.Center, tower.pos)
@@ -571,7 +635,7 @@ end
 local function guideTowers(state)
     local wave = state.wave
     local casting, start = state.CastingTowers[wave], state.groupBuffPos[wave]
-    if not (Cfg().guide and casting and start and state.groupNoBuff) then return end
+    if state.settled == wave or not (Cfg().guide and casting and start and state.groupNoBuff) then return end
     local guide = state.GuideData[wave]
     if not guide or table.size(guide) < 8 then
         local nextStart, used, occupied, headings = {}, {}, {}, {}
@@ -584,6 +648,9 @@ local function guideTowers(state)
                 local group = state[towerColors[tower.contentid - 2015293]]
                 if wave < 3 and group and group[3] then nextStart[job] = group[3].pos end
             end
+        end
+        if #occupied ~= 3 or table.size(guide) ~= 6 or #state.groupNoBuff ~= 2 then
+            return
         end
         for id, tower in pairs(casting) do
             if not used[id] then
@@ -602,13 +669,18 @@ local function guideTowers(state)
     state[key] = cache
     if cache[wave] then MG.FrameMultiD(cache[wave]); return end
     local points, radius = {}, choice == 49742 and 11 or 8
-    for job, pos in pairs(guide) do points[job] = MG.GetPointAtDistance(DM.Center, pos, radius) end
+    for job, pos in pairs(guide) do
+        local target = MG.GetPointAtDistance(DM.Center, pos, radius)
+        if not validPos(target) then return end
+        points[job] = point(target.x, target.z)
+    end
     cache[wave] = points
+    MG.FrameMultiD(points)
 end
 
 local function drawTowerChoice(state, boss)
     local choice = state.CatastrophicChoiceId
-    if not canDraw() or choice == 0 or not (boss and validPos(boss.pos)) then return end
+    if not canDraw() or (choice ~= 49742 and choice ~= 49743) or not (boss and validPos(boss.pos)) then return end
     local plus, out = plusEnabled(), choice == 49742
     local key = 'Dmu_P5.Update.' .. (out and (plus and 7 or 8) or (plus and 9 or 10))
     local drawer
@@ -620,39 +692,71 @@ local function drawTowerChoice(state, boss)
     else drawer:addDonut(x, MG.drawerY, z, 10, 25) end
 end
 
-local function updateTowers(data, boss)
-    local state = data.Celestriad
-    resolveTowers(state)
-    drawTowerChoice(state, boss)
-    guideTowers(state)
+-- 六人的属性和九座塔可能分批到达，完整的初始分组只读取一次。
+local function collectTowerParty(state)
+    if state.initialColors or not TensorCore.hasBuff then return end
+    local colors, unmarked, seen, counts = {}, {}, {}, {0, 0, 0}
+    for job, member in pairs(MG.Party or empty) do
+        if not validID(member.id) or seen[member.id] then return end
+        seen[member.id] = true
+        for i, buff in ipairs(towerBuffs) do
+            if TensorCore.hasBuff(member.id, buff) then
+                if colors[job] then return end
+                colors[job] = towerColors[i]
+                counts[i] = counts[i] + 1
+            end
+        end
+        if not colors[job] then unmarked[#unmarked + 1] = job end
+    end
+    state.markedCount, state.unmarkedCount = table.size(colors), #unmarked
+    if counts[1] == 2 and counts[2] == 2 and counts[3] == 2 and #unmarked == 2 then
+        state.initialColors, state.groupNoBuff = colors, unmarked
+    end
 end
 
-local function collectTowerFrame(data, boss)
-    local state = data.Celestriad
+local function collectTowerFrame(state)
+    if state.settled then return end
+    collectTowerParty(state)
+    if state.effects and not state.layoutReady then
+        local towers = table.size(state.effects) == 9 and state.effects or readTowerSnapshot(state)
+        if not towers then return end
+        collectTowers(state, towers)
+    end
     for _, color in ipairs(towerColors) do
         if not state[color] or #state[color] ~= 3 then
+            if state.effects then return end
+            -- 热重载时可能已错过三星读条，沿用当前阶段的实体解析器。
             local towers = TensorCore.entityList(towerFilter) or empty
             collectTowers(state, towers)
             resolveTowers(state, towers)
             return
         end
     end
-    if not state.groupBuffPos[1] or table.size(state.groupBuffPos[1]) < 6 then
-        local starts, unmarked = {}, {}
-        for job, member in pairs(MG.Party or empty) do
-            if validID(member.id) then
-                for i, buff in ipairs(towerBuffs) do
-                    if TensorCore.hasBuff(member.id, buff) then starts[job] = state[towerColors[i]][3].pos; break end
-                end
-                if not starts[job] then unmarked[#unmarked + 1] = job end
-            end
+    if state.effects and not state.layoutReady then
+        state.layoutReady = true
+        for id in pairs(state.lit) do
+            local tower = towerByID(state, id)
+            if tower then recordTower(state, tower) end
         end
-        state.groupBuffPos[1], state.groupNoBuff = starts, unmarked
-        resolveTowers(state)
-    else
-        DM.ChangeState('P5CelestriadGetData')
-        updateTowers(data, boss)
     end
+    if not state.groupBuffPos[1] then
+        if not state.initialColors then return end
+        local starts = {}
+        for job, color in pairs(state.initialColors) do starts[job] = state[color][3].pos end
+        state.groupBuffPos[1] = starts
+        if state.wave == 0 and not state.effects then return end
+    end
+    DM.ChangeState('P5CelestriadGetData')
+    return true
+end
+
+local function updateTowers(data, boss, phase)
+    local state = data.Celestriad
+    -- 钢铁和月环只取决于本体读条，塔或属性尚未收齐时也要画。
+    drawTowerChoice(state, boss)
+    if phase == 'P5Celestriad' and not collectTowerFrame(state) then return end
+    resolveTowers(state)
+    guideTowers(state)
 end
 
 function Dmu_P5.OnEventObjectScriptFunc(id, a1, a2)
@@ -660,20 +764,40 @@ function Dmu_P5.OnEventObjectScriptFunc(id, a1, a2)
     if not data or not towersActive() or not validID(id) then return end
     local state = data.Celestriad
     if a1 == 16 and a2 == 32 and state.wave < 3 then
+        -- 亮塔与地效可能跨帧到达，先记住本波激活的物件，重复回调不重复计数。
+        if state.lit then
+            if state.lit[id] then return end
+            state.lit[id] = true
+            if not state.layoutReady then return end
+        end
         local tower = towerByID(state, id)
         if tower then
             if tower.alive ~= false then recordTower(state, tower) end
-        elseif common and common.createPendingEntityResolver then
+        elseif not state.effects and common and common.createPendingEntityResolver then
             state.resolver = state.resolver or common.createPendingEntityResolver {
                 filter = towerFilter, timeoutMs = 2000, allowedContentIDs = allowedTowers,
                 validPosition = function(pos) return pos.x ~= 0 or pos.z ~= 0 end,
             }
             state.resolver.register(id)
         end
-    elseif a1 == 1 and a2 == 64 and state.wave == 3
-            and state.CastingTowers[3] and state.CastingTowers[3][id] then
+    elseif a1 == 1 and a2 == 64 then
+        local casting = state.CastingTowers[state.wave]
+        local wasLit = state.lit and state.lit[id]
+        if state.lit then state.lit[id] = nil end
+        if casting and casting[id] then
+            if state.settled == state.wave then return end
+            if not state.groupBuffPos[1] then towerDiagnostic(state, 'missing_party') end
+        elseif state.castingCache[id] or (wasLit and state.wave == 0 and not state.layoutReady) then
+            -- 等到实际熄塔才结束本波，不能拿下一波第一座塔填补上一波的空缺。
+            towerDiagnostic(state, 'incomplete_wave')
+            state.castingCache = {}
+            state.wave = state.wave + 1
+        else
+            return
+        end
+        state.settled = state.wave
         stopResolving(state)
-        DM.ChangeState('P5CelestriadEnd')
+        if state.wave == 3 then DM.ChangeState('P5CelestriadEnd') end
     end
 end
 
@@ -971,7 +1095,9 @@ end
 
 local function channelUltima(data, id)
     if validID(id) and not data.KefkaID then data.KefkaID = id end
-    if DM.InState('P5CelestriadEnd') then DM.ChangeState('P5UltimaRepeater3') end
+    local unfinished = towersActive()
+    if unfinished then towerDiagnostic(data.Celestriad, 'incomplete_at_ultima') end
+    if unfinished or DM.InState('P5CelestriadEnd') then DM.ChangeState('P5UltimaRepeater3') end
 end
 
 local function channelOrchestra(data)
@@ -1005,7 +1131,9 @@ function Dmu_P5.OnEntityChannel(id, spell)
     local handler, state = channelHandlers[spell], channelStates[spell]
     if handler then handler(data, id)
     elseif state then advanceIfBelow(state)
-    elseif spell == 49742 or spell == 49743 then data.Celestriad.CatastrophicChoiceId = spell
+    elseif spell == 49742 or spell == 49743 then
+        data.Celestriad.CatastrophicChoiceId = spell
+        if DM.InState('P5Celestriad') then towerDiagnostic(data.Celestriad, 'waiting_at_choice') end
     elseif spell == 47925 then DM.ChangeState('P5Forsaken')
     elseif spell == 47930 then DM.ChangeState('P5BeforeEnd') end
 end
@@ -1015,7 +1143,9 @@ function Dmu_P5.OnEntityCast(id, spell, castPos)
     if not data then return end
     if spell == 47951 then
         if DM.OverState('P5BloodStart', true) and DM.BeLowState('P5Blood3End', true) then DM.GoNextSate() end
-    elseif spell == 47938 then advanceIfBelow('P5Celestriad')
+    elseif spell == 47938 and DM.BeLowState('P5Celestriad') then
+        data.Celestriad.effects, data.Celestriad.lit = {}, {}
+        DM.ChangeState('P5Celestriad')
     elseif spell == 49742 or spell == 49743 then data.Celestriad.CatastrophicChoiceId = 0
     elseif spell == 47932 or spell == 47933 then castGroundFire(id, spell, castPos)
     elseif spell == 47934 or spell == 47935 then resetGroundFire(); data.DisChannel = 0
@@ -1040,7 +1170,7 @@ local handlers = {
     P5MaddeningOrchestra = orchestraFirst, P5MaddeningOrchestra2 = orchestraFirst,
     P5MaddeningOrchestra1End = orchestraSecond, P5MaddeningOrchestra2_1End = orchestraSecond,
     P5MaddeningOrchestra2End = orchestraThird, P5MaddeningOrchestra2_2End = orchestraThird,
-    P5Celestriad = collectTowerFrame, P5CelestriadGetData = updateTowers,
+    P5Celestriad = updateTowers, P5CelestriadGetData = updateTowers,
     P5Forsaken = updateForsaken, P5BeforeEnd = beforeEnd,
 }
 for i, state in ipairs({ 'P5BloodStart', 'P5Blood1End', 'P5Blood2End', 'P5Blood3End' }) do
@@ -1097,6 +1227,7 @@ function Dmu_P5.Update()
     end
     if data.Celestriad and state ~= 'P5Celestriad' and state ~= 'P5CelestriadGetData' then
         stopResolving(data.Celestriad)
+        data.Celestriad.effects, data.Celestriad.lit = nil, nil
     end
     -- 乐章转段仍在同一帧画出新一段的提示。
     for _ = 1, 4 do
