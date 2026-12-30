@@ -556,7 +556,9 @@ local function updateFarNear(farNear, canDraw)
     if TimeSince(farNear.Timer) >= farNearDeathDrawDuration then
         farNear.OnDraw, farNear.Timer = false, 0
     elseif canDraw and DM.purpleDrawer and MG.GetPartyPlayers then
-        local party = centerPositions(MG.GetPartyPlayers())
+        -- 只取队员列表，避免把第二个返回值（回放补员标记）传给实体查询参数。
+        local members = MG.GetPartyPlayers()
+        local party = centerPositions(members)
         if #party == 8 then
             drawCircle(DM.purpleDrawer, party[1], 6)
             drawCircle(DM.purpleDrawer, party[8], 6)
