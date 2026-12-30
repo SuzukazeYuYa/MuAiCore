@@ -535,7 +535,9 @@ local function centerPositions(members, getEntity)
     local result, center = {}, DM.Center
     for _, member in pairs(members or empty) do
         local current = member
-        if getEntity then current = member.id and getEntity(member.id) end
+        if type(getEntity) == 'function' and member.id then
+            current = getEntity(member.id)
+        end
         local pos, id = current and current.pos, current and current.id
         if finite(id) and validPos(pos) then
             local dx, dz = pos.x - center.x, pos.z - center.z
@@ -556,7 +558,10 @@ local function updateFarNear(farNear, canDraw)
     if TimeSince(farNear.Timer) >= farNearDeathDrawDuration then
         farNear.OnDraw, farNear.Timer = false, 0
     elseif canDraw and DM.purpleDrawer and MG.GetPartyPlayers then
-        local party = centerPositions(MG.GetPartyPlayers())
+        -- 加括号只取第一个返回值：GetPartyPlayers() 现在还会返回 replayFallback，
+        -- 直接传参会把第二个布尔值当成 getEntity 参数导致 attempt to call boolean
+        local members = MG.GetPartyPlayers()
+        local party = centerPositions(members)
         if #party == 8 then
             drawCircle(DM.purpleDrawer, party[1], 6)
             drawCircle(DM.purpleDrawer, party[8], 6)

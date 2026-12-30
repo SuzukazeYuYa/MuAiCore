@@ -83,7 +83,7 @@ local function getBoss(data)
     if data.bossSearchTime and now >= data.bossSearchTime and now - data.bossSearchTime < 250 then return end
     data.bossSearchTime = now
     for _, entity in pairs(TensorCore.entityList('contentid=7131') or empty) do
-        if object(entity) and validID(entity.id) and entity.alive ~= false
+        if object(entity) and validID(entity.id)
                 and Argus.getEntityModel(entity.id) == 19511 and Argus.isEntityVisible(entity) then
             data.KefkaID, data.Kefka = entity.id, entity
             return entity
@@ -484,7 +484,11 @@ end
 local towerFilter = 'contentid=2015294;2015295;2015296'
 local towerColors, towerBuffs = { 'TowerFire', 'TowerIce', 'TowerThunder' }, { 2902, 2903, 2998 }
 local allowedTowers = { [2015294] = true, [2015295] = true, [2015296] = true }
-local function towersActive() return DM.InState('P5Celestriad') or DM.InState('P5CelestriadGetData') end
+-- 三星（Celestriad）读条开始就会进入 P5CelestriadPre，塔事件可能在这时就回调；
+-- 旧版没有状态门禁，重构后只认 P5Celestriad/GetData 会把 Pre 阶段的 16/32 事件全部丢掉
+local function towersActive()
+    return DM.InState('P5CelestriadPre') or DM.InState('P5Celestriad') or DM.InState('P5CelestriadGetData')
+end
 
 local function orderTowerGroup(all, group)
     for _, tower in ipairs(group) do all[#all + 1] = tower end
@@ -506,8 +510,9 @@ end
 local function collectTowers(state, towers)
     local groups, all, index = { {}, {}, {} }, {}, {}
     for id, tower in pairs(towers) do
+        -- 回放里事件物体/塔的 alive 可能不是 true（旧版也没看 alive），只按 contentid 和有效坐标收塔
         if validID(id) and object(tower) and tower.id == id and allowedTowers[tower.contentid]
-                and tower.alive ~= false and validPos(tower.pos) and (tower.pos.x ~= 0 or tower.pos.z ~= 0) then
+                and validPos(tower.pos) and (tower.pos.x ~= 0 or tower.pos.z ~= 0) then
             local group = groups[tower.contentid - 2015293]
             group[#group + 1], index[id] = tower, tower
         end
@@ -550,6 +555,11 @@ local function resolveTowers(state, candidates)
     if not state.resolver or state.wave >= 3 then return end
     local resolved = state.resolver.resolve(candidates)
     for _, tower in pairs(resolved or empty) do recordTower(state, tower) end
+end
+
+local function resolveCelestriadPending(data)
+    local state = data and data.Celestriad
+    if state and state.resolver then resolveTowers(state) end
 end
 
 local function findNextTower(casting, pos, headings)
@@ -661,8 +671,16 @@ function Dmu_P5.OnEventObjectScriptFunc(id, a1, a2)
     local state = data.Celestriad
     if a1 == 16 and a2 == 32 and state.wave < 3 then
         local tower = towerByID(state, id)
+        if not tower then
+            -- Pre 阶段还没走 collectTowerFrame 建索引，直接按实体 ID 取一次塔
+            local entity = currentEntity(id)
+            if object(entity) and allowedTowers[entity.contentid]
+                    and validPos(entity.pos) and (entity.pos.x ~= 0 or entity.pos.z ~= 0) then
+                tower = entity
+            end
+        end
         if tower then
-            if tower.alive ~= false then recordTower(state, tower) end
+            recordTower(state, tower)
         elseif common and common.createPendingEntityResolver then
             state.resolver = state.resolver or common.createPendingEntityResolver {
                 filter = towerFilter, timeoutMs = 2000, allowedContentIDs = allowedTowers,
@@ -1040,6 +1058,7 @@ local handlers = {
     P5MaddeningOrchestra = orchestraFirst, P5MaddeningOrchestra2 = orchestraFirst,
     P5MaddeningOrchestra1End = orchestraSecond, P5MaddeningOrchestra2_1End = orchestraSecond,
     P5MaddeningOrchestra2End = orchestraThird, P5MaddeningOrchestra2_2End = orchestraThird,
+    P5CelestriadPre = resolveCelestriadPending,
     P5Celestriad = collectTowerFrame, P5CelestriadGetData = updateTowers,
     P5Forsaken = updateForsaken, P5BeforeEnd = beforeEnd,
 }
@@ -1095,7 +1114,8 @@ function Dmu_P5.Update()
     if not DM.StateNames then
         for name in pairs(handlers) do if DM.InState(name) then state = name; break end end
     end
-    if data.Celestriad and state ~= 'P5Celestriad' and state ~= 'P5CelestriadGetData' then
+    if data.Celestriad and state ~= 'P5CelestriadPre'
+            and state ~= 'P5Celestriad' and state ~= 'P5CelestriadGetData' then
         stopResolving(data.Celestriad)
     end
     -- 乐章转段仍在同一帧画出新一段的提示。
