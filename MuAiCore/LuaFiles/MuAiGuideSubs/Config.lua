@@ -500,6 +500,8 @@ Config.init = function(M)
                 endTower = 1,
                 -- 1.只画一次，2.绘制预览
                 trineDrawType = 1,
+                -- 1.双T逆时针(含A)/人群顺时针(不含A)，2.双T顺时针(含A)/人群逆时针(不含A)
+                trineSafeType = 1,
             },
             P3 = {
                 enable = true, draw = true, guide = true,

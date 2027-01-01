@@ -22,6 +22,7 @@ local choices = {
     fixType = { '职能固定', '扇左钢右', '职能固定[近U]' },
     endTower = { '去A点方向', '去两塔之间' },
     trineDrawType = { '只画当前一次', '当前和下次预览' },
+    trineSafeType = { '双T逆时针/人群顺时针', '双T顺时针/人群逆时针' },
     superJump = { 'D3', 'D4' },
     kickType = { 'THHT', 'HTH', '8人一起' },
     markType = { '不标记', '标记自身(随机)', '标记全队', '标记自身(优先级)', '补位标记' },
@@ -344,6 +345,12 @@ local function drawP2(M, _, cfg)
     combo(tool, cfg, 'endTower', '##endTower', ' 最后一脚: ', 120)
     section('异三角')
     combo(tool, cfg, 'trineDrawType', '##trineDrawType', ' 画图方案: ', 140)
+    cfg.trineSafeType = cfg.trineSafeType or 1
+    combo(tool, cfg, 'trineSafeType', '##trineSafeType', ' 安全区方案: ', 176,
+            '双T安全区以A点(12点)为基准且包含A方向，人群安全区不含A方向：\n' ..
+            '方案1：双T逆时针第一个第一轮小三角，人群顺时针第一个。\n' ..
+            '方案2：双T顺时针第一个第一轮小三角，人群逆时针第一个。\n' ..
+            '左右刀结束后指路到死刑判定，并避开后续轮次钢铁危险区。')
 end
 
 local function drawP3(M, state, cfg)

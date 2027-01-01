@@ -108,7 +108,7 @@ function Dmu_P3.ResetState()
         BlackHolds = { seen = {}, closed = {}, wave = 0, Object = {}, JumpTimer = 0, CastCnt = 0,
             MarkedPlayers = {}, MarkCheckTimer = 0, MarkCheckCnt = 0, allMarkFind = false,
             CastedEnt = {}, tetherInfo = {}, sourceObject = {}, guideData = {} },
-        SlapHappy = { OnDraw = false, CasterId = 0, Timer = 0, SkillId = 0 },
+        SlapHappy = { OnDraw = false, CasterId = 0, Timer = 0, SkillId = 0, GuideKey = nil, GuideData = nil },
         LookUponMe = { OnDraw = false, Timer = 0, CasterId = 0 },
         DamningEdict = { OnDraw = false, Timer = 0 },
         TakeTower = { aoeCache = {}, castCache = {}, stampCnt = 0, boomCount = 0, Types = {},
@@ -409,10 +409,32 @@ local function markSelfMacro(mark, player)
 end
 
 local slapConeRoles = { 'MT', 'H1', 'D1' }
+local function validPoint(point)
+    local kind = type(point)
+    return (kind == 'table' or kind == 'userdata') and finite(point.x) and finite(point.z)
+end
+
+local function slapHappyDangerCircles(h, right)
+    local circles = {}
+    if not (TensorCore and TensorCore.getPosInDirection) then return circles end
+    for i = 1, 3 do
+        local heading = h + (right and -1 or 1) * (4 - i) * math.pi / 4
+        local pos = TensorCore.getPosInDirection(DM.Center, heading, i == 2 and 10 or 10 * 1.414)
+        if i ~= 2 and validPoint(pos) then
+            pos = TensorCore.getPosInDirection(pos, i == 1 and h + math.pi or h, i == 1 and 6 or 4)
+        end
+        if validPoint(pos) then circles[#circles + 1] = pos end
+    end
+    return circles
+end
+
 local function drawSlapHappy(data, cfg)
     local slap = data.SlapHappy
     if not slap or not slap.OnDraw then return end
-    if TimeSince(slap.Timer) > 9000 then slap.OnDraw, slap.SkillId = false, 0; return end
+    if TimeSince(slap.Timer) > 9000 then
+        slap.OnDraw, slap.SkillId, slap.GuideKey, slap.GuideData = false, 0, nil, nil
+        return
+    end
     if not canDraw(cfg) then return end
     local caster = getLiveEntity(slap.CasterId, 'P3SlapHappy', 'caster')
     local h = caster and caster.pos.h
@@ -421,10 +443,7 @@ local function drawSlapHappy(data, cfg)
     if not right and slap.SkillId ~= 47847 then return end
     local brush = drawer('drawSlapHappy.1', 0.9, 0.3, 0, 0.4)
     if brush then
-        for i = 1, 3 do
-            local heading = h + (right and -1 or 1) * (4 - i) * math.pi / 4
-            local pos = TensorCore.getPosInDirection(DM.Center, heading, i == 2 and 10 or 10 * 1.414)
-            if i ~= 2 then pos = TensorCore.getPosInDirection(pos, i == 1 and h + math.pi or h, i == 1 and 6 or 4) end
+        for _, pos in ipairs(slapHappyDangerCircles(h, right)) do
             brush:addCircle(pos.x, MG.drawerY, pos.z, 14)
         end
     end
@@ -516,6 +535,294 @@ local function drawImplosion(data, cfg)
     local second = front and pos.h + math.pi or pos.h - math.pi / 2
     DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, first)
     DM.redDrawer:addCone(pos.x, MG.drawerY, pos.z, 40, math.pi / 2, second)
+end
+
+-- 响亮亮耳光指路：箭头方向为最终落位方向，途中按 Chaos 当前/下一段安全区选最短路线。
+local slapDangerRadius = 14.4
+local slapConeMargin = 0.35
+local slapTargetRadius = 10
+local slapMinRadius = 7.0
+local slapMaxRadius = 19.4
+
+local function slapChaosState(data)
+    local edict = data.DamningEdict
+    local edictActive = edict and edict.OnDraw and edict.Timer and edict.Timer > 0
+            and TimeSince(edict.Timer) < 5200
+    local implosion = data.Implosion
+    if implosion and implosion.OnDraw and implosion.Timer and implosion.Timer > 0
+            and (implosion.skillId == 47869 or implosion.skillId == 47870) then
+        local elapsed = TimeSince(implosion.Timer)
+        if elapsed < 8000 then
+            return { kind = 'implosion', skillId = implosion.skillId, phase = elapsed < 5500 and 1 or 2, edict = edictActive }
+        end
+    end
+    if edictActive then return { kind = 'edict' } end
+end
+
+local function slapDangerCones(state, h)
+    local quarter = math.pi / 4
+    if state.kind == 'edict' then return { { heading = h, half = math.pi / 2 } } end
+    local list = {}
+    local front = (state.phase == 1) == (state.skillId == 47869)
+    if front then
+        list[1], list[2] = { heading = h, half = quarter }, { heading = h + math.pi, half = quarter }
+    else
+        list[1], list[2] = { heading = h + math.pi / 2, half = quarter }, { heading = h - math.pi / 2, half = quarter }
+    end
+    if state.edict then list[#list + 1] = { heading = h, half = math.pi / 2 } end
+    return list
+end
+
+local function slapSafeSectors(state)
+    local quarter = math.pi / 4
+    if state.kind == 'edict' then return { { center = math.pi, half = math.pi / 2 } } end
+    local front = (state.phase == 1) == (state.skillId == 47869)
+    if front then
+        return { { center = math.pi / 2, half = quarter }, { center = -math.pi / 2, half = quarter } }
+    end
+    return { { center = 0, half = quarter }, { center = math.pi, half = quarter } }
+end
+
+local function slapAngleDiff(a, b)
+    local diff = (a - b + math.pi) % (2 * math.pi) - math.pi
+    if diff < 0 then diff = -diff end
+    return diff
+end
+
+local function slapOutsideCone(point, cone, chaosPos)
+    local bearing = TensorCore.getHeadingToTarget(chaosPos, point)
+    if not finite(bearing) then return false end
+    local dx, dz = point.x - chaosPos.x, point.z - chaosPos.z
+    local radius = math.sqrt(dx * dx + dz * dz)
+    if radius <= 0 then return false end
+    local excess = slapAngleDiff(bearing, cone.heading) - cone.half
+    if excess <= 0 then return false end
+    if excess >= math.pi / 2 then return true end
+    return radius * math.sin(excess) >= slapConeMargin
+end
+
+local function slapConeSafe(point, cones, chaosPos)
+    for _, cone in ipairs(cones or empty) do
+        if not slapOutsideCone(point, cone, chaosPos) then return false end
+    end
+    return true
+end
+
+local function slapSlapSafe(point, circles)
+    for _, circle in ipairs(circles or empty) do
+        local dx, dz = point.x - circle.x, point.z - circle.z
+        if dx * dx + dz * dz < slapDangerRadius * slapDangerRadius then return false end
+    end
+    return true
+end
+
+local function slapBaseSafe(point)
+    local dx, dz = point.x - DM.Center.x, point.z - DM.Center.z
+    local dist = dx * dx + dz * dz
+    return dist >= slapMinRadius * slapMinRadius and dist <= 19.5 * 19.5
+end
+
+local function slapAddCandidates(both, chaosOnly, ctx, sectors)
+    local function add(heading, radius)
+        local pos = TensorCore.getPosInDirection(ctx.chaosPos, heading, radius)
+        if validPoint(pos) then
+            local candidate = { x = pos.x, y = 0, z = pos.z }
+            if slapBaseSafe(candidate) and slapConeSafe(candidate, ctx.cones, ctx.chaosPos) then
+                chaosOnly[#chaosOnly + 1] = candidate
+                if slapSlapSafe(candidate, ctx.circles) then both[#both + 1] = candidate end
+            end
+        end
+    end
+    local step = 0.08
+    for _, sector in ipairs(sectors) do
+        for radius = slapMinRadius, slapMaxRadius, 1.1 do
+            -- 按当前半径把角向安全边距收到最小，并显式补上两侧贴边点。
+            local inset = math.asin(math.min(1, slapConeMargin / radius)) + 1e-4
+            local maxDelta = sector.half - inset
+            if maxDelta >= 0 then
+                local delta = -maxDelta
+                while delta < maxDelta - 1e-6 do
+                    add(ctx.chaosHeading + sector.center + delta, radius)
+                    delta = delta + step
+                end
+                add(ctx.chaosHeading + sector.center + maxDelta, radius)
+                add(ctx.chaosHeading + sector.center - maxDelta, radius)
+            end
+        end
+    end
+end
+
+local function slapDistance(a, b)
+    local dx, dz = a.x - b.x, a.z - b.z
+    return math.sqrt(dx * dx + dz * dz)
+end
+
+local function slapPickVia(candidates, from, to, preferTo, farFrom)
+    local best, bestCost, bestTie, bestFar
+    for _, point in ipairs(candidates or empty) do
+        local toTarget = slapDistance(point, to)
+        local cost = slapDistance(from, point) + toTarget
+        local tie = preferTo and toTarget or slapDistance(from, point)
+        local far = farFrom and slapDistance(point, farFrom)
+        local better = false
+        if not best then
+            better = true
+        elseif farFrom then
+            -- 场上没有耳光安全区时：优先选离 BOSS 最远的一侧，再比较跑路距离。
+            if far > bestFar + 0.25 then
+                better = true
+            elseif math.abs(far - bestFar) <= 0.25
+                    and (cost < bestCost - 0.02 or (math.abs(cost - bestCost) <= 0.02 and tie < bestTie)) then
+                better = true
+            end
+        elseif cost < bestCost - 0.02 or (math.abs(cost - bestCost) <= 0.02 and tie < bestTie) then
+            better = true
+        end
+        if better then best, bestCost, bestTie, bestFar = point, cost, tie, far end
+    end
+    return best
+end
+
+local function slapRoleKind(job, member)
+    if job == 'MT' or job == 'ST' then return 'T' end
+    if job == 'H1' or job == 'H2' then return 'H' end
+    if job and job:sub(1, 1) == 'D' then return 'D' end
+    local actual = member and member.job
+    if actual and MG.IsTank and MG.IsTank(actual) then return 'T' end
+    if actual and MG.IsHealer and MG.IsHealer(actual) then return 'H' end
+    if actual and MG.IsDps and MG.IsDps(actual) then return 'D' end
+end
+
+local function slapHeadingFor(job, member, h, right)
+    if right then return h + math.pi / 2 end
+    local kind = slapRoleKind(job, member)
+    if kind == 'T' then return h - math.pi * 5 / 6 end
+    if kind == 'H' then return h - math.pi / 2 end
+    if kind == 'D' then return h - math.pi / 6 end
+end
+
+local function slapFinalPoint(job, member, h, right)
+    local heading = slapHeadingFor(job, member, h, right)
+    if not heading then return end
+    local pos = TensorCore.getPosInDirection(DM.Center, heading, slapTargetRadius)
+    if validPoint(pos) then return { x = pos.x, y = 0, z = pos.z } end
+end
+
+local function slapPartyPosition(member)
+    if not member then return end
+    local pos = posOf(member.id and currentEntity(member.id)) or posOf(member)
+    if pos then return { x = pos.x, y = 0, z = pos.z } end
+end
+
+local function slapBuildGuide(slap, h, right, state, chaosPos, chaosHeading, bossPos)
+    local guide = {}
+    local party = MG.Party or empty
+    if not state then
+        for job, member in pairs(party) do
+            local final = slapFinalPoint(job, member, h, right)
+            if final then guide[job] = final end
+        end
+        return next(guide) and guide or nil
+    end
+    local circles = slapHappyDangerCircles(h, right)
+    local cones = slapDangerCones(state, chaosHeading)
+    local bothCurrent, chaosCurrent = {}, {}
+    local ctx = { chaosHeading = chaosHeading, chaosPos = chaosPos, cones = cones, circles = circles }
+    slapAddCandidates(bothCurrent, chaosCurrent, ctx, slapSafeSectors(state))
+    local currentFallback = #bothCurrent == 0
+    local current = currentFallback and chaosCurrent or bothCurrent
+    if #current == 0 then return end
+    local nextCones, nextCandidates, nextFallback
+    if state.kind == 'implosion' and state.phase == 1 then
+        local nextState = { kind = 'implosion', skillId = state.skillId, phase = 2, edict = state.edict }
+        nextCones = slapDangerCones(nextState, chaosHeading)
+        local bothNext, chaosNext = {}, {}
+        local nextCtx = { chaosHeading = chaosHeading, chaosPos = chaosPos, cones = nextCones, circles = circles }
+        slapAddCandidates(bothNext, chaosNext, nextCtx, slapSafeSectors(nextState))
+        nextFallback = #bothNext == 0
+        nextCandidates = nextFallback and chaosNext or bothNext
+    end
+    local center = { x = DM.Center.x, y = 0, z = DM.Center.z }
+    local farCurrent = currentFallback and bossPos or nil
+    for job, member in pairs(party) do
+        local final = slapFinalPoint(job, member, h, right)
+        if final then
+            local player = slapPartyPosition(member) or center
+            if state.kind == 'edict' then
+                if slapConeSafe(final, cones, chaosPos) then
+                    guide[job] = final
+                else
+                    local wait = slapPickVia(current, player, final, true, farCurrent)
+                    if wait then guide[job] = wait end
+                end
+            elseif state.phase == 2 then
+                if slapConeSafe(final, cones, chaosPos) then
+                    guide[job] = final
+                else
+                    local wait = slapPickVia(current, player, final, true, farCurrent)
+                    if wait then guide[job] = wait end
+                end
+            else
+                local nextSafe = slapConeSafe(final, nextCones, chaosPos)
+                local nextTarget
+                if nextSafe then
+                    nextTarget = final
+                elseif nextCandidates and #nextCandidates > 0 then
+                    nextTarget = slapPickVia(nextCandidates, final, final, false,
+                            nextFallback and bossPos or nil)
+                end
+                if not nextTarget then
+                    guide[job] = current[1]
+                else
+                    local wait = slapPickVia(current, player, nextTarget, true, farCurrent)
+                    if wait then guide[job] = wait end
+                end
+            end
+        end
+    end
+    return next(guide) and guide or nil
+end
+
+local function guideSlapHappy(data, cfg)
+    local slap = data.SlapHappy
+    if not slap then return end
+    if not slap.OnDraw then
+        slap.GuideKey, slap.GuideData = nil, nil
+        return
+    end
+    if not cfg.guide or not cfg.slapHappyDir or TimeSince(slap.Timer) > 9000 then
+        if not cfg.guide or not cfg.slapHappyDir then slap.GuideKey, slap.GuideData = nil, nil end
+        return
+    end
+    if not (MG.Party and MG.FrameMultiD and DM.Center and TensorCore) then return end
+    local caster = getLiveEntity(slap.CasterId, 'P3SlapHappy', 'guide_caster')
+    local casterPos = posOf(caster)
+    local h = casterPos and casterPos.h
+    if not finite(h) then return end
+    local right = slap.SkillId == 47846
+    if not right and slap.SkillId ~= 47847 then return end
+    local state = slapChaosState(data)
+    local chaosPos, chaosHeading
+    if state then
+        local info = data.Chaos
+        local chaos = info and (validID(info.id) and currentEntity(info.id) or info)
+        chaosPos = posOf(chaos)
+        chaosHeading = chaosPos and chaosPos.h
+        if not (chaosPos and finite(chaosHeading)) then return end
+    end
+    local stateKey = state and (state.kind .. ':' .. tostring(state.skillId or 0) .. ':'
+            .. tostring(state.phase or 0) .. ':' .. (state.edict and '1' or '0')) or 'none'
+    local key = tostring(slap.Timer) .. '|' .. tostring(slap.SkillId) .. '|' .. stateKey
+            .. '|' .. tostring(math.floor(h * 100 + 0.5))
+    if slap.GuideKey == key and slap.GuideData then
+        guideTo(slap.GuideData)
+        return
+    end
+    local guide = slapBuildGuide(slap, h, right, state, chaosPos, chaosHeading, casterPos)
+    if guide then
+        slap.GuideKey, slap.GuideData = key, guide
+        guideTo(guide)
+    end
 end
 
 local function drawThunderIII(data, cfg)
@@ -1417,8 +1724,9 @@ function Dmu_P3.Update()
     drawThunderIII(data, cfg)
     drawSlapHappy(data, cfg)
     drawTimedShapes(data, cfg)
-    holes = drawBlackHole(holes)
+    holes =     drawBlackHole(holes)
     drawImplosion(data, cfg)
+    guideSlapHappy(data, cfg)
     drawTowerHeading(data, cfg)
     drawTowerGather()
     autoTargetEx(data, cfg)

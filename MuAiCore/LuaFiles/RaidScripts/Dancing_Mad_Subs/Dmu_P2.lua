@@ -21,7 +21,7 @@ function Dmu_P2.ResetState()
             kickBoss = {}, kickPreSkill = 0, kickTimer = 0, kickDrawing = false, fixFlg = false, marked = {},
             logged = {},
         },
-        Trine = { wave = 1, TimerStart = 0, Timer = 0, DrawPos = {}, WingId = 0, WingTimer = 0 },
+        Trine = { wave = 1, Count = 0, Sources = {}, TimerStart = 0, Timer = 0, DrawPos = {}, Triangles = {}, WingId = 0, WingTimer = 0, WingDone = false },
         FarNearDeath = { Timer = 0, OnDraw = false },
     }
 end
@@ -501,11 +501,37 @@ local function updateFeet(t, canDraw)
     end
 end
 
-local function updateWings(trine, canDraw)
+-- 双腕/破坏之翼：47821 打凯夫卡左侧半场，47822 打右侧半场，半场界线随 BOSS 面向旋转。
+-- 安全方向 = BOSS 面向 ±π/2（47821 安全在左 h-π/2，47822 安全在右 h+π/2），
+-- 直接指路到安全方向距场中 1 米的位置。
+local function wingDangerGuide(trine, bossHeading)
+    if not (MG.Party and MG.FrameMultiD) then return end
+    if not (finite(bossHeading) and TensorCore and TensorCore.getPosInDirection and DM.Center) then return end
+    local safeHeading = bossHeading + (trine.WingId == 47821 and -pi / 2 or pi / 2)
+    local safePoint = TensorCore.getPosInDirection(DM.Center, safeHeading, 1)
+    if not validPos(safePoint) then return end
+    local centerX, centerZ = DM.Center.x, DM.Center.z
+    local nx, nz = safePoint.x - centerX, safePoint.z - centerZ
+    local guide = {}
+    for job, member in pairs(MG.Party) do
+        local ent = member and frameEntity(member.id)
+        local pos = ent and ent.pos
+        if validPos(pos) then
+            local dot = (pos.x - centerX) * nx + (pos.z - centerZ) * nz
+            if dot < 0 then
+                guide[job] = { x = safePoint.x, y = 0, z = safePoint.z }
+            end
+        end
+    end
+    if next(guide) then MG.FrameMultiD(guide) end
+end
+
+local function updateWings(trine, canDraw, guideEnabled)
     if not trine or not trine.WingTimer or trine.WingTimer == 0 or not trine.WingId or trine.WingId == 0 then return end
-    if TimeSince(trine.WingTimer) > 5000 then
+    -- 持续时间以 entityChannel -> entityCast 为准；这里只留一个兜底超时防止漏掉 Cast 事件时卡死
+    if TimeSince(trine.WingTimer) > 12000 then
         trine.WingId, trine.WingTimer = 0, 0
-    elseif canDraw and DM.purpleDrawer then
+    elseif (canDraw and DM.purpleDrawer) or guideEnabled then
         if not trine.boss then
             local list, model = TensorCore.entityList, Argus and Argus.getEntityModel
             if not list or not model then return end
@@ -518,8 +544,11 @@ local function updateWings(trine, canDraw)
             local pos = boss and boss.pos
             if validPos(pos) and finite(pos.h) then
                 local heading = pos.h + (trine.WingId == 47821 and pi / 2 or -pi / 2)
-                DM.purpleDrawer:addRect(100, MG.drawerY, 100, 20, 40, heading)
-            else
+                if canDraw and DM.purpleDrawer then
+                    DM.purpleDrawer:addRect(100, MG.drawerY, 100, 20, 40, heading)
+                end
+                if guideEnabled then wingDangerGuide(trine, pos.h) end
+            elseif canDraw and DM.purpleDrawer then
                 logOnce('P2Trine', 'missing_wing_boss_' .. tostring(id), '终末双腕绘制跳过：当前帧Boss实体不可用')
             end
         end
@@ -693,26 +722,340 @@ local trineOffsets = {
     left = {{-5.773, 0}, {2.887, -5}, {2.887, 5}},
     right = {{5.773, 0}, {-2.887, -5}, {-2.887, 5}},
 }
-local function recordTrine(trine, object, a1, a2, a3)
+local function recordTrine(trine, object, a1, a2, a3, sourceId)
     local appear = a1 == 16 and a2 == 32 or a2 == 16 and a3 == 32
     if not appear or not validPos(object.pos) then return end
-    if trine.Timer ~= 0 and TimeSince(trine.Timer) > 500 then trine.wave = trine.wave + 1 end
-    local points = trine.DrawPos[trine.wave] or {}
-    trine.DrawPos[trine.wave] = points
+    sourceId = sourceId or object.id
+    if sourceId then
+        trine.Sources = trine.Sources or {}
+        if trine.Sources[sourceId] then return end
+        trine.Sources[sourceId] = true
+    end
+    -- 共 7 个小三角，按出现顺序固定为 3 / 1 / 3 三轮，不依赖事件时间间隔。
+    trine.Count = (trine.Count or 0) + 1
+    if trine.Count > 7 then return end
+    local wave = trine.Count <= 3 and 1 or trine.Count == 4 and 2 or 3
+    trine.wave = wave
+    local points = trine.DrawPos[wave] or {}
+    trine.DrawPos[wave] = points
+    trine.Triangles = trine.Triangles or {}
+    local triangles = trine.Triangles[wave] or {}
+    trine.Triangles[wave] = triangles
     local now = Now()
     if trine.TimerStart == 0 then trine.TimerStart = now end
-    local pos = object.pos
-    local left = object.contentid == 2015155 or pos.x < 95 and pos.z < 95
+    local pos2 = object.pos
+    -- 2015154 = 顶点朝右(A)，2015155 = 顶点朝左(B)；不要按位置猜方向，西北角朝右三角会被判反。
+    local left = object.contentid == 2015155
+    local triangle = { x = pos2.x, z = pos2.z, points = {} }
     for _, offset in ipairs(left and trineOffsets.left or trineOffsets.right) do
-        points[#points + 1] = {x = pos.x + offset[1], y = 0, z = pos.z + offset[2]}
+        local point = {x = pos2.x + offset[1], y = 0, z = pos2.z + offset[2]}
+        points[#points + 1] = point
+        triangle.points[#triangle.points + 1] = point
     end
+    triangles[#triangles + 1] = triangle
     trine.Timer = now
+end
+
+local trineDangerRadius = 6.5
+local trineSector = pi / 6 - 0.05
+-- 小三角中心可能与正北略有偏差；留出足够容差，避免把 A 方向的小三角当成非 A 方向选给人群。
+local trineATolerance = 0.35
+
+local function trineAngleCW(cx, cz, x, z)
+    local angle = math.atan2(x - cx, -(z - cz))
+    if angle < 0 then angle = angle + 2 * pi end
+    if angle >= 2 * pi then angle = angle - 2 * pi end
+    if angle < trineATolerance or 2 * pi - angle < trineATolerance then angle = 0 end
+    return angle
+end
+
+local function trinePolar(center, angle, radius)
+    return center.x + math.sin(angle) * radius, center.z - math.cos(angle) * radius
+end
+
+local function trineSafe(x, z, center, danger)
+    local dx, dz = x - center.x, z - center.z
+    if dx * dx + dz * dz > 19.6 * 19.6 then return false end
+    for _, point in ipairs(danger or empty) do
+        local px, pz = x - point.x, z - point.z
+        if px * px + pz * pz < trineDangerRadius * trineDangerRadius then return false end
+    end
+    return true
+end
+
+local function trineDangerPoints(trine)
+    local danger = {}
+    for wave = 2, 3 do
+        for _, point in ipairs(trine.DrawPos and trine.DrawPos[wave] or empty) do
+            if validPos(point) then danger[#danger + 1] = point end
+        end
+    end
+    return danger
+end
+
+-- 以 A 点为 12 点方向（场地北侧）：角度从 A 起顺时针增大。
+-- clockwise=true 按顺时针排序；includeA 决定 A 点方向上的第一轮小三角是否可选。
+local function trineZoneOrder(trine, center, clockwise, includeA)
+    local first = trine.Triangles and trine.Triangles[1] or empty
+    local list = {}
+    for _, triangle in ipairs(first) do
+        local angle = trineAngleCW(center.x, center.z, triangle.x, triangle.z)
+        local atA = angle == 0
+        if includeA or not atA then
+            local distance
+            if clockwise then
+                distance = angle
+            else
+                distance = atA and 0 or 2 * pi - angle
+            end
+            list[#list + 1] = { triangle = triangle, angle = angle, distance = distance }
+        end
+    end
+    table.sort(list, function(a, b)
+        if math.abs(a.distance - b.distance) < 1e-6 then return a.angle < b.angle end
+        return a.distance < b.distance
+    end)
+    return list
+end
+
+-- 第一个小三角区域内、离场中最近且不在后续轮次危险圈里的点。
+local function trineMTPoint(triangle, center, danger)
+    local points = triangle and triangle.points
+    if not points or #points < 3 then return nil end
+    local p1, p2, p3 = points[1], points[2], points[3]
+    local divisions = 20
+    local best, bestDist
+    for i = 0, divisions do
+        for j = 0, divisions - i do
+            local k = divisions - i - j
+            local x = (p1.x * i + p2.x * j + p3.x * k) / divisions
+            local z = (p1.z * i + p2.z * j + p3.z * k) / divisions
+            if trineSafe(x, z, center, danger) then
+                local dx, dz = x - center.x, z - center.z
+                local dist = dx * dx + dz * dz
+                if not bestDist or dist < bestDist then
+                    best, bestDist = { x = x, z = z }, dist
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function trineOffsetPoint(center, angle, radius, offset, danger)
+    local x, z = trinePolar(center, angle + offset, radius)
+    if trineSafe(x, z, center, danger) then return { x = x, z = z } end
+end
+
+-- 双 T 安全区贴边站位：在同一安全方向上优先最靠外，再取最接近该方向的位置。
+local function trineSTPoint(center, angle, danger)
+    local width = math.floor(trineSector / 0.1 + 1e-6)
+    for radius = 19.5, 15.0, -0.5 do
+        for step = 0, width do
+            if step == 0 then
+                local point = trineOffsetPoint(center, angle, radius, 0, danger)
+                if point then return point end
+            else
+                local offset = step * 0.1
+                local point = trineOffsetPoint(center, angle, radius, offset, danger)
+                if point then return point end
+                point = trineOffsetPoint(center, angle, radius, -offset, danger)
+                if point then return point end
+            end
+        end
+    end
+end
+
+local function trinePointClear(x, z, hazards, clearance)
+    local limit = clearance * clearance
+    for _, point in ipairs(hazards or empty) do
+        local dx, dz = x - point.x, z - point.z
+        if dx * dx + dz * dz < limit then return false end
+    end
+    return true
+end
+
+local function trineInsideArena(x, z, center, radius)
+    local dx, dz = x - center.x, z - center.z
+    return dx * dx + dz * dz <= radius * radius
+end
+
+-- 从理想点出发环形搜索，找离理想点最近且避开危险圈的点。
+local function trineAdjustAway(ideal, center, hazards, clearance, searchRadius)
+    if trineInsideArena(ideal.x, ideal.z, center, 19.0)
+            and trinePointClear(ideal.x, ideal.z, hazards, clearance) then
+        return ideal
+    end
+    for radius = 0.25, searchRadius + 1e-6, 0.25 do
+        local best, bestScore
+        for i = 0, 47 do
+            local angle = 2 * pi * i / 48
+            local x = ideal.x + math.cos(angle) * radius
+            local z = ideal.z + math.sin(angle) * radius
+            if trineInsideArena(x, z, center, 19.0)
+                    and trinePointClear(x, z, hazards, clearance) then
+                local dx, dz = x - center.x, z - center.z
+                local score = radius - math.sqrt(dx * dx + dz * dz) * 0.01
+                if not bestScore or score < bestScore then
+                    best, bestScore = { x = x, y = 0, z = z }, score
+                end
+            end
+        end
+        if best then return best end
+    end
+    return ideal
+end
+
+-- 近死刑 MT 落点：在第三轮危险三角中找最靠近场中的那个三角，
+-- 取与第一轮双 T 安全方向最接近的边中点方向，从该三角中心沿射线走出所有钢铁圈，
+-- 再在该方向附近向内收拢到离场中最近的安全点，最后外移 1.5 米并做一次避圈修正。
+local function trineTankNearPoint(trine, center, tankTriangle, routePoint)
+    local thirdTriangles = trine.Triangles and trine.Triangles[3]
+    local hazards = trine.DrawPos and trine.DrawPos[3]
+    if not thirdTriangles or #thirdTriangles == 0 or not hazards or #hazards == 0 then return nil end
+    local routeTarget = routePoint or tankTriangle
+    local firstThird = thirdTriangles[1]
+    local cacheKey = string.format('%.2f:%.2f:%.2f:%.2f:%d:%d', tankTriangle.x, tankTriangle.z,
+            routeTarget.x, routeTarget.z, #thirdTriangles, #hazards)
+    if #thirdTriangles == 3 and firstThird then
+        cacheKey = cacheKey .. string.format(':%.2f:%.2f', firstThird.x, firstThird.z)
+    end
+    local cache = trine.NearPointCache
+    if cache and cache.key == cacheKey then
+        return cache.point or nil
+    end
+    local central, centralDist
+    for _, triangle in ipairs(thirdTriangles) do
+        local dx, dz = triangle.x - center.x, triangle.z - center.z
+        local dist = dx * dx + dz * dz
+        if not centralDist or dist < centralDist then
+            central, centralDist = triangle, dist
+        end
+    end
+    if not central or not central.points or #central.points < 3 then return nil end
+    local routeX, routeZ = routeTarget.x - central.x, routeTarget.z - central.z
+    local routeLen = math.sqrt(routeX * routeX + routeZ * routeZ)
+    if routeLen < 1e-6 then return nil end
+    routeX, routeZ = routeX / routeLen, routeZ / routeLen
+    local dirX, dirZ, bestDot
+    for i = 1, 3 do
+        local a, b = central.points[i], central.points[i % 3 + 1]
+        local mx, mz = (a.x + b.x) / 2 - central.x, (a.z + b.z) / 2 - central.z
+        local length = math.sqrt(mx * mx + mz * mz)
+        if length > 1e-6 then
+            mx, mz = mx / length, mz / length
+            local dot = mx * routeX + mz * routeZ
+            if not bestDot or dot > bestDot then dirX, dirZ, bestDot = mx, mz, dot end
+        end
+    end
+    if not dirX then return nil end
+
+    local destination
+    for radius = 0, 13.0 + 1e-6, 0.1 do
+        local x, z = central.x + dirX * radius, central.z + dirZ * radius
+        if trineInsideArena(x, z, center, 19.0)
+                and trinePointClear(x, z, hazards, trineDangerRadius) then
+            destination = { x = x, y = 0, z = z }
+            break
+        end
+    end
+    if not destination then
+        trine.NearPointCache = { key = cacheKey, point = false }
+        return nil
+    end
+
+    local best = destination
+    local dx0, dz0 = best.x - center.x, best.z - center.z
+    local bestScore = math.sqrt(dx0 * dx0 + dz0 * dz0)
+    for radius = 0.2, 2.0 + 1e-6, 0.2 do
+        for i = 0, 31 do
+            local angle = 2 * pi * i / 32
+            local x = destination.x + math.cos(angle) * radius
+            local z = destination.z + math.sin(angle) * radius
+            if trineInsideArena(x, z, center, 19.0)
+                    and trinePointClear(x, z, hazards, trineDangerRadius) then
+                local ox, oz = x - central.x, z - central.z
+                local ol = math.sqrt(ox * ox + oz * oz)
+                if ol > 0 and (ox * dirX + oz * dirZ) / ol >= 0.5 then
+                    local cx, cz = x - center.x, z - center.z
+                    local tx, tz = x - destination.x, z - destination.z
+                    local score = math.sqrt(cx * cx + cz * cz) + math.sqrt(tx * tx + tz * tz) * 0.05
+                    if score < bestScore - 1e-6 then
+                        best, bestScore = { x = x, y = 0, z = z }, score
+                    end
+                end
+            end
+        end
+    end
+    local outX, outZ = best.x - center.x, best.z - center.z
+    local outLen = math.sqrt(outX * outX + outZ * outZ)
+    if outLen > 1e-6 then
+        local newLen = math.min(outLen + 1.5, 19.0)
+        best = { x = center.x + outX / outLen * newLen, y = 0,
+                 z = center.z + outZ / outLen * newLen }
+    end
+    local result = trineAdjustAway(best, center, hazards, trineDangerRadius, 1.5)
+    trine.NearPointCache = { key = cacheKey, point = result }
+    return result
+end
+
+local function updateTrineGuide(trine, cfg)
+    if not trine or not cfg or not cfg.guide or not trine.WingDone then return end
+    if not (DM.Center and MG.FrameMultiD and MG.Party) then return end
+    if not trine.TimerStart or trine.TimerStart <= 0 then return end
+    local elapsed = TimeSince(trine.TimerStart)
+    if elapsed >= 15000 then
+        trine.WingDone = false
+        return
+    end
+    -- 第一轮爆炸结束（11 秒）且后续轮次数据齐全后才开始指路。
+    if elapsed < 11000 then return end
+    local draw = trine.DrawPos or empty
+    if #(draw[2] or empty) == 0 or #(draw[3] or empty) == 0 then return end
+    local center = DM.Center
+    local danger = trineDangerPoints(trine)
+    local swapped = cfg.trineSafeType == 2
+    -- 常规：双 T 从 A（含 A）逆时针第一个，人群从 A（不含 A）顺时针第一个。
+    -- 备用：双 T 从 A（含 A）顺时针第一个，人群从 A（不含 A）逆时针第一个。
+    local tankZones = trineZoneOrder(trine, center, swapped, true)
+    local crowdZones = trineZoneOrder(trine, center, not swapped, false)
+    local useNearLobe = elapsed >= 13000
+    local mt, st
+    for _, zone in ipairs(tankZones) do
+        -- 第一轮双 T 安全落点作为路线方向基准；近死刑夹角点沿该方向选择缺口。
+        local baseMt = trineMTPoint(zone.triangle, center, danger)
+        local mtPoint = trineTankNearPoint(trine, center, zone.triangle, baseMt)
+        if mtPoint and not useNearLobe and not trinePointClear(mtPoint.x, mtPoint.z, danger, trineDangerRadius) then
+            mtPoint = nil
+        end
+        if not mtPoint then mtPoint = baseMt end
+        local stPoint = trineSTPoint(center, zone.angle, danger)
+        if mtPoint and stPoint then
+            mt, st = mtPoint, stPoint
+            break
+        end
+    end
+    if not mt or not st then return end
+    local crowdZone = crowdZones[1]
+    local crowd = crowdZone and crowdZone.triangle
+    if not crowd then return end
+    crowd = { x = crowd.x, y = 0, z = crowd.z }
+    local guide = {}
+    for job in pairs(MG.Party) do
+        local target = job == 'MT' and mt or job == 'ST' and st or crowd
+        guide[job] = { x = target.x, y = 0, z = target.z }
+    end
+    if next(guide) then MG.FrameMultiD(guide) end
 end
 
 local function updateTrine(trine, cfg, canDraw)
     if not trine or not trine.TimerStart or trine.TimerStart <= 0 then return end
     local elapsed = TimeSince(trine.TimerStart)
-    if elapsed >= 15000 then DM.ChangeState('P2End'); return end
+    if elapsed >= 15000 then
+        trine.WingDone = false
+        DM.ChangeState('P2End')
+        return
+    end
     if not canDraw or not trine.DrawPos then return end
     local index = elapsed < 11000 and 1 or elapsed < 13000 and 2 or 3
     for _, pos in ipairs(trine.DrawPos[index] or empty) do
@@ -831,7 +1174,7 @@ function Dmu_P2.OnEntityChannel(entityID, spell)
         if not includes(t.kickBoss, entityID) then t.kickBoss[#t.kickBoss + 1] = entityID end
         t.kickTimer, t.kickDrawing = Now(), true
     elseif (spell == 47821 or spell == 47822) and d.Trine then
-        d.Trine.WingId, d.Trine.WingTimer = spell, Now()
+        d.Trine.WingId, d.Trine.WingTimer, d.Trine.WingDone = spell, Now(), false
     elseif spell == 50311 and d.FarNearDeath then
         d.FarNearDeath.OnDraw, d.FarNearDeath.Timer = true, Now()
     end
@@ -841,6 +1184,12 @@ function Dmu_P2.OnEntityCast(_, spell)
     local d = data()
     if d and d.FarNearDeath and (spell == 50311 or spell == 47823) then
         d.FarNearDeath.OnDraw, d.FarNearDeath.Timer = false, 0
+        if d.Trine then d.Trine.WingDone = false end
+    end
+    -- 双腕读条结束：停止双腕指路和矩形绘制，开始异三角安全区指路。
+    if d and d.Trine and (spell == 47821 or spell == 47822) then
+        d.Trine.WingId, d.Trine.WingTimer = 0, 0
+        d.Trine.WingDone = true
     end
 end
 
@@ -851,7 +1200,7 @@ function Dmu_P2.OnEventObjectScriptFunc(entityID, a1, a2, a3)
     if not object then
         logOnce('P2Trine', 'missing_event_object_' .. tostring(entityID), '异三角事件物体不可用，跳过本次回调', {entityID = entityID})
     elseif d.Trine and (object.contentid == 2015154 or object.contentid == 2015155) then
-        recordTrine(d.Trine, object, a1, a2, a3)
+        recordTrine(d.Trine, object, a1, a2, a3, entityID)
     end
 end
 
@@ -889,7 +1238,8 @@ function Dmu_P2.Update()
     local t, canDraw = d.Towers, cfg.draw and DM.drawersReady ~= false
     updateFeet(t, canDraw)
     if canDraw then drawTowerHeading(t) end
-    updateWings(d.Trine, canDraw)
+    updateWings(d.Trine, canDraw, cfg.guide)
+    updateTrineGuide(d.Trine, cfg)
     updateFarNear(d.FarNearDeath, canDraw)
     if t and t.wave == 8 and t.Timer and TimeSince(t.Timer) > 10000 and DM.BeLowState('P2T8End') then
         DM.ChangeState('P2T8End')
