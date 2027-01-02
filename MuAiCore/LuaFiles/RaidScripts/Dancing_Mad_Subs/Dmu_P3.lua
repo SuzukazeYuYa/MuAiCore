@@ -790,10 +790,11 @@ local function guideSlapHappy(data, cfg)
         slap.GuideKey, slap.GuideData = nil, nil
         return
     end
-    if not cfg.guide or not cfg.slapHappyDir or TimeSince(slap.Timer) > 9000 then
-        if not cfg.guide or not cfg.slapHappyDir then slap.GuideKey, slap.GuideData = nil, nil end
+    if not cfg.guide then
+        slap.GuideKey, slap.GuideData = nil, nil
         return
     end
+    if TimeSince(slap.Timer) > 9000 then return end
     if not (MG.Party and MG.FrameMultiD and DM.Center and TensorCore) then return end
     local caster = getLiveEntity(slap.CasterId, 'P3SlapHappy', 'guide_caster')
     local casterPos = posOf(caster)
